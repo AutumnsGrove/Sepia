@@ -1,0 +1,4 @@
+Set the kind of work for the lookup: book, film, tv, game, album, podcast, theatre or other.
+
+Use it when her words name the kind of work before a work is chosen, especially when the pre-read was unsure. If
+you give a quote, it has to be her exact words. Once a work is on the card, the work's own medium is what it is.

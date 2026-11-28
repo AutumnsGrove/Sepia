@@ -247,6 +247,11 @@ func (a *Agent) HandleMessage(ctx context.Context, in TurnInput) (Outcome, error
 		MessageIndex: len(messages) - 1,
 		Parsed:       parseMessage(in.Text, a.now(), in.ClientDate, in.Timezone),
 	}
+	// Her own words name the kind of work before any model reads them, so "I read it" is a book even when the
+	// pre-read is off, slow or unsure. A card's work wins over this in preread, because it is already canonical.
+	if state.Parsed.MediumFound {
+		state.Medium = state.Parsed.Medium
+	}
 	if err := a.preread(ctx, state); err != nil {
 		return Outcome{}, err
 	}

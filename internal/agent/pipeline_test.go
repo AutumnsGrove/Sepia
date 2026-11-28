@@ -13,6 +13,7 @@ import (
 
 	"github.com/AutumnsGrove/sepia/internal/banks"
 	"github.com/AutumnsGrove/sepia/internal/contract"
+	"github.com/AutumnsGrove/sepia/internal/decisions"
 	"github.com/AutumnsGrove/sepia/internal/domain"
 	"github.com/AutumnsGrove/sepia/internal/providers"
 	"github.com/AutumnsGrove/sepia/internal/session"
@@ -566,5 +567,47 @@ func TestThePreReadSwitchStopsTheDecisionsCall(t *testing.T) {
 	}
 	if calls := r.fake.Calls(); len(calls) == 0 {
 		t.Fatal("the pre-read did not run after it was turned back on")
+	}
+}
+
+// A reply is read with the question it answers. Without the pending question the pre-read saw "I read it" alone
+// and could not tell it from a new review; with it, a confident log_review read still loses to the session.
+func TestPreReadReadsTheOpenQuestionAsAReasonForTheReply(t *testing.T) {
+	r := newRig(t, rigOptions{noResponder: true})
+	ctx := context.Background()
+	sess, err := r.session.CreateEntry(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, askErr := r.session.Ask(ctx, sess.ID, "fill_gap", map[string]any{
+		"field": "rating", "prompt": "How would you rate it, out of five?",
+	}); askErr != nil {
+		t.Fatalf("Ask: %v", askErr)
+	}
+	r.fake.Set("intent", map[string]float64{"log_review": 0.70, "answer_pending": 0.20})
+
+	state := &RunState{Agent: r.agent, SessionID: sess.ID, Text: "3/5", SourceText: "3/5"}
+	if err := r.agent.preread(ctx, state); err != nil {
+		t.Fatalf("preread: %v", err)
+	}
+	calls := r.fake.Calls()
+	if len(calls) == 0 {
+		t.Fatal("the pre-read made no call")
+	}
+	last := calls[len(calls)-1]
+	found := false
+	for i, name := range last.Sources {
+		if name == decisions.SourcePending {
+			found = true
+			if last.SourceLn[i] == 0 {
+				t.Error("the pending question was sent empty")
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("sources = %v, want pending_question", last.Sources)
+	}
+	if state.PreRead.Intent != "answer_pending" {
+		t.Errorf("intent = %q, want the session's answer_pending", state.PreRead.Intent)
 	}
 }

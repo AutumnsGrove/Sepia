@@ -207,6 +207,44 @@ func TestSelectHints(t *testing.T) {
 	}
 }
 
+func TestSelectSuggestions(t *testing.T) {
+	set := mustLoad(t)
+	sel, err := Select(set, Request{
+		Medium:      "book",
+		Hints:       map[string][]string{"feel": {"cozy"}},
+		Suggestions: map[string][]string{"feel": {"cozy", "moving"}, "plot": {"gripping"}},
+	})
+	if err != nil {
+		t.Fatalf("Select: %v", err)
+	}
+	feel, _ := offered(sel.Categories, "feel")
+	var cozy, moving bool
+	for _, chip := range feel.Chips {
+		switch chip.Value {
+		case "cozy":
+			cozy = true
+			if !chip.Suggested || chip.Hinted {
+				t.Errorf("cozy = %+v, want suggested and not hinted", chip)
+			}
+		case "moving":
+			moving = true
+			if !chip.Suggested {
+				t.Errorf("moving = %+v, want suggested", chip)
+			}
+		}
+	}
+	if !cozy || !moving {
+		t.Errorf("suggested chips did not resolve: cozy=%v moving=%v", cozy, moving)
+	}
+	if !feel.Chips[0].Suggested {
+		t.Errorf("the first feel chip = %+v, want a suggestion", feel.Chips[0])
+	}
+	plot, _ := offered(sel.Categories, "plot")
+	if !plot.Chips[0].Suggested || plot.Chips[0].Value != "gripping" {
+		t.Errorf("the first plot chip = %+v, want the gripping suggestion", plot.Chips[0])
+	}
+}
+
 func TestSelectErrors(t *testing.T) {
 	set := mustLoad(t)
 	if _, err := Select(set, Request{Medium: "album"}); err == nil {
