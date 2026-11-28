@@ -722,8 +722,8 @@ func TestReplaceTagAnswersChecksTheOfferedCard(t *testing.T) {
 	}
 	// Clearing every chip leaves an empty answer row, so the old chips cannot come back through AddAnswers from a
 	// turn that read the describe answer before the edit.
-	if err := e.ReplaceTagAnswers(ctx, sess.ID, map[string][]string{}); err != nil {
-		t.Fatalf("ReplaceTagAnswers(clear): %v", err)
+	if clearErr := e.ReplaceTagAnswers(ctx, sess.ID, map[string][]string{}); clearErr != nil {
+		t.Fatalf("ReplaceTagAnswers(clear): %v", clearErr)
 	}
 	card, err = e.Card(ctx, sess.ID)
 	if err != nil {
@@ -734,11 +734,11 @@ func TestReplaceTagAnswersChecksTheOfferedCard(t *testing.T) {
 			t.Fatalf("answers after clearing = %+v, want no chips", card.Answers)
 		}
 	}
-	if err := db.AddAnswers(ctx, card.Draft.Entry.ID, []domain.Answer{{
+	if addErr := db.AddAnswers(ctx, card.Draft.Entry.ID, []domain.Answer{{
 		EntryID: card.Draft.Entry.ID, QuestionID: "feel", Category: "feel",
 		Type: domain.AnswerTags, Values: []string{"moving"},
-	}}); err != nil {
-		t.Fatalf("AddAnswers: %v", err)
+	}}); addErr != nil {
+		t.Fatalf("AddAnswers: %v", addErr)
 	}
 	card, err = e.Card(ctx, sess.ID)
 	if err != nil {
