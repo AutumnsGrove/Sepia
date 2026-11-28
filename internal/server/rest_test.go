@@ -113,6 +113,119 @@ func TestSessionsCreateAndList(t *testing.T) {
 	}
 }
 
+// Deleting an in-progress review closes the session and marks the draft deleted. A saved session is refused, and a
+// repeated delete is a no-op, because the list retries after a dropped connection.
+func TestDeleteSession(t *testing.T) {
+	h, engine, db := newREST(t)
+	ctx := context.Background()
+	sess, err := engine.CreateEntry(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := engine.StartDraft(ctx, sess.ID, domain.Entry{WorkID: "w1"}); err != nil {
+		t.Fatalf("StartDraft: %v", err)
+	}
+
+	if rec := doJSON(t, h, http.MethodPost, "/api/sessions/"+sess.ID+"/delete", nil); rec.Code != http.StatusNoContent {
+		t.Fatalf("delete = %d: %s", rec.Code, rec.Body)
+	}
+	list := doJSON(t, h, http.MethodGet, "/api/sessions?state=active&kind=entry", nil)
+	var page struct {
+		Items []wireSession `json:"items"`
+	}
+	decode(t, list, &page)
+	for _, item := range page.Items {
+		if item.ID == sess.ID {
+			t.Fatalf("the deleted session is still listed: %+v", page.Items)
+		}
+	}
+	if rec := doJSON(t, h, http.MethodPost, "/api/sessions/"+sess.ID+"/delete", nil); rec.Code != http.StatusNoContent {
+		t.Errorf("repeated delete = %d, want 204", rec.Code)
+	}
+
+	// A saved session is not a draft: its entry is deleted from the library instead.
+	saved, err := engine.CreateEntry(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	card, err := engine.StartDraft(ctx, saved.ID, domain.Entry{WorkID: "w1"})
+	if err != nil {
+		t.Fatalf("StartDraft: %v", err)
+	}
+	edited, err := engine.EditDraft(ctx, saved.ID, session.Edit{BaseVersion: card.Version, Set: map[string]json.RawMessage{
+		"rating": json.RawMessage("16"),
+		"body":   json.RawMessage(`"A quiet book about light and memory."`),
+	}})
+	if err != nil {
+		t.Fatalf("EditDraft: %v", err)
+	}
+	if _, _, _, err := engine.Confirm(ctx, saved.ID, session.ConfirmRequest{BaseVersion: edited.Version}); err != nil {
+		t.Fatalf("Confirm: %v", err)
+	}
+	if rec := doJSON(t, h, http.MethodPost, "/api/sessions/"+saved.ID+"/delete", nil); rec.Code != http.StatusConflict {
+		t.Errorf("deleting a saved session = %d, want 409", rec.Code)
+	}
+	_ = db
+}
+
+// The Edit on an answered Describe card replaces only the chips the card offered, and the old answers stay.
+func TestReplaceAnswers(t *testing.T) {
+	h, engine, _ := newREST(t)
+	ctx := context.Background()
+	sess, err := engine.CreateEntry(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := engine.StartDraft(ctx, sess.ID, domain.Entry{WorkID: "w1"}); err != nil {
+		t.Fatalf("StartDraft: %v", err)
+	}
+	question, err := engine.Ask(ctx, sess.ID, "describe", map[string]any{"categories": []any{map[string]any{
+		"id": "feel", "label": "Feel", "tags": []any{
+			map[string]any{"value": "moving", "label": "moving"},
+			map[string]any{"value": "cozy", "label": "cozy"},
+		},
+	}}})
+	if err != nil {
+		t.Fatalf("Ask: %v", err)
+	}
+	if _, err := engine.Answer(ctx, sess.ID, question.ID, map[string]any{
+		"selected": map[string][]string{"feel": {"moving"}},
+	}, "c1"); err != nil {
+		t.Fatalf("Answer: %v", err)
+	}
+
+	rec := doJSON(t, h, http.MethodPost, "/api/sessions/"+sess.ID+"/answers", map[string]any{
+		"categories": map[string][]string{"feel": {"cozy"}},
+	})
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("replace answers = %d: %s", rec.Code, rec.Body)
+	}
+	card, err := engine.Card(ctx, sess.ID)
+	if err != nil {
+		t.Fatalf("Card: %v", err)
+	}
+	var got []string
+	for _, answer := range card.Answers {
+		if answer.Category == "feel" {
+			got = answer.Values
+		}
+	}
+	if len(got) != 1 || got[0] != "cozy" {
+		t.Errorf("feel answers = %v, want cozy", got)
+	}
+
+	if rec := doJSON(t, h, http.MethodPost, "/api/sessions/"+sess.ID+"/answers", map[string]any{
+		"categories": map[string][]string{"feel": {"not a chip"}},
+	}); rec.Code != http.StatusBadRequest {
+		t.Errorf("a chip the card never offered = %d, want 400", rec.Code)
+	}
+	if rec := doJSON(t, h, http.MethodPost, "/api/sessions/no-such/answers", map[string]any{
+		"categories": map[string][]string{"feel": {"cozy"}},
+	}); rec.Code != http.StatusNotFound {
+		t.Errorf("a missing session = %d, want 404", rec.Code)
+	}
+}
+
 func TestSessionsRefuseBadRequests(t *testing.T) {
 	h, _, _ := newREST(t)
 

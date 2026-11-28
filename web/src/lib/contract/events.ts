@@ -238,6 +238,10 @@ export type ServerEvent =
          * True when the resolution carried an answer of hers that is not on the card yet. A skip carries none.
          */
         answers_pending?: boolean;
+        /**
+         * Her answer as the client sent it, when there is one. A reload draws the answered summary from this rather than replaying the tap.
+         */
+        resolution?: {};
       };
     })
   | (ServerEnvelope & {

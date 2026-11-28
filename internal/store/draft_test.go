@@ -350,6 +350,14 @@ func TestDiscardDraftClosesTheSessionOnce(t *testing.T) {
 	if got := kindsOf(t, s, "s1"); len(got) != 1 || got[0] != EventDiscarded {
 		t.Errorf("events = %v", got)
 	}
+	// A discarded draft leaves every list but the row stays: deleting a review is a soft delete, like an entry's.
+	entry, err := s.Entry(ctx, "e1")
+	if err != nil {
+		t.Fatalf("Entry: %v", err)
+	}
+	if !entry.Deleted {
+		t.Errorf("the discarded draft was not marked deleted: %+v", entry)
+	}
 
 	// A discard retried after a reconnect finds its client message and changes nothing the second time.
 	err = s.DiscardDraft(ctx, "s1", "d1")
@@ -525,5 +533,38 @@ func TestDiscardDraftWithoutAClientMessage(t *testing.T) {
 	}
 	if got := kindsOf(t, s, "s1"); len(got) != 1 || got[0] != EventDiscarded {
 		t.Errorf("events = %v", got)
+	}
+}
+
+// An edited Describe answer supersedes the old rows rather than deleting them, so the card reads the new picks and
+// the record of the first ones is still there.
+func TestReplaceTagAnswersSupersedesTheOldOnes(t *testing.T) {
+	s, _ := draftRig(t)
+	ctx := context.Background()
+	old := []domain.Answer{{
+		EntryID: "e1", QuestionID: "feel", Category: "feel", Type: domain.AnswerTags, Values: []string{"cozy"},
+	}}
+	if err := s.AddAnswers(ctx, "e1", old); err != nil {
+		t.Fatalf("AddAnswers: %v", err)
+	}
+	next := []domain.Answer{{
+		EntryID: "e1", QuestionID: "feel", Category: "feel", Type: domain.AnswerTags, Values: []string{"moving"},
+	}}
+	if err := s.ReplaceTagAnswers(ctx, "e1", next); err != nil {
+		t.Fatalf("ReplaceTagAnswers: %v", err)
+	}
+	current, err := s.Answers(ctx, "e1")
+	if err != nil {
+		t.Fatalf("Answers: %v", err)
+	}
+	if len(current) != 1 || len(current[0].Values) != 1 || current[0].Values[0] != "moving" {
+		t.Fatalf("current answers = %+v, want only moving", current)
+	}
+	rows, err := s.ReadQueries().ListAllAnswers(ctx, "e1")
+	if err != nil {
+		t.Fatalf("ListAnswers: %v", err)
+	}
+	if len(rows) != 2 {
+		t.Fatalf("rows = %d, want the superseded row kept beside the new one", len(rows))
 	}
 }

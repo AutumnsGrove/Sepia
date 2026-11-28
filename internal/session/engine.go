@@ -194,6 +194,12 @@ func (e *Engine) Answered(ctx context.Context, sessionID string) ([]domain.Inter
 	return out, nil
 }
 
+// OpenQuestions lists the questions a session is waiting on. The pre-read reads the first one as context, so a
+// reply like "I read it" is read as an answer rather than as a new review.
+func (e *Engine) OpenQuestions(ctx context.Context, sessionID string) ([]domain.Interaction, error) {
+	return e.store.OpenInteractions(ctx, sessionID)
+}
+
 // Draft reads the card: the entry, its version, and the questions still open on it.
 func (e *Engine) Draft(ctx context.Context, sessionID string) (Draft, error) {
 	sess, err := e.store.Session(ctx, sessionID)
@@ -547,6 +553,11 @@ func parsePatch(set map[string]json.RawMessage) (func(*domain.Entry), error) {
 				// Typed on the card is her own input, which is the one origin that needs no proof.
 				entry.BodyOrigin = domain.BodyTyped
 				entry.BodySpans = nil
+				// A rating she types into her own words is a rating she stated. The stars follow it, so "3/5" in the
+				// review text does not leave the control empty. A body with no rating leaves the value alone.
+				if found := domain.ParseRating(value); found.Status == domain.RatingStated || found.Status == domain.RatingSnapped {
+					entry.Rating = found.Quarters
+				}
 			})
 		case "verdict":
 			var value string
@@ -701,7 +712,7 @@ func (e *Engine) Confirm(ctx context.Context, sessionID string, in ConfirmReques
 	return entry, version, events, err
 }
 
-// Discard throws the draft away: the session closes, the draft stays in the database, and nothing is deleted. The
+// Discard throws the draft away: the session closes, its draft is marked deleted, and nothing is hard-deleted. The
 // client message id is remembered with it, so a retried discard is a duplicate rather than a second close.
 func (e *Engine) Discard(ctx context.Context, sessionID, clientMsgID string) error {
 	sess, err := e.store.Session(ctx, sessionID)
@@ -712,6 +723,24 @@ func (e *Engine) Discard(ctx context.Context, sessionID, clientMsgID string) err
 		return ErrClosed
 	}
 	return e.store.DiscardDraft(ctx, sessionID, clientMsgID)
+}
+
+// DeleteSession is the list's delete for a review that is still in progress. It closes an active session and marks
+// its draft deleted. A saved session is refused here: that row is deleted from the library, where it can be
+// restored. A session already discarded is already gone, so a retried delete is a no-op rather than an error.
+func (e *Engine) DeleteSession(ctx context.Context, sessionID string) error {
+	sess, err := e.store.Session(ctx, sessionID)
+	if err != nil {
+		return err
+	}
+	switch sess.State {
+	case domain.SessionDiscarded:
+		return nil
+	case domain.SessionSaved:
+		return ErrClosed
+	default:
+		return e.store.DiscardDraft(ctx, sessionID, "")
+	}
 }
 
 // AppendUserMessage stores what she typed, enforcing the message and session limits, and records the ledger row.
@@ -1273,6 +1302,105 @@ func (q *Queue) Queued(sessionID string) bool {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	return q.pending[sessionID]
+}
+
+// ReplaceTagAnswers records a new set of describe picks, superseding the old ones, and re-publishes the card. It is
+// the Edit on the answered chips: the old rows stay in the database, so nothing she picked is erased.
+//
+// The values are checked against the Describe card she was actually shown, not against a fresh bank, so a format or
+// genre that removed a category cannot be given a value it never offered.
+func (e *Engine) ReplaceTagAnswers(ctx context.Context, sessionID string, selected map[string][]string) error {
+	sess, err := e.store.Session(ctx, sessionID)
+	if err != nil {
+		return err
+	}
+	if sess.State != domain.SessionActive {
+		return ErrClosed
+	}
+	if sess.EntryID == "" {
+		return ErrNoDraft
+	}
+	interactions, err := e.store.Interactions(ctx, sessionID)
+	if err != nil {
+		return err
+	}
+	allowed, labels, ok := describeVocabulary(interactions)
+	if !ok {
+		return &Refusal{Code: CodeInvalidValue, Message: "There is no Describe card to edit."}
+	}
+	categories := make([]string, 0, len(selected))
+	for category := range selected {
+		categories = append(categories, category)
+	}
+	sort.Strings(categories)
+	answers := make([]domain.Answer, 0, len(categories))
+	for _, category := range categories {
+		values := selected[category]
+		if len(values) == 0 {
+			continue
+		}
+		offered, known := allowed[category]
+		if !known {
+			return &Refusal{Code: CodeInvalidValue, Message: "That is not a category on the card."}
+		}
+		kept := make([]string, 0, len(values))
+		seen := make(map[string]bool, len(values))
+		for _, value := range values {
+			if !offered[value] {
+				return &Refusal{Code: CodeInvalidValue, Message: "That is not one of the words on the card."}
+			}
+			if seen[value] {
+				continue
+			}
+			seen[value] = true
+			kept = append(kept, value)
+		}
+		answers = append(answers, domain.Answer{
+			EntryID: sess.EntryID, QuestionID: category, Category: category, Prompt: labels[category],
+			Type: domain.AnswerTags, Values: kept,
+		})
+	}
+	if err := e.store.ReplaceTagAnswers(ctx, sess.EntryID, answers); err != nil {
+		return err
+	}
+	return e.PublishAnswers(ctx, sessionID)
+}
+
+// describeVocabulary reads the last Describe card the session offered: category id to the chip values on it, plus
+// the category's label for the card's row. A session with no Describe card has nothing to edit.
+func describeVocabulary(interactions []domain.Interaction) (map[string]map[string]bool, map[string]string, bool) {
+	type payloadTag struct {
+		Value string `json:"value"`
+	}
+	type payloadCategory struct {
+		ID    string       `json:"id"`
+		Label string       `json:"label"`
+		Tags  []payloadTag `json:"tags"`
+	}
+	type payload struct {
+		Categories []payloadCategory `json:"categories"`
+	}
+	for i := len(interactions) - 1; i >= 0; i-- {
+		if interactions[i].Kind != "describe" || len(interactions[i].Payload) == 0 {
+			continue
+		}
+		var card payload
+		if err := json.Unmarshal(interactions[i].Payload, &card); err != nil || len(card.Categories) == 0 {
+			return nil, nil, false
+		}
+		allowed := make(map[string]map[string]bool, len(card.Categories))
+		labels := make(map[string]string, len(card.Categories))
+		for _, category := range card.Categories {
+			values := make(map[string]bool, len(category.Tags))
+			for _, tag := range category.Tags {
+				values[tag.Value] = true
+			}
+			allowed[category.ID] = values
+			labels[category.ID] = category.Label
+		}
+		return allowed, labels, true
+	}
+	return nil, nil, false
 }
 
 // PublishAnswers re-publishes the card once her answers are stored. The client waits for a card written after her

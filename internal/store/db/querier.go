@@ -71,6 +71,8 @@ type Querier interface {
 	LinkRevisionTarget(ctx context.Context, arg LinkRevisionTargetParams) error
 	LinkSessionEntry(ctx context.Context, arg LinkSessionEntryParams) error
 	ListActiveSessions(ctx context.Context, limit int64) ([]Session, error)
+	// Every answer, including the ones a later edit superseded. The card reads ListAnswers; this is the record.
+	ListAllAnswers(ctx context.Context, entryID string) ([]Answer, error)
 	// Every answer for an entry is written in one transaction, so created_at is identical for all of them; rowid is
 	// insertion order, while id is random, so ordering the tie by id would shuffle the card's ANSWERS block on every read.
 	ListAnswers(ctx context.Context, entryID string) ([]Answer, error)
@@ -142,6 +144,7 @@ type Querier interface {
 	SessionCost(ctx context.Context, arg SessionCostParams) (SessionCostRow, error)
 	SetSessionState(ctx context.Context, arg SetSessionStateParams) error
 	SoftDeleteEntry(ctx context.Context, arg SoftDeleteEntryParams) error
+	SupersedeTagAnswers(ctx context.Context, arg SupersedeTagAnswersParams) error
 	// A draft's fields. The status guard is the WHERE clause, so a saved entry can never be rewritten this way.
 	UpdateDraft(ctx context.Context, arg UpdateDraftParams) (sql.Result, error)
 	UpdateSessionMessages(ctx context.Context, arg UpdateSessionMessagesParams) error

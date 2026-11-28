@@ -237,9 +237,43 @@ func TestConfirmProvesAnExtractedBody(t *testing.T) {
 	}
 }
 
+// A rating she types into her own words is a rating she stated. The stars follow it, and a correction follows too;
+// a body with no rating leaves what is already there alone.
+func TestATypedBodyFillsTheStars(t *testing.T) {
+	e, _, sess := draftSession(t)
+	ctx := context.Background()
+	draft, err := e.EditDraft(ctx, sess.ID, Edit{BaseVersion: 0, Set: patch(map[string]any{
+		"body": "I read it over 2-3 days, an easy 3/5",
+	})})
+	if err != nil {
+		t.Fatalf("EditDraft: %v", err)
+	}
+	if draft.Entry.Rating != 12 {
+		t.Errorf("rating = %d, want 12 quarters from the typed 3/5", draft.Entry.Rating)
+	}
+	corrected, err := e.EditDraft(ctx, sess.ID, Edit{BaseVersion: draft.Version, Set: patch(map[string]any{
+		"body": "Actually, on a second look, 4/5",
+	})})
+	if err != nil {
+		t.Fatalf("EditDraft: %v", err)
+	}
+	if corrected.Entry.Rating != 16 {
+		t.Errorf("rating = %d, want 16 after the correction", corrected.Entry.Rating)
+	}
+	without, err := e.EditDraft(ctx, sess.ID, Edit{BaseVersion: corrected.Version, Set: patch(map[string]any{
+		"body": "No number in this one.",
+	})})
+	if err != nil {
+		t.Fatalf("EditDraft: %v", err)
+	}
+	if without.Entry.Rating != 16 {
+		t.Errorf("rating = %d, want the existing 16 when the body states none", without.Entry.Rating)
+	}
+}
+
 // --- discard and limits ---------------------------------------------------------------------------------
 
-func TestDiscardClosesAndKeepsTheDraft(t *testing.T) {
+func TestDiscardClosesAndMarksTheDraftDeleted(t *testing.T) {
 	e, db, sess := draftSession(t)
 	ctx := context.Background()
 	if err := e.Discard(ctx, sess.ID, "m-discard"); err != nil {
@@ -252,12 +286,59 @@ func TestDiscardClosesAndKeepsTheDraft(t *testing.T) {
 	if closed.State != domain.SessionDiscarded {
 		t.Errorf("state = %q", closed.State)
 	}
-	// Nothing is deleted: the draft is still there to look at.
-	if _, err := db.Entry(ctx, "e-"+sess.ID); err != nil {
-		t.Errorf("the discarded draft is gone: %v", err)
+	// The row stays, because nothing is ever hard-deleted, but it is marked deleted so no list shows it.
+	draft, err := db.Entry(ctx, "e-"+sess.ID)
+	if err != nil {
+		t.Fatalf("the discarded draft is gone: %v", err)
+	}
+	if !draft.Deleted {
+		t.Errorf("the discarded draft was not marked deleted: %+v", draft)
 	}
 	if err := e.Discard(ctx, sess.ID, "m-discard-2"); !errors.Is(err, ErrClosed) {
 		t.Errorf("second discard = %v, want ErrClosed", err)
+	}
+}
+
+// DeleteSession is the list's delete: an active draft closes and disappears, a saved session is refused, and a
+// discarded one is already gone, so a retried tap is not an error.
+func TestDeleteSession(t *testing.T) {
+	e, db, sess := draftSession(t)
+	ctx := context.Background()
+	if err := e.DeleteSession(ctx, sess.ID); err != nil {
+		t.Fatalf("DeleteSession: %v", err)
+	}
+	closed, err := db.Session(ctx, sess.ID)
+	if err != nil {
+		t.Fatalf("Session: %v", err)
+	}
+	if closed.State != domain.SessionDiscarded {
+		t.Errorf("state = %q, want discarded", closed.State)
+	}
+	draft, err := db.Entry(ctx, "e-"+sess.ID)
+	if err != nil {
+		t.Fatalf("Entry: %v", err)
+	}
+	if !draft.Deleted {
+		t.Errorf("the deleted draft was not marked deleted: %+v", draft)
+	}
+	if err := e.DeleteSession(ctx, sess.ID); err != nil {
+		t.Errorf("a repeated delete = %v, want nil", err)
+	}
+
+	saved := draftFor(t, e, db, "w1")
+	set := map[string]json.RawMessage{
+		"rating": json.RawMessage("16"),
+		"body":   json.RawMessage(`"A quiet book about light and memory."`),
+	}
+	edited, err := e.EditDraft(ctx, saved.ID, Edit{BaseVersion: 0, Set: set})
+	if err != nil {
+		t.Fatalf("EditDraft: %v", err)
+	}
+	if _, _, _, err := e.Confirm(ctx, saved.ID, ConfirmRequest{BaseVersion: edited.Version}); err != nil {
+		t.Fatalf("Confirm: %v", err)
+	}
+	if err := e.DeleteSession(ctx, saved.ID); !errors.Is(err, ErrClosed) {
+		t.Errorf("deleting a saved session = %v, want ErrClosed", err)
 	}
 }
 
@@ -601,5 +682,48 @@ func TestResolutionSaysWhetherAnAnswerIsPending(t *testing.T) {
 	skipped := answer(`{"selected":{},"skip_all":true}`)
 	if _, present := skipped["answers_pending"]; present {
 		t.Errorf("payload = %+v, want no answers_pending on a skip", skipped)
+	}
+}
+
+// Editing the chips is checked against the Describe card she was shown, and the old answers are superseded.
+func TestReplaceTagAnswersChecksTheOfferedCard(t *testing.T) {
+	e, _, sess := draftSession(t)
+	ctx := context.Background()
+	payload := map[string]any{"categories": []any{map[string]any{
+		"id": "feel", "label": "Feel", "tags": []any{
+			map[string]any{"value": "moving", "label": "moving"},
+			map[string]any{"value": "cozy", "label": "cozy"},
+		},
+	}}}
+	question, err := e.Ask(ctx, sess.ID, "describe", payload)
+	if err != nil {
+		t.Fatalf("Ask: %v", err)
+	}
+	if _, err := e.Answer(ctx, sess.ID, question.ID, map[string]any{
+		"selected": map[string][]string{"feel": {"moving"}},
+	}, "c1"); err != nil {
+		t.Fatalf("Answer: %v", err)
+	}
+	if err := e.ReplaceTagAnswers(ctx, sess.ID, map[string][]string{"feel": {"cozy"}}); err != nil {
+		t.Fatalf("ReplaceTagAnswers: %v", err)
+	}
+	card, err := e.Card(ctx, sess.ID)
+	if err != nil {
+		t.Fatalf("Card: %v", err)
+	}
+	var got []string
+	for _, answer := range card.Answers {
+		if answer.Category == "feel" {
+			got = answer.Values
+		}
+	}
+	if len(got) != 1 || got[0] != "cozy" {
+		t.Fatalf("feel answers = %v, want the edited cozy", got)
+	}
+	if err := e.ReplaceTagAnswers(ctx, sess.ID, map[string][]string{"feel": {"not a chip"}}); err == nil {
+		t.Error("a chip the card never offered was accepted")
+	}
+	if err := e.ReplaceTagAnswers(ctx, sess.ID, map[string][]string{"ghost": {"moving"}}); err == nil {
+		t.Error("a category the card never offered was accepted")
 	}
 }

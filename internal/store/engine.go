@@ -124,6 +124,10 @@ func (s *Store) ResolveInteraction(ctx context.Context, sessionID, interactionID
 			// The client cannot see AddAnswers, so the resolution says whether her tap still has to reach the card.
 			fields["answers_pending"] = true
 		}
+		// The answer itself, so a reload can draw the answered summary without asking the model or replaying a tap.
+		if len(resolution) > 0 && string(resolution) != "null" {
+			fields["resolution"] = json.RawMessage(resolution)
+		}
 		payload, err := json.Marshal(fields)
 		if err != nil {
 			return fmt.Errorf("store: encode resolution event: %w", err)

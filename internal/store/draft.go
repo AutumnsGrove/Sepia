@@ -199,20 +199,34 @@ func (s *Store) ConfirmDraft(ctx context.Context, c Confirm) (domain.Entry, int,
 	return entry, version, events, err
 }
 
-// DiscardDraft appends the closing event and marks the session, in one transaction. The client message id is
-// remembered in the same transaction, so a discard retried after a reconnect cannot close a second thing or be
-// answered twice (docs/PROTOCOL.md 6).
+// DiscardDraft appends the closing event, marks the session, and marks its draft deleted, in one transaction. The
+// client message id is remembered in the same transaction, so a discard retried after a reconnect cannot close a
+// second thing or be answered twice (docs/PROTOCOL.md 6).
 func (s *Store) DiscardDraft(ctx context.Context, sessionID, clientMsgID string) error {
 	now := s.Now().UTC()
+	stamp := now.Format(timeLayout)
 	return s.InTx(ctx, func(q *db.Queries) error {
+		sess, err := q.GetSession(ctx, sessionID)
+		if err != nil {
+			return fmt.Errorf("store: read session to discard: %w", err)
+		}
 		appended, err := s.appendEvent(ctx, q, sessionID, EventDiscarded, json.RawMessage("{}"))
 		if err != nil {
 			return err
 		}
 		if err := q.SetSessionState(ctx, db.SetSessionStateParams{
-			State: string(domain.SessionDiscarded), UpdatedAt: now.Format(timeLayout), ID: sessionID,
+			State: string(domain.SessionDiscarded), UpdatedAt: stamp, ID: sessionID,
 		}); err != nil {
 			return err
+		}
+		// The draft row stays, because nothing is ever hard-deleted, but it must leave every list. A session with no
+		// card has nothing to mark.
+		if sess.EntryID != nil {
+			if err := q.SoftDeleteEntry(ctx, db.SoftDeleteEntryParams{
+				DeletedAt: &stamp, UpdatedAt: stamp, ID: *sess.EntryID,
+			}); err != nil {
+				return fmt.Errorf("store: mark the discarded draft deleted: %w", err)
+			}
 		}
 		return s.rememberClient(ctx, q, sessionID, clientMsgID, appended.Seq, acceptedStatus, "")
 	})
