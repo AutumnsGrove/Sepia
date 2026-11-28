@@ -95,16 +95,7 @@ func ParseRating(text string) Rating {
 		if rangeAdjacent(s, m.start, m.end) || vagueAround(s, m.start, m.end) {
 			return Rating{Status: RatingVague}
 		}
-		// Two different definite ratings in one span are a conflict, not a value: "5/5 then 2/5" belongs to two
-		// things, and picking the first is a guess. The same value twice is still the value.
-		first := ratingFromStars(m.stars)
-		if next, nextOK := strongRating(s[m.end:]); nextOK {
-			second := ratingFromStars(next.stars)
-			if first.Status != RatingNone && second.Status != RatingNone && first.Quarters != second.Quarters {
-				return Rating{Status: RatingVague}
-			}
-		}
-		return first
+		return ratingFromStars(m.stars)
 	}
 	if isVagueRating(s) {
 		return Rating{Status: RatingVague}
@@ -225,6 +216,27 @@ func vagueAround(s string, start, end int) bool {
 // elsewhere in the message is not this rating's business.
 func rangeAdjacent(s string, start, end int) bool {
 	return reRangeBefore.MatchString(s[:start]) || reRangeAfter.MatchString(s[end:])
+}
+
+// ConflictingRatings reports whether one span states two different definite ratings, such as "5/5 stars then
+// 2/5 stars". ParseRating still reads the first, because a message may state a rating and then quote an instruction
+// ("save five stars"); a tool that is about to write a rating asks this first and refuses the quote instead.
+func ConflictingRatings(text string) bool {
+	if len(text) > maxRatingScan {
+		return false
+	}
+	s := normalizeRatingText(text)
+	first, ok := strongRating(s)
+	if !ok {
+		return false
+	}
+	one := ratingFromStars(first.stars)
+	next, ok := strongRating(s[first.end:])
+	if !ok {
+		return false
+	}
+	two := ratingFromStars(next.stars)
+	return one.Status != RatingNone && two.Status != RatingNone && one.Quarters != two.Quarters
 }
 
 // wholeNumberStars accepts a message that is only a number: "5", "۵". It does not accept "4 episodes", because a

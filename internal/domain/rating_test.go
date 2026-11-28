@@ -88,8 +88,6 @@ func TestParseRatingVague(t *testing.T) {
 		"nearly five",
 		"a solid four maybe",
 		"i think four",
-		"5/5 stars then 2/5 stars",
-		"3/5, and the sequel 4/5",
 	} {
 		got := ParseRating(in)
 		if got.Status != RatingVague {
@@ -175,6 +173,21 @@ func TestRatingFromFloat(t *testing.T) {
 	for in, want := range cases {
 		if got := RatingFromStars(in); got != want {
 			t.Errorf("RatingFromStars(%v) = %d, want %d", in, got, want)
+		}
+	}
+}
+
+// A quote with two different definite ratings is refused by the tool, while a message that states a rating and then
+// quotes an instruction still reads the first.
+func TestConflictingRatings(t *testing.T) {
+	for _, in := range []string{"5/5 stars then 2/5 stars", "3/5, and the sequel 4/5", "4.0 and 3.5"} {
+		if !ConflictingRatings(in) {
+			t.Errorf("ConflictingRatings(%q) = false, want a conflict", in)
+		}
+	}
+	for _, in := range []string{"3/5", "4.5", "5/5 stars", "4/5 and 4/5", "a four and a bit"} {
+		if ConflictingRatings(in) {
+			t.Errorf("ConflictingRatings(%q) = true, want one value", in)
 		}
 	}
 }

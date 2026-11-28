@@ -888,6 +888,9 @@ func setRating(ctx context.Context, raw json.RawMessage, tctx *tool.Context) (to
 	if len(located.Spans) != 1 {
 		return tool.Errorf("I could not find that rating in her words. Quote her exact words."), nil
 	}
+	if domain.ConflictingRatings(located.Spans[0].Text) {
+		return tool.Errorf("that quote states two different ratings; ask her which one she means"), nil
+	}
 	found := domain.ParseRating(located.Spans[0].Text)
 	if found.Status != domain.RatingStated && found.Status != domain.RatingSnapped {
 		return tool.Errorf("those words do not state a rating clearly; ask her instead"), nil
