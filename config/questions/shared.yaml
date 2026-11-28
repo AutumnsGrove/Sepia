@@ -4,8 +4,9 @@
 # How a category works (rules live in code and in docs/STANDARDS.md, not here):
 #   - A category is one tab in the "Describe it" step. It offers a closed list of chips; any number can be
 #     picked, and the whole step can be skipped.
-#   - The list is CLOSED. The agent may point at a chip it thinks you meant (shown dashed, never
-#     pre-selected), but it can never invent a descriptor you did not choose.
+#   - The list is CLOSED. The agent may point at a chip it thinks you meant. A confident suggestion is
+#     circled and counts as picked until you tap it off; a weaker guess is dashed and not selected. It can
+#     never invent a descriptor you did not choose.
 #   - Categories are a LIST because the tab order is the order they appear in, and YAML maps have no order.
 #   - Entries are grouped by tone so adding one is a single line. A plain string is the label; the stored
 #     `value` is the slug of the label at first release ("slow-paced" is stored as slow_paced).

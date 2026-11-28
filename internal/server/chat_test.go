@@ -212,12 +212,16 @@ func TestADuplicateThatReachesTheHubIsANoticeNotAnError(t *testing.T) {
 		t.Fatalf("startTurn: %v", startErr)
 	}
 
-	// Read until the hub is quiet. An error is the failure this guards against; the notice is what she should see.
+	// Read until the notice or the deadline. The hub can clear the turn just after publishing the notice, so a loop
+	// that stops the moment busy() is false can leave the notice unread; read one more frame before giving up.
 	deadline := time.Now().Add(3 * time.Second)
 	noticed := false
-	for time.Now().Before(deadline) && rig.inner.hub.busy() {
+	for time.Now().Before(deadline) && !noticed {
 		ev, ok := c.nextWithin(300 * time.Millisecond)
 		if !ok {
+			if !rig.inner.hub.busy() {
+				break
+			}
 			continue
 		}
 		if ev.Type == "error" {

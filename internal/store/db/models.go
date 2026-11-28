@@ -9,15 +9,16 @@ import (
 )
 
 type Answer struct {
-	ID         string `json:"id"`
-	EntryID    string `json:"entry_id"`
-	QuestionID string `json:"question_id"`
-	Category   string `json:"category"`
-	Prompt     string `json:"prompt"`
-	AnswerType string `json:"answer_type"`
-	AnswerJson string `json:"answer_json"`
-	Skipped    int64  `json:"skipped"`
-	CreatedAt  string `json:"created_at"`
+	ID           string         `json:"id"`
+	EntryID      string         `json:"entry_id"`
+	QuestionID   string         `json:"question_id"`
+	Category     string         `json:"category"`
+	Prompt       string         `json:"prompt"`
+	AnswerType   string         `json:"answer_type"`
+	AnswerJson   string         `json:"answer_json"`
+	Skipped      int64          `json:"skipped"`
+	CreatedAt    string         `json:"created_at"`
+	SupersededAt sql.NullString `json:"superseded_at"`
 }
 
 type ClientMessage struct {

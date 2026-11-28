@@ -3,6 +3,7 @@
   import { resolve } from '$app/paths';
   import { Layers, Library, Settings } from '@lucide/svelte';
   import { ApiError, createClient, type Entry, type Session } from '../lib/api/client';
+  import DeleteReview from '../lib/components/DeleteReview.svelte';
   import HomeComposer from '../lib/components/HomeComposer.svelte';
   import ListRow from '../lib/components/ListRow.svelte';
   import Errbox from '../lib/components/Errbox.svelte';
@@ -30,6 +31,8 @@
   let recent = $state<Entry[]>([]);
   let loading = $state(true);
   let problem = $state('');
+  let confirming = $state<Session | null>(null);
+  let deleting = $state(false);
   let starting = $state(false);
   const now = new Date();
 
@@ -58,6 +61,22 @@
   $effect(() => {
     void load();
   });
+
+  async function remove() {
+    if (!confirming) return;
+    const target = confirming;
+    deleting = true;
+    problem = '';
+    try {
+      await client.deleteSession(target.id);
+      drafts = drafts.filter((draft) => draft.id !== target.id);
+      confirming = null;
+    } catch (error) {
+      problem = error instanceof ApiError ? error.copy : 'Sepia could not delete that draft.';
+    } finally {
+      deleting = false;
+    }
+  }
 
   async function start(sentence: string) {
     if (starting) return;
@@ -117,6 +136,14 @@
           <span>Waiting for you</span>
           <a class="more" href={resolve('/drafts')}>All drafts</a>
         </p>
+        {#if confirming}
+          <DeleteReview
+            noun="draft"
+            busy={deleting}
+            onkeep={() => (confirming = null)}
+            ondelete={() => void remove()}
+          />
+        {/if}
         <ul class="list">
           {#each drafts.slice(0, 3) as draft (draft.id)}
             <ListRow
@@ -124,6 +151,7 @@
               waiting={waitingText(draft.waiting_reason)}
               age={ageText(draft.updated_at, now)}
               onclick={() => void goto(resolve('/s/[id]', { id: draft.id }))}
+              ondelete={() => (confirming = draft)}
             />
           {/each}
         </ul>

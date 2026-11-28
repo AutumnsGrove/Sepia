@@ -1,0 +1,5 @@
+Read a rating from her exact words. The model names the quote; code finds it in her messages and reads the number.
+
+Use it when the service did not put a rating on the card, or when she corrects one. Quote the words that state the
+rating, such as "3/5", "four and a half" or "an easy 4.5". Never pass a number. A quote that is not in her messages,
+or that does not state a rating clearly, is refused.

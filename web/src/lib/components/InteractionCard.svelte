@@ -30,7 +30,14 @@
     thumb_url?: string;
   };
   type Tag = { value: string; label: string; tone?: string };
-  type Category = { id: string; label: string; covered?: boolean; tags: Tag[]; hints?: string[] };
+  type Category = {
+    id: string;
+    label: string;
+    covered?: boolean;
+    tags: Tag[];
+    hints?: string[];
+    suggestions?: string[];
+  };
   type Question = { id: string; prompt: string; type: string; options?: string[]; hint?: string };
 
   /** The tab labels the mockups draw. The full category name stays on the panel and every chip keeps its own word. */
@@ -86,9 +93,22 @@
     untrack(() => id),
   );
   let picked = $state<string | null>(draft.picked ?? null);
+  // A confident suggestion is circled and counts as picked until she taps it off. The draft wins when there is one:
+  // a remount after she removed a suggestion must not put it back.
+  function initialChosen(): Record<string, string[]> {
+    // The answered summary passes her picks back as `selected`; a draft from a remount wins over both.
+    const prior = (payload.selected as Record<string, string[]> | undefined) ?? {};
+    const out: Record<string, string[]> = { ...prior, ...(draft.chosen ?? {}) };
+    for (const category of (payload.categories as Category[] | undefined) ?? []) {
+      if (out[category.id] !== undefined) continue;
+      const suggestions = category.suggestions ?? [];
+      if (suggestions.length > 0) out[category.id] = [...suggestions];
+    }
+    return out;
+  }
   // Arrays rather than Sets: they are copied on every change, so Svelte sees the update and there is no
   // mutable reactive instance to reason about.
-  let chosen = $state<Record<string, string[]>>(draft.chosen ?? {});
+  let chosen = $state<Record<string, string[]>>(initialChosen());
   let answers = $state<Record<string, string>>(draft.answers ?? {});
   let rating = $state(draft.rating ?? 0);
 
@@ -104,6 +124,8 @@
   // something the hintline does not: that she mentioned the category, or that some chips are dashed guesses.
   const activeNote = $derived(activeCategory ? describeNote(activeCategory) : '');
   const activeSet = $derived(chosen[tab] ?? []);
+  const describeIndex = $derived(categories.findIndex((category) => category.id === tab));
+  const atEnd = $derived(describeIndex < 0 || describeIndex >= categories.length - 1);
 
   const tabs = $derived(
     categories.map((category) => ({
@@ -126,11 +148,12 @@
   function describeNote(category: Category): string {
     const mentioned = category.covered === true;
     const guessed = (category.hints ?? []).length > 0;
-    if (mentioned && guessed) {
-      return 'You mentioned this. Dashed ones are guesses from your words, and nothing is chosen until you tap.';
+    const suggested = (category.suggestions ?? []).length > 0;
+    if (suggested && guessed) {
+      return 'Circled ones are suggestions from your words; tap to remove. Dashed ones are guesses; tap to add.';
     }
-    if (guessed)
-      return 'Dashed ones are guesses from your words, and nothing is chosen until you tap.';
+    if (suggested) return 'Circled ones are suggestions from your words; tap to remove.';
+    if (guessed) return 'Dashed ones are guesses from your words; tap to add.';
     if (mentioned) return 'You mentioned this.';
     return '';
   }
@@ -149,6 +172,19 @@
 
   function submitDescribe() {
     onanswer(describeAnswer(chosen));
+  }
+
+  // One category per step. Next never finishes: only the last step's Next, or the small Done in the corner, does.
+  function nextCategory() {
+    if (atEnd) {
+      submitDescribe();
+      return;
+    }
+    picked = categories[describeIndex + 1].id;
+  }
+
+  function previousCategory() {
+    if (describeIndex > 0) picked = categories[describeIndex - 1].id;
   }
 
   function submitQuestions() {
@@ -200,7 +236,12 @@
       </button>
     </div>
   {:else if kind === 'describe'}
-    <p class="q">Describe it</p>
+    <div class="ixhead">
+      <p class="q">Describe it</p>
+      <button type="button" class="donecorner" {disabled} onclick={submitDescribe}>
+        <span class="boxcheck" aria-hidden="true"></span> Done
+      </button>
+    </div>
     <p class="hintline">Pick any that fit, or none.</p>
     <Tabs {tabs} selected={tab} label="Categories" onselect={(id) => (picked = id)} />
     <div class="cloudwrap" role="tabpanel" id="panel-{tab}" aria-labelledby="tab-{tab}">
@@ -224,9 +265,17 @@
       {#if allTags().length > 0}
         <Button variant="ghost" {disabled} onclick={() => (chosen = {})}>Clear</Button>
       {/if}
-      <Button variant="primary" grow {disabled} onclick={submitDescribe}>Done</Button>
+      <Button variant="ghost" {disabled} onclick={previousCategory}>Back</Button>
+      <Button variant="primary" grow {disabled} onclick={nextCategory}>Next</Button>
     </div>
   {:else if kind === 'question_form'}
+    <div class="ixhead">
+      <p class="q">A few questions</p>
+      <button type="button" class="donecorner" {disabled} onclick={submitQuestions}>
+        <span class="boxcheck" aria-hidden="true"></span> Done
+      </button>
+    </div>
+    <p class="hintline">Every question is optional.</p>
     <div class="qf">
       {#each questions as question (question.id)}
         <div>
@@ -266,7 +315,6 @@
     </div>
     <div class="formfoot">
       <Button variant="ghost" {disabled} onclick={() => onanswer(skippedQuestions())}>Skip</Button>
-      <Button variant="primary" grow {disabled} onclick={submitQuestions}>Done</Button>
     </div>
   {:else if kind === 'revisit_choice'}
     <p class="q">You have logged this before.</p>
@@ -374,6 +422,41 @@
   .q :global(svg) {
     color: var(--danger);
     flex: none;
+  }
+  .ixhead {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .ixhead .q {
+    flex: 1;
+  }
+  /* The quiet way out of a step. It is deliberately not a primary button: Next is what a thumb should find. */
+  .donecorner {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 32px;
+    padding: 0 0.5rem;
+    margin: -0.25rem -0.25rem 0 0;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: none;
+    color: var(--text-2);
+    font-size: 0.8125rem;
+  }
+  .donecorner:hover,
+  .donecorner:focus-visible {
+    background: var(--raised);
+    color: var(--text);
+  }
+  .boxcheck {
+    width: 14px;
+    height: 14px;
+    border: 1.5px solid var(--text-3);
+    border-radius: 3px;
+    display: inline-block;
   }
   .hintline {
     font-size: 0.8125rem;

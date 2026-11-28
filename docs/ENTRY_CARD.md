@@ -87,6 +87,10 @@ each kept span sits in which session message), so containment can be re-checked 
   (mockup 04 frame 1).
 - A parsed value that is not on a quarter snaps to the nearest quarter, and the card shows what was
   stored. A vague phrase ("a four and a bit") leaves the control empty and the agent asks.
+- **A rating typed into my words fills the stars, but never overwrites one.** "3/5" in the body is read from
+  my own text when the card has no rating yet; a card that already has stars keeps them, because a "3/5" in a
+  review body can be about a season or a chapter. A correction in the chat goes through `set_rating`, which
+  takes an exact quote and never a number from the model, or through the stars themselves.
 - **A wanted or abandoned entry may have no rating at all.** The control stays empty and the card does not
   nag; the badge is what says why. If I do rate one, the value is stored exactly like any other.
 - The favourite flag is a separate toggle (a heart), never implied by the rating. On a saved entry it is a
@@ -126,6 +130,8 @@ It is how thresholds get tuned from real use and how "why does this entry say th
 - **By chat.** Typing a correction ("make it 4.5") in the session edits the same draft.
 - **One confirm bar** is pinned to the bottom of the card. Its button is disabled until section 2 is
   satisfied.
+- **Delete an in-progress review** from the card's top bar or from the Drafts list. The session closes and the
+  draft is marked deleted; nothing is erased, and a saved entry is deleted from the library instead.
 - **Editing a saved entry** opens a new draft revision of it with the same card. Confirming stores the
   previous version in the append-only revisions table first.
 

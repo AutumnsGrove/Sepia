@@ -376,7 +376,7 @@ func TestPromptsNeverInviteWriting(t *testing.T) {
 	if hint := HintText(); !strings.Contains(hint, "not an instruction") || !strings.Contains(hint, "Automatic note") {
 		t.Errorf("the hint is not framed as data:\n%s", hint)
 	}
-	for _, name := range []string{"media_lookup", "merge_candidates", "ask_reviewer", "save_entry", "search_library"} {
+	for _, name := range []string{"media_lookup", "merge_candidates", "set_medium", "set_rating", "list_chips", "ask_reviewer", "save_entry", "search_library"} {
 		if description := toolDescription(name); description == "" {
 			t.Errorf("tool %s has no description file", name)
 		}
@@ -384,7 +384,7 @@ func TestPromptsNeverInviteWriting(t *testing.T) {
 	// A prompt must never contain an invitation to compose her body or invent a quote. Prohibition words are
 	// checked above; these are the positive instructions that would be a bug.
 	forbidden := []string{"you may write", "write her", "make up", "invent a quote", "compose a body"}
-	for _, name := range []string{"system", "hint", "tool_media_lookup", "tool_merge_candidates", "tool_ask_reviewer", "tool_save_entry", "tool_search_library"} {
+	for _, name := range []string{"system", "hint", "tool_media_lookup", "tool_merge_candidates", "tool_set_medium", "tool_set_rating", "tool_list_chips", "tool_ask_reviewer", "tool_save_entry", "tool_search_library"} {
 		text := promptText(name)
 		for _, phrase := range forbidden {
 			if strings.Contains(strings.ToLower(text), phrase) {

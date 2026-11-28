@@ -1247,6 +1247,10 @@ const eventsSchema = `{
                     "answers_pending": {
                       "type": "boolean",
                       "description": "True when the resolution carried an answer of hers that is not on the card yet. A skip carries none."
+                    },
+                    "resolution": {
+                      "type": "object",
+                      "description": "Her answer as the client sent it, when there is one. A reload draws the answered summary from this rather than replaying the tap."
                     }
                   },
                   "additionalProperties": false

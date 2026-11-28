@@ -39,12 +39,18 @@ func (a *Agent) preread(ctx context.Context, state *RunState) error {
 		if work, workErr := a.store.Work(ctx, draft.Entry.WorkID); workErr == nil {
 			reading.WorkTitle = work.Title
 			bias.Medium = work.Medium
-			if state.Medium == "" {
-				state.Medium = work.Medium
-			}
+			// The work on the card is canonical: a cue in a later message must not turn a film into a book.
+			state.Medium = work.Medium
 		}
 	} else if !errors.Is(err, session.ErrNoDraft) {
 		return err
+	}
+
+	// A reply to a card is read with the card in view. Without this the pre-read sees "I read it" with no context
+	// and cannot tell it from a new review. The question is data, like the message itself.
+	if open, openErr := a.session.OpenQuestions(ctx, state.SessionID); openErr == nil && len(open) > 0 {
+		reading.PendingQuestion = pendingQuestionText(open[0])
+		bias.Intent = "answer_pending"
 	}
 
 	start := a.now()
@@ -83,6 +89,53 @@ func (a *Agent) preread(ctx context.Context, state *RunState) error {
 		a.log.Error("decision ledger write failed", "session", state.SessionID, "err", ledgerErr.Error())
 	}
 	return nil
+}
+
+// pendingQuestionText is the question the session is waiting on, in plain words, so the pre-read can tell a reply
+// from a new review. The payload is data; only the prompt and the kind are read.
+func pendingQuestionText(q domain.Interaction) string {
+	switch q.Kind {
+	case "choose_medium":
+		return "Which kind of work is it? The book, a film, or something else."
+	case "choose_candidate":
+		return "Which one of the candidates is the work?"
+	case "describe":
+		return "Which words describe it? The person is picking chips."
+	case "question_form":
+		var payload struct {
+			Questions []struct {
+				Prompt string `json:"prompt"`
+			} `json:"questions"`
+		}
+		if err := json.Unmarshal(q.Payload, &payload); err == nil {
+			prompts := make([]string, 0, len(payload.Questions))
+			for _, item := range payload.Questions {
+				if item.Prompt != "" {
+					prompts = append(prompts, item.Prompt)
+				}
+			}
+			if len(prompts) > 0 {
+				return "The app asked: " + strings.Join(prompts, " ")
+			}
+		}
+		return "A short question about the work."
+	case "fill_gap":
+		var payload struct {
+			Prompt string `json:"prompt"`
+		}
+		if err := json.Unmarshal(q.Payload, &payload); err == nil && payload.Prompt != "" {
+			return payload.Prompt
+		}
+		return "One detail is missing."
+	case "revisit_choice":
+		return "A new entry on this work, or editing the old one?"
+	case "same_work_choice":
+		return "Is this the same work already in the library?"
+	case "lookup_failed":
+		return "The metadata service did not answer. Retry, ask Polaris, or log it without details?"
+	default:
+		return "The app asked a question and is waiting for the answer."
+	}
 }
 
 // wireOdds is the probability vector the protocol's preread event carries: one map per check, option to odds.

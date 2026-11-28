@@ -36,6 +36,13 @@ func TestParseRatingStated(t *testing.T) {
 		"4.50":              18,
 		"۵":                 20, // a Persian digit
 		"４.５":               18, // a fullwidth digit
+		// A range or a hedge elsewhere in the message does not make a stated fraction vague.
+		"read it over 2-3 days, 3/5":    12,
+		"finished it in 2023-2024, 4.5": 18,
+		"i think it's a 3/5":            12,
+		"it felt like a 3/5":            12,
+		"I read 200-300 pages, 4.5":     18,
+		"the 2024 book, 4.5":            18,
 	}
 	for in, want := range cases {
 		got := ParseRating(in)
@@ -76,9 +83,11 @@ func TestParseRatingVague(t *testing.T) {
 		"between four and five",
 		"4-4.5",
 		"somewhere around 4",
+		"about 4.5",
 		"four or five stars",
 		"nearly five",
 		"a solid four maybe",
+		"i think four",
 	} {
 		got := ParseRating(in)
 		if got.Status != RatingVague {
@@ -164,6 +173,21 @@ func TestRatingFromFloat(t *testing.T) {
 	for in, want := range cases {
 		if got := RatingFromStars(in); got != want {
 			t.Errorf("RatingFromStars(%v) = %d, want %d", in, got, want)
+		}
+	}
+}
+
+// A quote with two different definite ratings is refused by the tool, while a message that states a rating and then
+// quotes an instruction still reads the first.
+func TestConflictingRatings(t *testing.T) {
+	for _, in := range []string{"5/5 stars then 2/5 stars", "3/5, and the sequel 4/5", "4.0 and 3.5"} {
+		if !ConflictingRatings(in) {
+			t.Errorf("ConflictingRatings(%q) = false, want a conflict", in)
+		}
+	}
+	for _, in := range []string{"3/5", "4.5", "5/5 stars", "4/5 and 4/5", "a four and a bit"} {
+		if ConflictingRatings(in) {
+			t.Errorf("ConflictingRatings(%q) = true, want one value", in)
 		}
 	}
 }

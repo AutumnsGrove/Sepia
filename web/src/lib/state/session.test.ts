@@ -413,6 +413,30 @@ describe('her answers on their way to the card', () => {
     }
   });
 
+  it('keeps an answered Describe card as a summary', () => {
+    let state = request('describe');
+    state = applyEvent(
+      state,
+      at(2, 'interaction_resolved', {
+        by: 'user',
+        interaction_id: 'i1',
+        resolution: { selected: { feel: ['moving'] } },
+      }),
+    ).state;
+    expect(state.interactions).toHaveLength(0);
+    expect(state.answered).toHaveLength(1);
+    expect(state.answered[0].kind).toBe('describe');
+    expect(state.answered[0].resolution).toEqual({ selected: { feel: ['moving'] } });
+
+    // A question the server withdrew is not her answer, so it leaves no summary behind.
+    let withdrawn = request('describe');
+    withdrawn = applyEvent(
+      withdrawn,
+      at(2, 'interaction_resolved', { by: 'server', interaction_id: 'i1' }),
+    ).state;
+    expect(withdrawn.answered).toHaveLength(0);
+  });
+
   it('takes the wait from the card a hello carries', () => {
     const hello = {
       seq: null,

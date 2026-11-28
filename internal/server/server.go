@@ -175,6 +175,8 @@ func (s *Server) routes() http.Handler {
 	mux.Handle("/api/sessions", s.modeless(http.HandlerFunc(s.sessions)))
 	mux.Handle("/api/sessions/{id}", getOnly(s.serveSession))
 	mux.Handle("/api/sessions/{id}/media", postOnly(s.uploadMedia))
+	mux.Handle("/api/sessions/{id}/delete", postOnly(s.deleteSession))
+	mux.Handle("/api/sessions/{id}/answers", postOnly(s.replaceAnswers))
 	mux.Handle("/api/entries", getOnly(s.listEntries))
 	// Before the {id} pattern, which would otherwise read "counts" as an entry's id. A literal pattern wins over a
 	// wildcard in Go's mux, and this line says so to the reader as well as to the router.

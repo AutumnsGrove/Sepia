@@ -20,7 +20,7 @@ out of `docs/` at the start of this slice so that the files the service reads ar
 ## Settled
 
 - Banks: closed chip vocabularies by category, `include` for shared ones, stable slug values, at most three
-  single questions by weight, topics link to the `mentions_*` flags, hints are dashed and never pre-selected,
+  single questions by weight, topics link to the `mentions_*` flags, confident suggestions are circled and count as picked, weaker guesses are dashed and never selected,
   at most one `short_text` question ([`../../config/questions/books.yaml`](../../config/questions/books.yaml)).
 - Decisions: nova's `decide` package and `Roles`; one batched call per message; a quiet default on every check;
   thresholds per check and per option; `only_when_intent`; suppression; the medium ambiguity rule (runner-up
@@ -86,7 +86,7 @@ out of `docs/` at the start of this slice so that the files the service reads ar
 
 | Route | Cases |
 |---|---|
-| Happy | Dune's split read triggers the "book or film?" card; covered topics skip their single questions; a hint chip is dashed and unselected |
+| Happy | Dune's split read triggers the "book or film?" card; covered topics skip their single questions; a weak hint chip is dashed and unselected; a confident suggestion is circled and selected |
 | Bad | A bank with a duplicate chip value, an unknown key, or an unquoted `yes` fails to load; a model-suggested hint outside the vocabulary is dropped; a 50,000-character message is clipped and the clip recorded; a message that tries to instruct the model changes odds only, and routing still obeys the thresholds |
 | Sad | The decisions call times out, errors, returns malformed JSON or contradicts the deterministic parse: the turn proceeds with a notice and no pre-read; a hot reload with a broken file keeps the previous config and says so |
 

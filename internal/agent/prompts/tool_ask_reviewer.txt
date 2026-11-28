@@ -1,2 +1,6 @@
 Show the Describe it chips and a small batch of short questions. Every question is optional and she may skip
 all of them. Returns her answers. Ask the Describe step once; later calls ask another small batch.
+
+Call list_chips first when you want to point at chips, so the values are ones the bank has. Send the ones you are
+confident about as suggestions; they come back circled and count as picked. Send weaker guesses as hints; they come
+back dashed and are not picked.

@@ -154,7 +154,7 @@ func SampleSplitChatScript() []ChatTurn {
 		}}},
 		{ToolCalls: []ChatToolCall{{
 			ID: "c3", Name: "ask_reviewer",
-			Arguments: `{"hints":{"setting":["lived-in"],"plot":["drags in the middle"]}}`,
+			Arguments: `{"hints":{"plot":["drags in the middle"]},"suggestions":{"setting":["immersive"]}}`,
 		}}},
 		{ToolCalls: []ChatToolCall{{
 			ID: "c4", Name: "save_entry",

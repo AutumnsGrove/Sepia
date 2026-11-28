@@ -108,6 +108,14 @@ describe('the API client', () => {
     expect(calls[1].url).toBe('/api/entries/e1/restore');
   });
 
+  it('deletes an in-progress review through its session', async () => {
+    const { calls, fetch } = fakeFetch(204, undefined);
+    const client = createClient({ fetch });
+
+    await expect(client.deleteSession('s 1')).resolves.toBeUndefined();
+    expect(calls[0].url).toBe('/api/sessions/s%201/delete');
+  });
+
   it('reads the library with the filters the reading screens use', async () => {
     const { calls, fetch } = fakeFetch(200, { items: [], next_cursor: null });
     const client = createClient({ fetch });

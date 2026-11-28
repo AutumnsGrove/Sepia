@@ -101,6 +101,8 @@ export interface LibraryQuery {
 export interface Client {
   createSession(body: components['schemas']['CreateSession']): Promise<Session>;
   getSession(id: string): Promise<Session>;
+  deleteSession(id: string): Promise<void>;
+  replaceAnswers(id: string, categories: Record<string, string[]>): Promise<void>;
   listSessions(query?: SessionQuery): Promise<SessionPage>;
   listEntries(query?: LibraryQuery): Promise<LibraryPage>;
   /** The three shelf totals the Library's tabs carry, which ignore every filter. */
@@ -186,6 +188,14 @@ export function createClient(options: ClientOptions = {}): Client {
   return {
     createSession: (body) => request('POST', '/api/sessions', body),
     getSession: (id) => request('GET', `/api/sessions/${encodeURIComponent(id)}`),
+    deleteSession: async (id) => {
+      await request<unknown>('POST', `/api/sessions/${encodeURIComponent(id)}/delete`);
+    },
+    replaceAnswers: async (id, categories) => {
+      await request<unknown>('POST', `/api/sessions/${encodeURIComponent(id)}/answers`, {
+        categories,
+      });
+    },
     listSessions: (query = {}) => request('GET', `/api/sessions${queryString({ ...query })}`),
     listEntries: (query = {}) => request('GET', `/api/entries${queryString({ ...query })}`),
     shelfCounts: () => request('GET', '/api/entries/counts'),

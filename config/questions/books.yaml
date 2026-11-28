@@ -1,12 +1,12 @@
 # Question bank: books. For Autumn to cut, reword and add to.
 #
-# The form for a book has two parts, both skippable and neither pre-selected:
+# The form for a book has two parts, both skippable and neither required:
 #   1. DESCRIBE IT: tabs of multi-select chips (`categories`, plus the shared ones in `include`).
 #   2. A few single questions (`questions`), at most three, chosen by `weight`.
 #
 # Rules (enforced in code, not here):
 #   - A category whose `topic` is a mentions_* flag the decisions layer says the message covered is marked
-#     "you mentioned this" and gets dashed hint chips; it is never hidden and never auto-filled.
+#     "you mentioned this" and gets dashed hint chips; a confident suggestion is circled and counts as picked. It is never hidden.
 #   - A single question is SKIPPED when its `topic` was already covered, or its `applies_when` fails.
 #   - At most one `short_text` question per form.
 #   - Option and chip `value`s are STABLE keys stored with the answer, so answers stay comparable and

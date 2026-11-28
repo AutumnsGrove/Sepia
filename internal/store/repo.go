@@ -669,6 +669,62 @@ func (s *Store) AddAnswers(ctx context.Context, entryID string, answers []domain
 	})
 }
 
+// ReplaceTagAnswers writes a new set of describe picks and supersedes the old ones. The old rows stay, marked
+// superseded, because an answer is never deleted; the card reads the newest one.
+func (s *Store) ReplaceTagAnswers(ctx context.Context, entryID string, answers []domain.Answer) error {
+	now := s.Now().UTC().Format(timeLayout)
+	return s.InTx(ctx, func(q *db.Queries) error {
+		// The categories that had an answer before this edit. A category she cleared has to keep an empty row, or
+		// the next AddAnswers would see no answer for it and put the old chips back from the turn's memory.
+		current, err := q.ListAnswers(ctx, entryID)
+		if err != nil {
+			return fmt.Errorf("store: list answers to replace: %w", err)
+		}
+		had := make(map[string]db.Answer, len(current))
+		for _, row := range current {
+			if row.AnswerType == "tags" {
+				had[row.QuestionID] = row
+			}
+		}
+		if err := q.SupersedeTagAnswers(ctx, db.SupersedeTagAnswersParams{
+			SupersededAt: sql.NullString{String: now, Valid: true}, EntryID: entryID,
+		}); err != nil {
+			return fmt.Errorf("store: supersede tag answers: %w", err)
+		}
+		written := make(map[string]bool, len(answers))
+		for _, answer := range answers {
+			values, err := json.Marshal(answer.Values)
+			if err != nil {
+				return fmt.Errorf("store: encode answer: %w", err)
+			}
+			id := answer.ID
+			if id == "" {
+				id = s.NewID()
+			}
+			if err := q.CreateAnswer(ctx, db.CreateAnswerParams{
+				ID: id, EntryID: entryID, QuestionID: answer.QuestionID, Category: answer.Category,
+				Prompt: answer.Prompt, AnswerType: string(answer.Type), AnswerJson: string(values),
+				Skipped: boolToInt(answer.Skipped), CreatedAt: now,
+			}); err != nil {
+				return fmt.Errorf("store: create answer: %w", err)
+			}
+			written[answer.QuestionID] = true
+		}
+		for questionID, row := range had {
+			if written[questionID] {
+				continue
+			}
+			if err := q.CreateAnswer(ctx, db.CreateAnswerParams{
+				ID: s.NewID(), EntryID: entryID, QuestionID: questionID, Category: row.Category,
+				Prompt: row.Prompt, AnswerType: row.AnswerType, AnswerJson: "[]", Skipped: 0, CreatedAt: now,
+			}); err != nil {
+				return fmt.Errorf("store: clear answer: %w", err)
+			}
+		}
+		return nil
+	})
+}
+
 // Answers returns an entry's answers in the order they were written.
 func (s *Store) Answers(ctx context.Context, entryID string) ([]domain.Answer, error) {
 	rows, err := s.ReadQueries().ListAnswers(ctx, entryID)

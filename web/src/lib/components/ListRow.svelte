@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CircleDashed, Heart, Star } from '@lucide/svelte';
+  import { CircleDashed, Heart, Star, Trash2 } from '@lucide/svelte';
   import Cover from './Cover.svelte';
   import type { SnippetSegment } from '../state/search';
 
@@ -32,6 +32,8 @@
     /** The shelf, when it is not an ordinary finished review: "didn't finish" or "wanted". */
     badge?: string;
     onclick?: () => void;
+    /** An in-progress row can be deleted without opening it. Saved rows leave this out. */
+    ondelete?: () => void;
   }
   let {
     title,
@@ -47,6 +49,7 @@
     waiting,
     badge,
     onclick,
+    ondelete,
   }: Props = $props();
 
   // The mockup shows 4.5 and 5, not 4.50: the number is read, not measured.
@@ -93,17 +96,26 @@
       {#if age}<span class="age">{age}</span>{/if}
     </span>
   </button>
+  {#if ondelete}
+    <button type="button" class="del" aria-label="Delete this draft" onclick={ondelete}>
+      <Trash2 size={18} aria-hidden="true" />
+    </button>
+  {/if}
 </li>
 
 <style>
   .row {
     border-bottom: 1px solid var(--line);
     list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
   }
   .row:last-child {
     border-bottom: 0;
   }
   .ent {
+    flex: 1;
     display: grid;
     grid-template-columns: 44px 1fr auto;
     gap: 0.85rem;
@@ -118,6 +130,24 @@
   }
   .ent.nocover {
     grid-template-columns: 1fr auto;
+  }
+  /* A draft can be removed without opening it. It is its own button beside the row, because a button inside the row's
+     button is not allowed, and it stays quiet: deleting is not the row's main job. */
+  .del {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--text-3);
+  }
+  .del:hover,
+  .del:focus-visible {
+    background: color-mix(in oklch, var(--danger) 14%, var(--panel));
+    color: var(--danger);
   }
   .body {
     display: grid;

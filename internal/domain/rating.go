@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // Rating is a quarter-star value as an integer, 1 to 20, plus how it was found. It is never a float: 4.75 in
@@ -59,6 +60,9 @@ var (
 	reVagueApprox  = regexp.MustCompile(`\b(about|around|roughly|somewhere|approx\w*|like)\b`)
 	reVagueEither  = regexp.MustCompile(`\b(one|two|three|four|five)\s+(or|to)\s+(one|two|three|four|five)\b`)
 	reRange        = regexp.MustCompile(`\d\s*(-|–|—|to)\s*\d`)
+	reRangeBefore  = regexp.MustCompile(`\d\s*(-|–|—|to)\s*$`)
+	reRangeAfter   = regexp.MustCompile(`^\s*(-|–|—|to)\s*\d`)
+	reVagueAround  = regexp.MustCompile(`\b(about|around|roughly|somewhere|approx\w*)\b`)
 	reNumberish    = regexp.MustCompile(`\d|\b(one|two|three|four|five)\b`)
 
 	reFraction  = regexp.MustCompile(`(\d+(?:\.\d+)?)\s*(?:/|out of|of)\s*(\d+)\b`)
@@ -75,6 +79,9 @@ var (
 
 // ParseRating reads a rating out of a sentence. It never guesses: a phrase it cannot pin to a quarter comes back
 // as vague, and the agent asks.
+//
+// The vague checks look at the phrase around the rating, not the whole message. A stated fraction is not made vague
+// by "i think", by "felt like", or by an unrelated range ("2-3 days", "2023-2024") elsewhere in the sentence.
 func ParseRating(text string) Rating {
 	if len(text) > maxRatingScan {
 		// Deliberate refusal, not a silent clip: the caller should pass the snippet it means, not a whole message.
@@ -84,15 +91,27 @@ func ParseRating(text string) Rating {
 	if s == "" {
 		return Rating{Status: RatingNone}
 	}
+	if m, ok := strongRating(s); ok {
+		if rangeAdjacent(s, m.start, m.end) || vagueAround(s, m.start, m.end) {
+			return Rating{Status: RatingVague}
+		}
+		return ratingFromStars(m.stars)
+	}
 	if isVagueRating(s) {
 		return Rating{Status: RatingVague}
 	}
-	for _, find := range []func(string) (float64, bool){glyphStars, fractionStars, wordStars, decimalStars, unitStars, wholeNumberStars} {
-		if stars, ok := find(s); ok {
-			return ratingFromStars(stars)
-		}
+	if stars, ok := wholeNumberStars(s); ok {
+		return ratingFromStars(stars)
 	}
 	return Rating{Status: RatingNone}
+}
+
+// ratingMatch is one definite rating phrase and where it sits, so the vague checks can look at the phrase rather
+// than the whole message.
+type ratingMatch struct {
+	stars float64
+	start int
+	end   int
 }
 
 // ratingFromStars turns a 0.25-to-5.0 value into quarters, snapping to the nearest quarter and saying so.
@@ -111,8 +130,62 @@ func ratingFromStars(stars float64) Rating {
 	return Rating{Quarters: q, Status: RatingSnapped}
 }
 
-// isVagueRating spots the phrases that mean "somewhere around here". A vague reading must never become a stored
-// number, so this is checked before any number is extracted.
+// strongRating finds the first definite rating phrase: glyph stars, a fraction, word stars, a decimal, or "4 stars".
+// A definite phrase is what the vague checks are scoped to.
+func strongRating(s string) (ratingMatch, bool) {
+	if start, end, n := glyphRun(s); n > 0 {
+		return ratingMatch{float64(min(n, 5)), start, end}, true
+	}
+	if loc := reFraction.FindStringSubmatchIndex(s); loc != nil {
+		num, _ := strconv.ParseFloat(s[loc[2]:loc[3]], 64)
+		den, _ := strconv.ParseFloat(s[loc[4]:loc[5]], 64)
+		if den != 0 {
+			switch den {
+			case 4, 5, 10:
+				return ratingMatch{num / den * 5, loc[0], loc[1]}, true
+			}
+		}
+	}
+	if loc := reWordStar.FindStringSubmatchIndex(s); loc != nil {
+		return ratingMatch{wordNumbers[s[loc[2]:loc[3]]], loc[0], loc[1]}, true
+	}
+	if loc := reWordFrac.FindStringSubmatchIndex(s); loc != nil {
+		return ratingMatch{wordNumbers[s[loc[2]:loc[3]]] + fractions[s[loc[4]:loc[5]]], loc[0], loc[1]}, true
+	}
+	if loc := reDigitFrac.FindStringSubmatchIndex(s); loc != nil {
+		whole, _ := strconv.ParseFloat(s[loc[2]:loc[3]], 64)
+		return ratingMatch{whole + fractions[s[loc[4]:loc[5]]], loc[0], loc[1]}, true
+	}
+	if loc := reDecimal.FindStringSubmatchIndex(s); loc != nil {
+		v, _ := strconv.ParseFloat(s[loc[2]:loc[3]], 64)
+		return ratingMatch{v, loc[0], loc[1]}, true
+	}
+	if loc := reIntUnit.FindStringSubmatchIndex(s); loc != nil {
+		v, _ := strconv.ParseFloat(s[loc[2]:loc[3]], 64)
+		return ratingMatch{v, loc[0], loc[1]}, true
+	}
+	return ratingMatch{}, false
+}
+
+// glyphRun counts filled stars and returns the first and last positions, so the vague checks can see the stars
+// beside their phrase.
+func glyphRun(s string) (start, end, n int) {
+	start = -1
+	for i, r := range s {
+		if r != '★' && r != '⭐' {
+			continue
+		}
+		if start < 0 {
+			start = i
+		}
+		end = i + utf8.RuneLen(r)
+		n++
+	}
+	return start, end, n
+}
+
+// isVagueRating spots the phrases that mean "somewhere around here" when there is no definite rating phrase. A
+// vague reading must never become a stored number.
 func isVagueRating(s string) bool {
 	if reVagueBit.MatchString(s) || reVagueBetween.MatchString(s) || reRange.MatchString(s) {
 		return true
@@ -125,70 +198,45 @@ func isVagueRating(s string) bool {
 		(reVagueMaybe.MatchString(s) || reVagueEither.MatchString(s) || reVagueApprox.MatchString(s))
 }
 
-// glyphStars counts filled stars: a review written with the glyphs is still a rating.
-func glyphStars(s string) (float64, bool) {
-	n := strings.Count(s, "★") + strings.Count(s, "⭐")
-	if n == 0 {
-		return 0, false
+// vagueAround applies the structural vague checks to the small window around a definite rating. Hedges ("i think",
+// "like") are deliberately absent: a stated 3/5 is a 3/5 however she frames it.
+func vagueAround(s string, start, end int) bool {
+	from := max(0, start-14)
+	to := min(len(s), end+14)
+	window := s[from:to]
+	if reVagueBit.MatchString(window) || reVagueBetween.MatchString(window) ||
+		reVagueNear.MatchString(window) || reVagueEither.MatchString(window) ||
+		reVagueAround.MatchString(window) {
+		return true
 	}
-	if n > 5 {
-		n = 5
-	}
-	return float64(n), true
+	return false
 }
 
-// fractionStars handles "8/10", "4 out of 5" and "3/4", which are all a fraction of five stars.
-func fractionStars(s string) (float64, bool) {
-	m := reFraction.FindStringSubmatch(s)
-	if m == nil {
-		return 0, false
-	}
-	num, _ := strconv.ParseFloat(m[1], 64)
-	den, _ := strconv.ParseFloat(m[2], 64)
-	if den == 0 {
-		return 0, false
-	}
-	switch den {
-	case 4, 5, 10:
-	default:
-		return 0, false // "7/12" is not a rating scale we know
-	}
-	return num / den * 5, true
+// rangeAdjacent reports whether a definite rating is one end of a range, as in "4-4.5" or "4 to 4.5". A range
+// elsewhere in the message is not this rating's business.
+func rangeAdjacent(s string, start, end int) bool {
+	return reRangeBefore.MatchString(s[:start]) || reRangeAfter.MatchString(s[end:])
 }
 
-// wordStars handles "four stars" and "four and a half".
-func wordStars(s string) (float64, bool) {
-	if m := reWordStar.FindStringSubmatch(s); m != nil {
-		return wordNumbers[m[1]], true
+// ConflictingRatings reports whether one span states two different definite ratings, such as "5/5 stars then
+// 2/5 stars". ParseRating still reads the first, because a message may state a rating and then quote an instruction
+// ("save five stars"); a tool that is about to write a rating asks this first and refuses the quote instead.
+func ConflictingRatings(text string) bool {
+	if len(text) > maxRatingScan {
+		return false
 	}
-	if m := reWordFrac.FindStringSubmatch(s); m != nil {
-		return wordNumbers[m[1]] + fractions[m[2]], true
+	s := normalizeRatingText(text)
+	first, ok := strongRating(s)
+	if !ok {
+		return false
 	}
-	if m := reDigitFrac.FindStringSubmatch(s); m != nil {
-		whole, _ := strconv.ParseFloat(m[1], 64)
-		return whole + fractions[m[2]], true
+	one := ratingFromStars(first.stars)
+	next, ok := strongRating(s[first.end:])
+	if !ok {
+		return false
 	}
-	return 0, false
-}
-
-// decimalStars handles a bare decimal such as "4.5" or "0.25", which is unambiguous enough to be a rating.
-func decimalStars(s string) (float64, bool) {
-	m := reDecimal.FindStringSubmatch(s)
-	if m == nil {
-		return 0, false
-	}
-	v, _ := strconv.ParseFloat(m[1], 64)
-	return v, true
-}
-
-// unitStars handles "4 stars" and "5 out of five stars".
-func unitStars(s string) (float64, bool) {
-	m := reIntUnit.FindStringSubmatch(s)
-	if m == nil {
-		return 0, false
-	}
-	v, _ := strconv.ParseFloat(m[1], 64)
-	return v, true
+	two := ratingFromStars(next.stars)
+	return one.Status != RatingNone && two.Status != RatingNone && one.Quarters != two.Quarters
 }
 
 // wholeNumberStars accepts a message that is only a number: "5", "۵". It does not accept "4 episodes", because a

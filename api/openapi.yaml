@@ -80,6 +80,42 @@ paths:
               schema: { $ref: "#/components/schemas/Session" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /api/sessions/{id}/delete:
+    post:
+      summary: Delete an in-progress review. The session closes and its draft is soft-deleted
+      operationId: deleteSession
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "204": { description: Gone from every list. The row stays, forever }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/sessions/{id}/answers:
+    post:
+      summary: Replace the Describe chips on an in-progress card. The old answers stay in the database
+      operationId: replaceAnswers
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [categories]
+              properties:
+                categories:
+                  type: object
+                  description: Category id to the chip values she picked. A category left out is cleared.
+                  additionalProperties:
+                    type: array
+                    maxItems: 80
+                    items: { type: string, maxLength: 64 }
+      responses:
+        "204": { description: The card carries the new picks. The old rows are kept, superseded }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
   /api/sessions/{id}/media:
     post:
       summary: Upload a screenshot to a session (Phase 3)

@@ -47,6 +47,11 @@ export interface OpenInteraction {
   order: number;
 }
 
+/** A card she answered, kept as a collapsed summary in the transcript so Done is not a point of no return. */
+export interface AnsweredInteraction extends OpenInteraction {
+  resolution: Record<string, unknown>;
+}
+
 export interface NoticeRow {
   level: string;
   code: string;
@@ -86,6 +91,8 @@ export interface SessionState {
   /** The entries a chat answer found. A card session never has any. */
   results: ChatResult[];
   interactions: OpenInteraction[];
+  /** Cards she has answered, oldest first. Only a Describe card draws a summary; the rest stay gone. */
+  answered: AnsweredInteraction[];
   /**
    * True from the moment she answers a Describe or a question until the card is written again. The agent applies her
    * answers when it writes the card, so a save in that gap would store the card built before she tapped (issue #46).
@@ -118,6 +125,7 @@ export function emptySession(sessionID = ''): SessionState {
     activity: [],
     results: [],
     interactions: [],
+    answered: [],
     answersPending: false,
     draft: null,
     draftVersion: 0,
@@ -433,10 +441,24 @@ export function applyEvent(state: SessionState, event: ServerEvent): Applied {
       // The server says whether her tap carried an answer that still has to reach the card; a skip carries none, and
       // the card the agent writes afterwards is what clears it (issue #46).
       const pending = data.answers_pending === true ? true : state.answersPending;
+      const open = state.interactions.find((interaction) => interaction.id === data.interaction_id);
+      // A resolved card is not deleted from the transcript: its answer becomes a collapsed summary, so she can go
+      // back to the chips until the card is saved.
+      const answered =
+        open && data.by === 'user'
+          ? [
+              ...state.answered,
+              {
+                ...open,
+                resolution: (data.resolution ?? {}) as Record<string, unknown>,
+              },
+            ]
+          : state.answered;
       return {
         state: {
           ...state,
           answersPending: pending,
+          answered,
           interactions: withoutInteraction(state, data.interaction_id),
         },
       };

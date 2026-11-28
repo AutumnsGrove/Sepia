@@ -934,8 +934,47 @@ func (q *Queries) ListActiveSessions(ctx context.Context, limit int64) ([]Sessio
 	return items, nil
 }
 
+const listAllAnswers = `-- name: ListAllAnswers :many
+SELECT id, entry_id, question_id, category, prompt, answer_type, answer_json, skipped, created_at, superseded_at FROM answers WHERE entry_id = ? ORDER BY created_at, rowid
+`
+
+// Every answer, including the ones a later edit superseded. The card reads ListAnswers; this is the record.
+func (q *Queries) ListAllAnswers(ctx context.Context, entryID string) ([]Answer, error) {
+	rows, err := q.db.QueryContext(ctx, listAllAnswers, entryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Answer{}
+	for rows.Next() {
+		var i Answer
+		if err := rows.Scan(
+			&i.ID,
+			&i.EntryID,
+			&i.QuestionID,
+			&i.Category,
+			&i.Prompt,
+			&i.AnswerType,
+			&i.AnswerJson,
+			&i.Skipped,
+			&i.CreatedAt,
+			&i.SupersededAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAnswers = `-- name: ListAnswers :many
-SELECT id, entry_id, question_id, category, prompt, answer_type, answer_json, skipped, created_at FROM answers WHERE entry_id = ? ORDER BY created_at, rowid
+SELECT id, entry_id, question_id, category, prompt, answer_type, answer_json, skipped, created_at, superseded_at FROM answers WHERE entry_id = ? AND superseded_at IS NULL ORDER BY created_at, rowid
 `
 
 // Every answer for an entry is written in one transaction, so created_at is identical for all of them; rowid is
@@ -959,6 +998,7 @@ func (q *Queries) ListAnswers(ctx context.Context, entryID string) ([]Answer, er
 			&i.AnswerJson,
 			&i.Skipped,
 			&i.CreatedAt,
+			&i.SupersededAt,
 		); err != nil {
 			return nil, err
 		}
@@ -2251,6 +2291,20 @@ type SoftDeleteEntryParams struct {
 
 func (q *Queries) SoftDeleteEntry(ctx context.Context, arg SoftDeleteEntryParams) error {
 	_, err := q.db.ExecContext(ctx, softDeleteEntry, arg.DeletedAt, arg.UpdatedAt, arg.ID)
+	return err
+}
+
+const supersedeTagAnswers = `-- name: SupersedeTagAnswers :exec
+UPDATE answers SET superseded_at = ? WHERE entry_id = ? AND answer_type = 'tags' AND superseded_at IS NULL
+`
+
+type SupersedeTagAnswersParams struct {
+	SupersededAt sql.NullString `json:"superseded_at"`
+	EntryID      string         `json:"entry_id"`
+}
+
+func (q *Queries) SupersedeTagAnswers(ctx context.Context, arg SupersedeTagAnswersParams) error {
+	_, err := q.db.ExecContext(ctx, supersedeTagAnswers, arg.SupersededAt, arg.EntryID)
 	return err
 }
 

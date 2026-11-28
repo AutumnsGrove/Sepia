@@ -239,7 +239,10 @@ func TestUpgradingFromBeforeTheShelvesKeepsEveryRowFinished(t *testing.T) {
 		-- naming a virtual table that is about to be dropped.
 		DROP TRIGGER IF EXISTS entries_fts_insert; DROP TRIGGER IF EXISTS entries_fts_update;
 		DROP TRIGGER IF EXISTS entries_fts_answer; DROP TRIGGER IF EXISTS entries_fts_work_title;
-		DROP TABLE entries_fts;`
+		DROP TABLE entries_fts;
+		-- 0011's column belongs to a later release too, so the old database does not have it.
+		DROP INDEX IF EXISTS answers_current;
+		ALTER TABLE answers DROP COLUMN superseded_at;`
 	if applyErr := s.apply(ctx, migration{version: 8, name: "step_back", sql: stepBack, foreignKeysOff: true}); applyErr != nil {
 		t.Fatalf("step back: %v", applyErr)
 	}

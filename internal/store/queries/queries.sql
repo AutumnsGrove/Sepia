@@ -78,6 +78,9 @@ SELECT * FROM entries WHERE status = 'draft' AND deleted_at IS NULL ORDER BY upd
 -- name: ListEntriesOnWork :many
 SELECT * FROM entries WHERE work_id = ? AND deleted_at IS NULL ORDER BY finished_on DESC, id DESC;
 
+-- name: SupersedeTagAnswers :exec
+UPDATE answers SET superseded_at = ? WHERE entry_id = ? AND answer_type = 'tags' AND superseded_at IS NULL;
+
 -- name: CreateAnswer :exec
 INSERT INTO answers (id, entry_id, question_id, category, prompt, answer_type, answer_json, skipped, created_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
@@ -85,6 +88,10 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
 -- name: ListAnswers :many
 -- Every answer for an entry is written in one transaction, so created_at is identical for all of them; rowid is
 -- insertion order, while id is random, so ordering the tie by id would shuffle the card's ANSWERS block on every read.
+SELECT * FROM answers WHERE entry_id = ? AND superseded_at IS NULL ORDER BY created_at, rowid;
+
+-- name: ListAllAnswers :many
+-- Every answer, including the ones a later edit superseded. The card reads ListAnswers; this is the record.
 SELECT * FROM answers WHERE entry_id = ? ORDER BY created_at, rowid;
 
 -- name: CreateRevision :exec

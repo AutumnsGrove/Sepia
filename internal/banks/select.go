@@ -19,16 +19,22 @@ type Request struct {
 	Format        string
 	GenreHint     string
 	CoveredTopics []string
-	// Hints maps a category name to the chip labels or values the model suggested for it.
+	// Hints maps a category name to the chip labels or values the model guessed for it. They are drawn dashed and
+	// are never selected.
 	Hints map[string][]string
+	// Suggestions maps a category name to the chips the model is confident she meant. They are circled and count
+	// as picked until she taps them off.
+	Suggestions map[string][]string
 }
 
-// OfferedChip is one chip in an offered category. Hinted chips are drawn dashed and are never pre-selected.
+// OfferedChip is one chip in an offered category. Suggested chips are circled and pre-selected; hinted chips are
+// drawn dashed and are never selected.
 type OfferedChip struct {
-	Value  string
-	Label  string
-	Tone   string
-	Hinted bool
+	Value     string
+	Label     string
+	Tone      string
+	Hinted    bool
+	Suggested bool
 }
 
 // OfferedCategory is one tab. A covered category is marked "you mentioned this", never hidden.
@@ -79,13 +85,15 @@ func Select(set *Set, req Request) (Selection, error) {
 			continue
 		}
 		offeredNames[category.Name] = true
+		hinted := hintedValues(category, req.Hints[category.Name], &sel)
+		suggested := hintedValues(category, req.Suggestions[category.Name], &sel)
 		sel.Categories = append(sel.Categories, OfferedCategory{
 			Name:    category.Name,
 			Label:   category.Label,
 			Kind:    category.Kind,
 			Topic:   category.Topic,
 			Covered: category.Topic != "" && covered[category.Topic],
-			Chips:   orderChips(category.Chips, hintedValues(category, req.Hints[category.Name], &sel)),
+			Chips:   orderChips(category.Chips, hinted, suggested),
 		})
 	}
 
@@ -154,16 +162,29 @@ func matchChip(chips []Chip, hint string) (string, bool) {
 	return "", false
 }
 
-// orderChips puts the hinted chips first and everything else after, each group alphabetical by label. The mockup
-// draws the hints dashed at the top of the tab, then the whole vocabulary in the order she reads it.
-func orderChips(chips []Chip, hinted map[string]bool) []OfferedChip {
+// orderChips puts the suggested chips first, then the dashed guesses, then the rest, each group alphabetical by
+// label. Suggested wins over hinted for the same chip: a chip cannot be both picked and a guess.
+func orderChips(chips []Chip, hinted, suggested map[string]bool) []OfferedChip {
 	out := make([]OfferedChip, 0, len(chips))
 	for _, chip := range chips {
-		out = append(out, OfferedChip{Value: chip.Value, Label: chip.Label, Tone: chip.Tone, Hinted: hinted[chip.Value]})
+		out = append(out, OfferedChip{
+			Value: chip.Value, Label: chip.Label, Tone: chip.Tone,
+			Hinted: hinted[chip.Value] && !suggested[chip.Value], Suggested: suggested[chip.Value],
+		})
+	}
+	rank := func(chip OfferedChip) int {
+		switch {
+		case chip.Suggested:
+			return 0
+		case chip.Hinted:
+			return 1
+		default:
+			return 2
+		}
 	}
 	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].Hinted != out[j].Hinted {
-			return out[i].Hinted
+		if ri, rj := rank(out[i]), rank(out[j]); ri != rj {
+			return ri < rj
 		}
 		li, lj := strings.ToLower(out[i].Label), strings.ToLower(out[j].Label)
 		if li != lj {

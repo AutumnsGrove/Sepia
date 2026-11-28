@@ -18,7 +18,7 @@ Mockup pages 01, 02, 06 and 07 ([`../../mockups/`](../../mockups/)) and [`../ENT
 
 - No chat bubbles: the transcript is plain blocks, activity rows are quiet lines, and the agent speaks in cards.
 - Every interaction kind has a designed card: `choose_medium`, `choose_candidate`, `describe` (tabs of chips with
-  counts, dashed hints, a "you mentioned this" note), `question_form`, `revisit_choice`, `fill_gap`,
+  counts, circled suggestions, dashed guesses, a "you mentioned this" note), `question_form`, `revisit_choice`, `fill_gap`,
   `lookup_failed` (Try again, Ask Polaris when available, Log without details).
 - The entry card: blocks in the order Work, Rating, My words, Facts, Answers, Tags, Why; the markers for
   verified, unverified and image-read; tap-to-edit; the left-out section; the fidelity warning; the sticky
@@ -31,7 +31,8 @@ Mockup pages 01, 02, 06 and 07 ([`../../mockups/`](../../mockups/)) and [`../ENT
 1. **S11.1 Session screen.** Transcript blocks, activity rows with the live pulse, the status strips, the composer
    with Stop and the queued state.
 2. **S11.2 Interactions.** Each kind above as a component driven by an `interaction_request` and answered with an
-   `interaction_response`, with hints dashed and nothing pre-selected.
+   `interaction_response`, with confident suggestions circled and picked, and weaker guesses dashed. Next moves
+   between category panels and never finishes; a small Done sits in the corner.
 3. **S11.3 Entry card, draft.** All blocks and states; the rating control; edit in place with `draft_edit` and
    its version handling; the unverified marker and source panel (live in S15); Accept all; Left out; the
    fidelity warning; the "why" sheet; required-to-confirm shown beside the button.
@@ -44,7 +45,7 @@ Mockup pages 01, 02, 06 and 07 ([`../../mockups/`](../../mockups/)) and [`../ENT
 | Route | Cases |
 |---|---|
 | Happy | The Dune flow through a real socket against the dev stack: split read, pick, Describe, draft card, confirm, saved; each mockup frame has a Playwright state with a baseline and an axe pass |
-| Bad | A stale version shows the current card and says why; a message over the limit is refused in place; a hint is never pre-selected; Save is disabled without a rating and without words, with the reason shown; hostile text in a title renders as plain text |
+| Bad | A stale version shows the current card and says why; a message over the limit is refused in place; a hint is never pre-selected; a suggestion is circled and counts as picked until tapped off; Save is disabled without a rating and without words, with the reason shown; hostile text in a title renders as plain text |
 | Sad | Offline mid-flow and back, a model error with Try again, a lookup failure with its three ways on, a queued message, the pre-read down notice, a killed backend restarted mid-session |
 
 **Fidelity to the mockups** is asserted per frame on a phone viewport. **Visual checks are looked at by a human**

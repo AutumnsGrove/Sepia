@@ -298,6 +298,42 @@ func (s *Server) serveSession(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, wireSessionOf(sess, waiting))
 }
 
+// deleteSession throws an in-progress review away. The row stays in the database and is marked deleted, so it leaves
+// every list without anything being erased. A saved session is not a draft and is refused.
+func (s *Server) deleteSession(w http.ResponseWriter, r *http.Request) {
+	if !s.needEngine(w) {
+		return
+	}
+	if err := s.engine.DeleteSession(r.Context(), r.PathValue("id")); err != nil {
+		s.restError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// replaceAnswers is the Edit on an answered Describe card. It replaces only the tag answers she was offered, and
+// the old rows are superseded rather than deleted.
+func (s *Server) replaceAnswers(w http.ResponseWriter, r *http.Request) {
+	if !s.needEngine(w) {
+		return
+	}
+	var body struct {
+		Categories map[string][]string `json:"categories"`
+	}
+	if !s.decodeJSON(w, r, &body) {
+		return
+	}
+	if body.Categories == nil {
+		writeError(w, http.StatusBadRequest, "invalid_value", "Send the chips she picked.")
+		return
+	}
+	if err := s.engine.ReplaceTagAnswers(r.Context(), r.PathValue("id"), body.Categories); err != nil {
+		s.restError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // uploadMedia is S18. Refusing with a stable code is honest; a 201 with nowhere to put the file is not.
 func (s *Server) uploadMedia(w http.ResponseWriter, r *http.Request) {
 	if !s.needEngine(w) {

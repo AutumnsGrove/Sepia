@@ -12,6 +12,11 @@ type Parsed struct {
 	Rating  domain.Rating
 	Date    domain.DateResult
 	Formats []string
+	// Medium is the medium her own words name, when they name one. The pre-read may overrule it only by being
+	// present at all: code's cue is the floor, not a guess, and a medium with no cue is left for the pre-read or
+	// the card.
+	Medium      string
+	MediumFound bool
 	// Completion and CompletionFound are the shelf the message named, if it named one. A message that says nothing
 	// about finishing or wanting leaves the card's shelf alone rather than guessing it.
 	Completion      domain.Completion
@@ -33,10 +38,13 @@ func parseMessage(text string, now time.Time, clientDate, timezone string) Parse
 		}
 	}
 	completion, found := domain.CompletionCues(text)
+	medium, mediumFound := domain.MediumCue(text)
 	return Parsed{
 		Rating:          domain.ParseRating(text),
 		Date:            domain.ResolveDate(text, base, loc),
 		Formats:         domain.FormatCues(text),
+		Medium:          medium,
+		MediumFound:     mediumFound,
 		Completion:      completion,
 		CompletionFound: found,
 	}
