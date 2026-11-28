@@ -2,7 +2,8 @@
 #
 # Same structure and rules as books.yaml: a "Describe it" step of multi-select chip tabs (these
 # `categories` plus the shared ones), then at most three single questions by `weight`. Chips are a
-# closed list, hints are dashed and never pre-selected, and values are stable keys.
+# closed list: confident suggestions are circled and picked, weaker hints are dashed and not selected, and
+# values are stable keys.
 #
 # `medium` is a list since one bank serves both; `applies_when.medium` narrows a question or category.
 # topic values: sound, visuals, acting, story, pacing, ending, characters, world, writing, or null.

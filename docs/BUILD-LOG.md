@@ -1930,3 +1930,34 @@ bundle that did not have the change. Two causes, both worth knowing:
 the question and the age only. That line needs a summary stored per chat, which is a column and a write for one line of
 copy; the question and the age are what a person picks a chat by. `make check` green, 188 end-to-end tests pass on both
 browsers, and the four new baselines were looked at rather than only diffed.
+
+## 2026-11-28, the assisted review pass
+
+The review flow now answers the four things real use exposed: Done was the only way out of a panel, the agent filled
+very little, a written rating could be swallowed, and an in-progress review could not be removed.
+
+**Chips and the step.** Describe is one category per panel, with Back and Next. Next never finishes; a small Done in
+the corner does. The model's confident suggestions come back circled and count as picked until she taps them off;
+weaker guesses stay dashed. The answered card stays as a collapsed "Your picks" summary with Edit. Editing sends the
+new chip set to `POST /api/sessions/{id}/answers`; the old answer rows are kept and marked superseded, so the card
+reads the new picks and the record of the first ones survives. `PLAN.md`, `PROTOCOL.md`, S05, S11 and the bank
+comments now say suggestions are circled, which is the behaviour the mockups drew all along.
+
+**More tools for the loop.** `set_rating` takes an exact quote and code reads the number; it fills a missing rating
+and corrects one. `set_medium` names the kind of work before a lookup, with an optional quote. `list_chips` gives the
+model the closed vocabulary so `ask_reviewer` suggestions are values the bank has. The pre-read now receives the
+open question and the session's `answer_pending` state, so "I read it" is read as an answer rather than a new review.
+
+**What was broken underneath.** `ParseRating` ran its vague check over the whole message: "2-3 days" or "i think"
+made a definite 3/5 vague. It now scopes the vague checks to the rating phrase and ignores an unrelated range.
+`MediumCue` reads "read it", "watched the film", "played it" and the other clear phrases when the pre-read is off
+or unsure. A rating typed into the card's body fills the stars, and a later body edit updates them.
+
+**Delete.** A review can be deleted from the card's top bar or from the Home and Drafts rows. `POST
+/api/sessions/{id}/delete` closes the session and soft-deletes the draft in one transaction; a saved session is
+refused. The row stays in the database, so nothing is erased.
+
+**Checked.** `go test ./...` green; the 10 logging end-to-end tests pass on chromium at 390 px, including the
+suggestion, the Edit round trip and the delete; the web unit tests are 189 green. The e2e stack embeds the built
+bundle, so `make web` is required before it: the first run of the Edit test drove an old bundle and looked like a
+data bug for longer than it should have.
