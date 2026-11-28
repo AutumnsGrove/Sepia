@@ -553,10 +553,13 @@ func parsePatch(set map[string]json.RawMessage) (func(*domain.Entry), error) {
 				// Typed on the card is her own input, which is the one origin that needs no proof.
 				entry.BodyOrigin = domain.BodyTyped
 				entry.BodySpans = nil
-				// A rating she types into her own words is a rating she stated. The stars follow it, so "3/5" in the
-				// review text does not leave the control empty. A body with no rating leaves the value alone.
-				if found := domain.ParseRating(value); found.Status == domain.RatingStated || found.Status == domain.RatingSnapped {
-					entry.Rating = found.Quarters
+				// A rating she types into an empty card is a rating she stated, so "3/5" in the review text does not
+				// leave the stars empty. It never overwrites a rating already set: a "3/5" in a body can be about a
+				// season, a chapter or something else. A correction goes through set_rating or the stars.
+				if entry.Rating == 0 {
+					if found := domain.ParseRating(value); found.Status == domain.RatingStated || found.Status == domain.RatingSnapped {
+						entry.Rating = found.Quarters
+					}
 				}
 			})
 		case "verdict":

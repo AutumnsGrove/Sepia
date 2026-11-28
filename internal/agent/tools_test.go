@@ -57,6 +57,10 @@ func TestSetRatingReadsHerQuote(t *testing.T) {
 	if refused, _ := setRating(ctx, json.RawMessage(`{"rating_quote":"a four and a bit"}`), &tool.Context{Data: state}); !refused.IsError {
 		t.Error("a vague phrase was turned into a rating")
 	}
+	state.SourceText = "I gave it 5/5 stars then 2/5 stars"
+	if refused, _ := setRating(ctx, json.RawMessage(`{"rating_quote":"5/5 stars then 2/5 stars"}`), &tool.Context{Data: state}); !refused.IsError {
+		t.Error("a quote with two different ratings was accepted")
+	}
 	_ = r
 }
 

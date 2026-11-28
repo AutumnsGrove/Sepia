@@ -1951,7 +1951,7 @@ open question and the session's `answer_pending` state, so "I read it" is read a
 **What was broken underneath.** `ParseRating` ran its vague check over the whole message: "2-3 days" or "i think"
 made a definite 3/5 vague. It now scopes the vague checks to the rating phrase and ignores an unrelated range.
 `MediumCue` reads "read it", "watched the film", "played it" and the other clear phrases when the pre-read is off
-or unsure. A rating typed into the card's body fills the stars, and a later body edit updates them.
+or unsure. A rating typed into the card's body fills the stars when the card has none; it never overwrites a rating she set.
 
 **Delete.** A review can be deleted from the card's top bar or from the Home and Drafts rows. `POST
 /api/sessions/{id}/delete` closes the session and soft-deletes the draft in one transaction; a saved session is

@@ -87,9 +87,10 @@ each kept span sits in which session message), so containment can be re-checked 
   (mockup 04 frame 1).
 - A parsed value that is not on a quarter snaps to the nearest quarter, and the card shows what was
   stored. A vague phrase ("a four and a bit") leaves the control empty and the agent asks.
-- **A rating typed into my words fills the stars.** "3/5" in the body is read from my own text, and a later
-  edit that changes the number changes them too; a body with no rating leaves the value alone. A correction
-  in the chat goes through `set_rating`, which takes an exact quote and never a number from the model.
+- **A rating typed into my words fills the stars, but never overwrites one.** "3/5" in the body is read from
+  my own text when the card has no rating yet; a card that already has stars keeps them, because a "3/5" in a
+  review body can be about a season or a chapter. A correction in the chat goes through `set_rating`, which
+  takes an exact quote and never a number from the model, or through the stars themselves.
 - **A wanted or abandoned entry may have no rating at all.** The control stays empty and the card does not
   nag; the badge is what says why. If I do rate one, the value is stored exactly like any other.
 - The favourite flag is a separate toggle (a heart), never implied by the rating. On a saved entry it is a

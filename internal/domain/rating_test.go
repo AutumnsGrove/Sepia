@@ -88,6 +88,8 @@ func TestParseRatingVague(t *testing.T) {
 		"nearly five",
 		"a solid four maybe",
 		"i think four",
+		"5/5 stars then 2/5 stars",
+		"3/5, and the sequel 4/5",
 	} {
 		got := ParseRating(in)
 		if got.Status != RatingVague {

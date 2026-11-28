@@ -237,8 +237,8 @@ func TestConfirmProvesAnExtractedBody(t *testing.T) {
 	}
 }
 
-// A rating she types into her own words is a rating she stated. The stars follow it, and a correction follows too;
-// a body with no rating leaves what is already there alone.
+// A rating she types into an empty card fills the stars. It never overwrites a rating she already set: a "3/5" in
+// a review body can be about a season, a chapter or something else entirely.
 func TestATypedBodyFillsTheStars(t *testing.T) {
 	e, _, sess := draftSession(t)
 	ctx := context.Background()
@@ -251,23 +251,43 @@ func TestATypedBodyFillsTheStars(t *testing.T) {
 	if draft.Entry.Rating != 12 {
 		t.Errorf("rating = %d, want 12 quarters from the typed 3/5", draft.Entry.Rating)
 	}
-	corrected, err := e.EditDraft(ctx, sess.ID, Edit{BaseVersion: draft.Version, Set: patch(map[string]any{
+	kept, err := e.EditDraft(ctx, sess.ID, Edit{BaseVersion: draft.Version, Set: patch(map[string]any{
 		"body": "Actually, on a second look, 4/5",
 	})})
 	if err != nil {
 		t.Fatalf("EditDraft: %v", err)
 	}
-	if corrected.Entry.Rating != 16 {
-		t.Errorf("rating = %d, want 16 after the correction", corrected.Entry.Rating)
+	if kept.Entry.Rating != 12 {
+		t.Errorf("rating = %d, want the stored 12 kept when the body changes", kept.Entry.Rating)
 	}
-	without, err := e.EditDraft(ctx, sess.ID, Edit{BaseVersion: corrected.Version, Set: patch(map[string]any{
+	without, err := e.EditDraft(ctx, sess.ID, Edit{BaseVersion: kept.Version, Set: patch(map[string]any{
 		"body": "No number in this one.",
 	})})
 	if err != nil {
 		t.Fatalf("EditDraft: %v", err)
 	}
-	if without.Entry.Rating != 16 {
-		t.Errorf("rating = %d, want the existing 16 when the body states none", without.Entry.Rating)
+	if without.Entry.Rating != 12 {
+		t.Errorf("rating = %d, want the existing 12 when the body states none", without.Entry.Rating)
+	}
+}
+
+// A body edit cannot overwrite a rating, and the result cannot depend on which field the patch map visits first.
+func TestAnExplicitRatingWinsOverTheBody(t *testing.T) {
+	e, _, sess := draftSession(t)
+	ctx := context.Background()
+	version := 0
+	for i := 0; i < 50; i++ {
+		draft, err := e.EditDraft(ctx, sess.ID, Edit{BaseVersion: version, Set: patch(map[string]any{
+			"rating": 20,
+			"body":   "Season 3/5 was weak but I loved it",
+		})})
+		if err != nil {
+			t.Fatalf("EditDraft: %v", err)
+		}
+		if draft.Entry.Rating != 20 {
+			t.Fatalf("rating = %d on run %d, want the explicit 20", draft.Entry.Rating, i)
+		}
+		version = draft.Version
 	}
 }
 

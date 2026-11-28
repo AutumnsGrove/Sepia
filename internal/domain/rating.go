@@ -95,7 +95,16 @@ func ParseRating(text string) Rating {
 		if rangeAdjacent(s, m.start, m.end) || vagueAround(s, m.start, m.end) {
 			return Rating{Status: RatingVague}
 		}
-		return ratingFromStars(m.stars)
+		// Two different definite ratings in one span are a conflict, not a value: "5/5 then 2/5" belongs to two
+		// things, and picking the first is a guess. The same value twice is still the value.
+		first := ratingFromStars(m.stars)
+		if next, nextOK := strongRating(s[m.end:]); nextOK {
+			second := ratingFromStars(next.stars)
+			if first.Status != RatingNone && second.Status != RatingNone && first.Quarters != second.Quarters {
+				return Rating{Status: RatingVague}
+			}
+		}
+		return first
 	}
 	if isVagueRating(s) {
 		return Rating{Status: RatingVague}
