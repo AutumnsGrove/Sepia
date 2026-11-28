@@ -97,12 +97,7 @@
     </span>
   </button>
   {#if ondelete}
-    <button
-      type="button"
-      class="del"
-      aria-label="Delete this draft"
-      onclick={ondelete}
-    >
+    <button type="button" class="del" aria-label="Delete this draft" onclick={ondelete}>
       <Trash2 size={18} aria-hidden="true" />
     </button>
   {/if}
