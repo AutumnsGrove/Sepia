@@ -100,7 +100,7 @@
     <button
       type="button"
       class="del"
-      aria-label="Delete {title || 'this draft'}"
+      aria-label="Delete this draft"
       onclick={ondelete}
     >
       <Trash2 size={18} aria-hidden="true" />
