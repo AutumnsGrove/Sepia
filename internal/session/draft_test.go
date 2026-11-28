@@ -687,7 +687,7 @@ func TestResolutionSaysWhetherAnAnswerIsPending(t *testing.T) {
 
 // Editing the chips is checked against the Describe card she was shown, and the old answers are superseded.
 func TestReplaceTagAnswersChecksTheOfferedCard(t *testing.T) {
-	e, _, sess := draftSession(t)
+	e, db, sess := draftSession(t)
 	ctx := context.Background()
 	payload := map[string]any{"categories": []any{map[string]any{
 		"id": "feel", "label": "Feel", "tags": []any{
@@ -719,6 +719,35 @@ func TestReplaceTagAnswersChecksTheOfferedCard(t *testing.T) {
 	}
 	if len(got) != 1 || got[0] != "cozy" {
 		t.Fatalf("feel answers = %v, want the edited cozy", got)
+	}
+	// Clearing every chip leaves an empty answer row, so the old chips cannot come back through AddAnswers from a
+	// turn that read the describe answer before the edit.
+	if err := e.ReplaceTagAnswers(ctx, sess.ID, map[string][]string{}); err != nil {
+		t.Fatalf("ReplaceTagAnswers(clear): %v", err)
+	}
+	card, err = e.Card(ctx, sess.ID)
+	if err != nil {
+		t.Fatalf("Card: %v", err)
+	}
+	for _, answer := range card.Answers {
+		if answer.Category == "feel" && len(answer.Values) > 0 {
+			t.Fatalf("answers after clearing = %+v, want no chips", card.Answers)
+		}
+	}
+	if err := db.AddAnswers(ctx, card.Draft.Entry.ID, []domain.Answer{{
+		EntryID: card.Draft.Entry.ID, QuestionID: "feel", Category: "feel",
+		Type: domain.AnswerTags, Values: []string{"moving"},
+	}}); err != nil {
+		t.Fatalf("AddAnswers: %v", err)
+	}
+	card, err = e.Card(ctx, sess.ID)
+	if err != nil {
+		t.Fatalf("Card: %v", err)
+	}
+	for _, answer := range card.Answers {
+		if answer.Category == "feel" && len(answer.Values) > 0 {
+			t.Fatalf("the cleared chips came back: %+v", card.Answers)
+		}
 	}
 	if err := e.ReplaceTagAnswers(ctx, sess.ID, map[string][]string{"feel": {"not a chip"}}); err == nil {
 		t.Error("a chip the card never offered was accepted")

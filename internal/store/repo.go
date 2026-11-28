@@ -674,11 +674,24 @@ func (s *Store) AddAnswers(ctx context.Context, entryID string, answers []domain
 func (s *Store) ReplaceTagAnswers(ctx context.Context, entryID string, answers []domain.Answer) error {
 	now := s.Now().UTC().Format(timeLayout)
 	return s.InTx(ctx, func(q *db.Queries) error {
+		// The categories that had an answer before this edit. A category she cleared has to keep an empty row, or
+		// the next AddAnswers would see no answer for it and put the old chips back from the turn's memory.
+		current, err := q.ListAnswers(ctx, entryID)
+		if err != nil {
+			return fmt.Errorf("store: list answers to replace: %w", err)
+		}
+		had := make(map[string]db.Answer, len(current))
+		for _, row := range current {
+			if row.AnswerType == "tags" {
+				had[row.QuestionID] = row
+			}
+		}
 		if err := q.SupersedeTagAnswers(ctx, db.SupersedeTagAnswersParams{
 			SupersededAt: sql.NullString{String: now, Valid: true}, EntryID: entryID,
 		}); err != nil {
 			return fmt.Errorf("store: supersede tag answers: %w", err)
 		}
+		written := make(map[string]bool, len(answers))
 		for _, answer := range answers {
 			values, err := json.Marshal(answer.Values)
 			if err != nil {
@@ -694,6 +707,18 @@ func (s *Store) ReplaceTagAnswers(ctx context.Context, entryID string, answers [
 				Skipped: boolToInt(answer.Skipped), CreatedAt: now,
 			}); err != nil {
 				return fmt.Errorf("store: create answer: %w", err)
+			}
+			written[answer.QuestionID] = true
+		}
+		for questionID, row := range had {
+			if written[questionID] {
+				continue
+			}
+			if err := q.CreateAnswer(ctx, db.CreateAnswerParams{
+				ID: s.NewID(), EntryID: entryID, QuestionID: questionID, Category: row.Category,
+				Prompt: row.Prompt, AnswerType: row.AnswerType, AnswerJson: "[]", Skipped: 0, CreatedAt: now,
+			}); err != nil {
+				return fmt.Errorf("store: clear answer: %w", err)
 			}
 		}
 		return nil
