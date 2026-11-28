@@ -328,6 +328,24 @@ test.describe('logging a review', () => {
   });
 });
 
+test('deletes an in-progress review from the card', async ({ page, request }) => {
+  await startEntry(page);
+  const url = page.url();
+  await send(page, SENTENCE);
+  await expect(page.getByRole('button', { name: 'Delete review' })).toBeVisible({
+    timeout: 20_000,
+  });
+  await page.getByRole('button', { name: 'Delete review' }).click();
+  await expect(page.getByText('Delete this review?')).toBeVisible();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+
+  // The screen goes back to the drafts, and the session is no longer in the active list.
+  await expect(page).toHaveURL(/\/drafts$/);
+  const id = url.split('/').pop() ?? '';
+  const list = await request.get('/api/sessions?state=active&kind=entry&limit=100');
+  const body = (await list.json()) as { items: { id: string }[] };
+  expect(body.items.map((item) => item.id)).not.toContain(id);
+});
 test.describe('when the model is down', () => {
   test('says so, keeps her words, and offers Try again', async ({ page }) => {
     // The second stack runs the same world with the chat fake failing every request.
@@ -358,23 +376,5 @@ test.describe('when the model is down', () => {
     if (await book.isVisible()) await book.click();
     await expect(notices).toHaveCount(2, { timeout: 30_000 });
     await expect(page.getByText(SENTENCE)).toHaveCount(1);
-  });
-  test('deletes an in-progress review from the card', async ({ page, request }) => {
-    await startEntry(page);
-    const url = page.url();
-    await send(page, SENTENCE);
-    await expect(page.getByRole('button', { name: 'Delete review' })).toBeVisible({
-      timeout: 20_000,
-    });
-    await page.getByRole('button', { name: 'Delete review' }).click();
-    await expect(page.getByText('Delete this review?')).toBeVisible();
-    await page.getByRole('button', { name: 'Delete', exact: true }).click();
-
-    // The screen goes back to the drafts, and the session is no longer in the active list.
-    await expect(page).toHaveURL(/\/drafts$/);
-    const id = url.split('/').pop() ?? '';
-    const list = await request.get('/api/sessions?state=active&kind=entry&limit=100');
-    const body = (await list.json()) as { items: { id: string }[] };
-    expect(body.items.map((item) => item.id)).not.toContain(id);
   });
 });
