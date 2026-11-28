@@ -8,6 +8,7 @@
     Info,
     ArrowUp,
     Square,
+    Trash2,
   } from '@lucide/svelte';
   import type { Entry } from '../api/client';
   import { copyFor } from '../contract/codes';
@@ -23,7 +24,9 @@
   import type { ConnectionState } from '../socket/machine';
   import type { SessionState } from '../state/session';
   import { isWorking, timeline } from '../state/timeline';
+  import AnsweredChips from './AnsweredChips.svelte';
   import Button from './Button.svelte';
+  import DeleteReview from './DeleteReview.svelte';
   import EntryCard from './EntryCard.svelte';
   import Errbox from './Errbox.svelte';
   import InteractionCard from './InteractionCard.svelte';
@@ -62,6 +65,7 @@
 
   let text = $state('');
   let whyOpen = $state(false);
+  let confirmingDelete = $state(false);
   let restored = $state(0);
   $effect(() => {
     if (restore.seq !== restored) {
@@ -70,6 +74,20 @@
     }
   });
   let composer = $state<HTMLTextAreaElement | null>(null);
+  let scrollBox = $state<HTMLDivElement | null>(null);
+  let lastShownInteraction = $state('');
+
+  // A new card can arrive below the fold, especially after the tall Describe card goes. Bring it into view, so a
+  // question card is seen rather than waiting under the transcript.
+  $effect(() => {
+    const last = session.interactions.at(-1);
+    if (!last || last.id === lastShownInteraction) return;
+    lastShownInteraction = last.id;
+    requestAnimationFrame(() => {
+      const card = scrollBox?.querySelector(`[data-interaction="${last.id}"]`);
+      card?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
+  });
 
   const mode = $derived(cardMode(session, savedEntry));
   const closed = $derived(session.status !== 'active');
@@ -147,6 +165,16 @@
     {:else}
       <span class="iconbtn" aria-hidden="true"></span>
     {/if}
+    {#if session.status === 'active'}
+      <button
+        type="button"
+        class="iconbtn"
+        aria-label="Delete review"
+        onclick={() => (confirmingDelete = true)}
+      >
+        <Trash2 size={21} aria-hidden="true" />
+      </button>
+    {/if}
   </header>
 
   {#if offline}
@@ -155,7 +183,17 @@
     <Statusbar state="ok" text={uiCopy.backOnline} />
   {/if}
 
-  <div class="scroll">
+  <div class="scroll" bind:this={scrollBox}>
+    {#if confirmingDelete}
+      <DeleteReview
+        noun={mode === 'editing' ? 'revision' : 'review'}
+        onkeep={() => (confirmingDelete = false)}
+        ondelete={() => {
+          confirmingDelete = false;
+          handlers.ondiscard();
+        }}
+      />
+    {/if}
     {#if session.status === 'saved'}
       <p class="saved-note"><Check size={16} aria-hidden="true" />{uiCopy.savedNote}</p>
     {/if}
@@ -203,11 +241,20 @@
           {/if}
         </div>
       {:else if row.kind === 'interaction'}
-        <InteractionCard
-          kind={row.interaction.kind}
-          id={row.interaction.id}
-          payload={row.interaction.payload}
-          onanswer={(value) => handlers.onanswer(row.interaction.id, value)}
+        <div data-interaction={row.interaction.id}>
+          <InteractionCard
+            kind={row.interaction.kind}
+            id={row.interaction.id}
+            payload={row.interaction.payload}
+            onanswer={(value) => handlers.onanswer(row.interaction.id, value)}
+          />
+        </div>
+      {:else if row.kind === 'answered' && row.answered.kind === 'describe'}
+        <AnsweredChips
+          answered={row.answered}
+          answers={session.draft?.answers ?? []}
+          disabled={session.status !== 'active'}
+          onreplace={handlers.onreplaceanswers}
         />
       {/if}
     {/each}
@@ -261,7 +308,13 @@
 
   {#if session.status === 'active' && session.draft}
     <div class="confirm">
-      <Button variant="ghost" onclick={handlers.ondiscard}>
+      <Button
+        variant="ghost"
+        onclick={() => {
+          if (mode === 'editing') handlers.ondiscard();
+          else confirmingDelete = true;
+        }}
+      >
         {mode === 'editing' ? uiCopy.cancel : uiCopy.discard}
       </Button>
       <span class="need">{need}</span>

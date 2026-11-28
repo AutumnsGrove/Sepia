@@ -14,6 +14,8 @@ export interface ScreenHandlers {
   onacceptall: () => void;
   onconfirm: () => void;
   ondiscard: () => void;
+  /** Describe chips edited after Done. The card is re-published by the server; this only sends the new picks. */
+  onreplaceanswers?: (selected: Record<string, string[]>) => void;
   onstop: () => void;
   onretry: () => void;
   oncancel: (clientMsgID: string) => void;

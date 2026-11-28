@@ -2,6 +2,7 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { ApiError, createClient, type Session } from '../../lib/api/client';
+  import DeleteReview from '../../lib/components/DeleteReview.svelte';
   import Errbox from '../../lib/components/Errbox.svelte';
   import ListRow from '../../lib/components/ListRow.svelte';
   import SkeletonRows from '../../lib/components/SkeletonRows.svelte';
@@ -19,6 +20,8 @@
   let drafts = $state<Session[]>([]);
   let loading = $state(true);
   let problem = $state('');
+  let confirming = $state<Session | null>(null);
+  let deleting = $state(false);
 
   async function load() {
     loading = true;
@@ -36,6 +39,22 @@
   $effect(() => {
     void load();
   });
+
+  async function remove() {
+    if (!confirming) return;
+    const target = confirming;
+    deleting = true;
+    problem = '';
+    try {
+      await client.deleteSession(target.id);
+      drafts = drafts.filter((draft) => draft.id !== target.id);
+      confirming = null;
+    } catch (error) {
+      problem = error instanceof ApiError ? error.copy : 'Sepia could not delete that draft.';
+    } finally {
+      deleting = false;
+    }
+  }
 </script>
 
 <svelte:head>
@@ -46,6 +65,14 @@
   <TopBar title="Drafts" back />
 
   <div class="scroll">
+    {#if confirming}
+      <DeleteReview
+        noun="draft"
+        busy={deleting}
+        onkeep={() => (confirming = null)}
+        ondelete={() => void remove()}
+      />
+    {/if}
     {#if problem}
       <Errbox message={problem} retryable onretry={() => void load()} />
     {:else if loading}
@@ -63,6 +90,7 @@
             waiting={waitingText(draft.waiting_reason)}
             age={ageText(draft.updated_at, now)}
             onclick={() => void goto(resolve('/s/[id]', { id: draft.id }))}
+            ondelete={() => (confirming = draft)}
           />
         {/each}
       </ul>

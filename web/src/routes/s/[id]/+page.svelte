@@ -159,6 +159,10 @@
         if (event.type === 'saved') {
           caughtUp = false;
         }
+        // A deleted review is gone from every list, and the screen it was on has nothing left to show.
+        if (event.type === 'discarded') {
+          void goto(resolve('/drafts'), { replaceState: true });
+        }
       },
       onAck: (ack) => {
         if (ack.status !== 'rejected' || !ack.client_msg_id) return;
@@ -233,6 +237,13 @@
       send({ type: 'confirm', data: { base_version: session.draft.version } });
     },
     ondiscard: () => send({ type: 'discard', data: {} }),
+    onreplaceanswers: (selected) => {
+      if (!sessionID) return;
+      // The server marks the old answers superseded and publishes the card; the socket redraws it.
+      void client.replaceAnswers(sessionID, selected).catch((error) => {
+        sendProblem = error instanceof ApiError ? error.copy : 'Sepia could not update your picks.';
+      });
+    },
     onstop: () => send({ type: 'stop', data: {} }),
     onretry: () => send({ type: 'retry', data: {} }),
     oncancel: (id: string) => {

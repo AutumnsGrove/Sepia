@@ -75,12 +75,14 @@ test.describe('logging a review', () => {
       .toBeGreaterThan(0);
     await pickBook(page);
 
-    // 3. Describe: a guessed chip is dashed and never pre-selected, which is the bad route's rule. The card opens
-    // on the first category, and the hint is in Setting, so the tab comes first.
+    // 3. Describe: a confident suggestion is circled and counts as picked; a guess is dashed and is not. The card
+    // opens on the first category, and both live in Setting.
     await page.getByRole('tab', { name: /Setting/ }).click();
     const hint = page.getByRole('button', { name: 'lived-in' });
+    const suggestion = page.getByRole('button', { name: 'immersive' });
     await expect(hint).toBeVisible({ timeout: 20_000 });
     await expect(hint).toHaveAttribute('aria-pressed', 'false');
+    await expect(suggestion).toHaveAttribute('aria-pressed', 'true');
     await hint.click();
     // A swipe-back remounts the card while the interaction is still open. The tab and the picked chip come back
     // from the session draft, not from a component that no longer exists.
@@ -95,6 +97,29 @@ test.describe('logging a review', () => {
       'true',
     );
     await page.getByRole('button', { name: 'Done', exact: true }).click();
+
+    // The answered card stays as a summary, with Edit, so Done is not a point of no return.
+    const picks = page.getByRole('region', { name: 'Your chips' });
+    await expect(picks).toContainText('immersive');
+    await expect(picks).toContainText('lived-in');
+    await expect(picks.getByRole('button', { name: 'Edit' })).toBeVisible();
+
+    // Edit reopens the same chips with her picks in place, and the server keeps the old answers superseded.
+    await picks.getByRole('button', { name: 'Edit' }).click();
+    await page.getByRole('tab', { name: /Setting/ }).click();
+    await expect(page.getByRole('button', { name: 'immersive' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(page.getByRole('button', { name: 'lived-in' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await page
+      .locator('.editwrap')
+      .getByRole('button', { name: 'Done', exact: true })
+      .click();
+    await expect(page.getByRole('region', { name: 'Your chips' })).toBeVisible();
 
     // 4. The single questions, skipped: skipping is always allowed and the entry still saves. The world carries
     // one book, so a second flow on the same stack answers a revisit card first, and that counts toward the four
@@ -337,4 +362,23 @@ test.describe('when the model is down', () => {
     await expect(notices).toHaveCount(2, { timeout: 30_000 });
     await expect(page.getByText(SENTENCE)).toHaveCount(1);
   });
+  test('deletes an in-progress review from the card', async ({ page, request }) => {
+    await startEntry(page);
+    const url = page.url();
+    await send(page, SENTENCE);
+    await expect(page.getByRole('button', { name: 'Delete review' })).toBeVisible({
+      timeout: 20_000,
+    });
+    await page.getByRole('button', { name: 'Delete review' }).click();
+    await expect(page.getByText('Delete this review?')).toBeVisible();
+    await page.getByRole('button', { name: 'Delete', exact: true }).click();
+
+    // The screen goes back to the drafts, and the session is no longer in the active list.
+    await expect(page).toHaveURL(/\/drafts$/);
+    const id = url.split('/').pop() ?? '';
+    const list = await request.get('/api/sessions?state=active&kind=entry&limit=100');
+    const body = (await list.json()) as { items: { id: string }[] };
+    expect(body.items.map((item) => item.id)).not.toContain(id);
+  });
+
 });

@@ -169,6 +169,7 @@ const describePayload = {
         { value: 'bleak', label: 'bleak', tone: 'negative' },
       ],
       hints: ['lived-in'],
+      suggestions: ['immersive'],
     },
     {
       id: 'plot',

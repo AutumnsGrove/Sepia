@@ -3,6 +3,7 @@ import type {
   ChatResult,
   NoticeRow,
   OpenInteraction,
+  AnsweredInteraction,
   SessionState,
   TranscriptBlock,
 } from './session';
@@ -20,7 +21,8 @@ export type TimelineEntry =
   | { order: number; kind: 'activity'; row: ActivityRow }
   | { order: number; kind: 'notice'; row: NoticeRow }
   | { order: number; kind: 'results'; rows: ChatResult[] }
-  | { order: number; kind: 'interaction'; interaction: OpenInteraction };
+  | { order: number; kind: 'interaction'; interaction: OpenInteraction }
+  | { order: number; kind: 'answered'; answered: AnsweredInteraction };
 
 export function timeline(state: SessionState): TimelineEntry[] {
   const rows: TimelineEntry[] = [
@@ -37,6 +39,11 @@ export function timeline(state: SessionState): TimelineEntry[] {
       order: interaction.order,
       kind: 'interaction' as const,
       interaction,
+    })),
+    ...state.answered.map((answered) => ({
+      order: answered.order,
+      kind: 'answered' as const,
+      answered,
     })),
   ];
   // A stable sort by the counter, then by kind, so an equal order (a hello's cards) still renders the same way.
