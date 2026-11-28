@@ -115,10 +115,7 @@ test.describe('logging a review', () => {
       'aria-pressed',
       'true',
     );
-    await page
-      .locator('.editwrap')
-      .getByRole('button', { name: 'Done', exact: true })
-      .click();
+    await page.locator('.editwrap').getByRole('button', { name: 'Done', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Your chips' })).toBeVisible();
 
     // 4. The single questions, skipped: skipping is always allowed and the entry still saves. The world carries
@@ -380,5 +377,4 @@ test.describe('when the model is down', () => {
     const body = (await list.json()) as { items: { id: string }[] };
     expect(body.items.map((item) => item.id)).not.toContain(id);
   });
-
 });

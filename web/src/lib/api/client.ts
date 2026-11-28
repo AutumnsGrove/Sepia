@@ -192,7 +192,9 @@ export function createClient(options: ClientOptions = {}): Client {
       await request<unknown>('POST', `/api/sessions/${encodeURIComponent(id)}/delete`);
     },
     replaceAnswers: async (id, categories) => {
-      await request<unknown>('POST', `/api/sessions/${encodeURIComponent(id)}/answers`, { categories });
+      await request<unknown>('POST', `/api/sessions/${encodeURIComponent(id)}/answers`, {
+        categories,
+      });
     },
     listSessions: (query = {}) => request('GET', `/api/sessions${queryString({ ...query })}`),
     listEntries: (query = {}) => request('GET', `/api/entries${queryString({ ...query })}`),

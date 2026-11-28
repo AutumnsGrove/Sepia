@@ -40,7 +40,6 @@
   );
   let editing = $state(false);
 
-
   const values = $derived(
     Object.entries(picks).flatMap(([category, list]) =>
       list.map((value) => ({ category, value, label: labelFor(category, value) })),

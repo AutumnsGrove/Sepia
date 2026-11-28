@@ -266,9 +266,7 @@
         <Button variant="ghost" {disabled} onclick={() => (chosen = {})}>Clear</Button>
       {/if}
       <Button variant="ghost" {disabled} onclick={previousCategory}>Back</Button>
-      <Button variant="primary" grow {disabled} onclick={nextCategory}>
-        Next
-      </Button>
+      <Button variant="primary" grow {disabled} onclick={nextCategory}>Next</Button>
     </div>
   {:else if kind === 'question_form'}
     <div class="ixhead">
