@@ -118,6 +118,7 @@
           { value: 'memorable', label: 'memorable', tone: 'positive' },
         ],
         hints: ['believable'],
+        suggestions: ['memorable'],
       },
       {
         id: 'setting',
@@ -129,6 +130,7 @@
           { value: 'thin', label: 'thin', tone: 'negative' },
         ],
         hints: ['immersive'],
+        suggestions: ['immersive'],
       },
       {
         id: 'writing',
