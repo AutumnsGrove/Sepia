@@ -126,7 +126,7 @@ func (s *Store) ResolveInteraction(ctx context.Context, sessionID, interactionID
 		}
 		// The answer itself, so a reload can draw the answered summary without asking the model or replaying a tap.
 		if len(resolution) > 0 && string(resolution) != "null" {
-			fields["resolution"] = json.RawMessage(resolution)
+			fields["resolution"] = resolution
 		}
 		payload, err := json.Marshal(fields)
 		if err != nil {

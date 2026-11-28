@@ -122,8 +122,8 @@ func TestDeleteSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := engine.StartDraft(ctx, sess.ID, domain.Entry{WorkID: "w1"}); err != nil {
-		t.Fatalf("StartDraft: %v", err)
+	if _, startErr := engine.StartDraft(ctx, sess.ID, domain.Entry{WorkID: "w1"}); startErr != nil {
+		t.Fatalf("StartDraft: %v", startErr)
 	}
 
 	if rec := doJSON(t, h, http.MethodPost, "/api/sessions/"+sess.ID+"/delete", nil); rec.Code != http.StatusNoContent {
@@ -176,8 +176,8 @@ func TestReplaceAnswers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := engine.StartDraft(ctx, sess.ID, domain.Entry{WorkID: "w1"}); err != nil {
-		t.Fatalf("StartDraft: %v", err)
+	if _, startErr := engine.StartDraft(ctx, sess.ID, domain.Entry{WorkID: "w1"}); startErr != nil {
+		t.Fatalf("StartDraft: %v", startErr)
 	}
 	question, err := engine.Ask(ctx, sess.ID, "describe", map[string]any{"categories": []any{map[string]any{
 		"id": "feel", "label": "Feel", "tags": []any{
@@ -188,10 +188,10 @@ func TestReplaceAnswers(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Ask: %v", err)
 	}
-	if _, err := engine.Answer(ctx, sess.ID, question.ID, map[string]any{
+	if _, answerErr := engine.Answer(ctx, sess.ID, question.ID, map[string]any{
 		"selected": map[string][]string{"feel": {"moving"}},
-	}, "c1"); err != nil {
-		t.Fatalf("Answer: %v", err)
+	}, "c1"); answerErr != nil {
+		t.Fatalf("Answer: %v", answerErr)
 	}
 
 	rec := doJSON(t, h, http.MethodPost, "/api/sessions/"+sess.ID+"/answers", map[string]any{

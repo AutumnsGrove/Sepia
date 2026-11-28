@@ -321,8 +321,8 @@ func TestDeleteSession(t *testing.T) {
 	if !draft.Deleted {
 		t.Errorf("the deleted draft was not marked deleted: %+v", draft)
 	}
-	if err := e.DeleteSession(ctx, sess.ID); err != nil {
-		t.Errorf("a repeated delete = %v, want nil", err)
+	if deleteErr := e.DeleteSession(ctx, sess.ID); deleteErr != nil {
+		t.Errorf("a repeated delete = %v, want nil", deleteErr)
 	}
 
 	saved := draftFor(t, e, db, "w1")
@@ -699,13 +699,13 @@ func TestReplaceTagAnswersChecksTheOfferedCard(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Ask: %v", err)
 	}
-	if _, err := e.Answer(ctx, sess.ID, question.ID, map[string]any{
+	if _, answerErr := e.Answer(ctx, sess.ID, question.ID, map[string]any{
 		"selected": map[string][]string{"feel": {"moving"}},
-	}, "c1"); err != nil {
-		t.Fatalf("Answer: %v", err)
+	}, "c1"); answerErr != nil {
+		t.Fatalf("Answer: %v", answerErr)
 	}
-	if err := e.ReplaceTagAnswers(ctx, sess.ID, map[string][]string{"feel": {"cozy"}}); err != nil {
-		t.Fatalf("ReplaceTagAnswers: %v", err)
+	if replaceErr := e.ReplaceTagAnswers(ctx, sess.ID, map[string][]string{"feel": {"cozy"}}); replaceErr != nil {
+		t.Fatalf("ReplaceTagAnswers: %v", replaceErr)
 	}
 	card, err := e.Card(ctx, sess.ID)
 	if err != nil {
