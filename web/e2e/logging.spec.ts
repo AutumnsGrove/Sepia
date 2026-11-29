@@ -332,10 +332,12 @@ test('deletes an in-progress review from the card', async ({ page, request }) =>
   await startEntry(page);
   const url = page.url();
   await send(page, SENTENCE);
-  await expect(page.getByRole('button', { name: 'Delete review' })).toBeVisible({
+  // Delete is behind the screen's More menu, not a button beside the title.
+  await expect(page.getByRole('button', { name: 'More', exact: true })).toBeVisible({
     timeout: 20_000,
   });
-  await page.getByRole('button', { name: 'Delete review' }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Delete review' }).click();
   await expect(page.getByText('Delete this review?')).toBeVisible();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
 
