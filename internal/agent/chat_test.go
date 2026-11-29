@@ -218,8 +218,12 @@ func TestAChatEditRefusesAVersionSheHasNotSeen(t *testing.T) {
 	}
 
 	result := callEdit(t, r, chatState(t, r, sess.ID), `{"entry_id":"e1","rating":5}`)
-	if !result.IsError || !strings.Contains(result.Content, "stale_version") {
-		t.Fatalf("result = %+v, want a stale-version refusal", result)
+	if !result.IsError || !strings.Contains(result.Content, "changed on another screen") {
+		t.Fatalf("result = %+v, want the sentence that says the entry moved", result)
+	}
+	// She reads what the model read, and the service's own code is not part of it (issue #67).
+	if strings.Contains(result.Content, "stale_version") || strings.HasPrefix(result.Content, "error:") {
+		t.Errorf("the refusal is carrying the service's vocabulary: %q", result.Content)
 	}
 	after, err := r.store.Entry(context.Background(), "e1")
 	if err != nil {

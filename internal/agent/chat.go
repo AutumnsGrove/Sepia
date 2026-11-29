@@ -10,7 +10,6 @@ import (
 	"github.com/AutumnsGrove/nova/tool"
 
 	"github.com/AutumnsGrove/sepia/internal/domain"
-	"github.com/AutumnsGrove/sepia/internal/session"
 	"github.com/AutumnsGrove/sepia/internal/store"
 )
 
@@ -129,38 +128,38 @@ type editArgs struct {
 func editEntry(ctx context.Context, raw json.RawMessage, tctx *tool.Context) (tool.Result, error) {
 	state, ok := tctx.Data.(*RunState)
 	if !ok {
-		return tool.Errorf("the review state is not wired"), nil
+		return failure("the review state is not wired"), nil
 	}
 	var args editArgs
 	if err := decodeArgs(raw, &args); err != nil {
-		return tool.Errorf("bad arguments: %v", err), nil
+		return failure("bad arguments: %v", err), nil
 	}
 	if strings.TrimSpace(args.EntryID) == "" {
-		return tool.Errorf("say which entry, using the id a search returned"), nil
+		return failure("say which entry, using the id a search returned"), nil
 	}
 	if !state.responderAvailable() {
-		return tool.Errorf("there is nobody to confirm a change"), nil
+		return failure("there is nobody to confirm a change"), nil
 	}
 
 	entry, err := state.Agent.store.Entry(ctx, args.EntryID)
 	if err != nil {
-		return tool.Errorf("there is no entry with that id"), nil
+		return failure("there is no entry with that id"), nil
 	}
 	if entry.Status != domain.StatusSaved {
-		return tool.Errorf("that is a draft, not a saved entry"), nil
+		return failure("that is a draft, not a saved entry"), nil
 	}
 	edits, err := args.edits()
 	if err != nil {
-		return tool.Errorf("%v", err), nil
+		return failure("%v", err), nil
 	}
 	proposed, err := domain.ApplyEdits(entry, edits)
 	if err != nil {
-		return tool.Errorf("%s", err.Error()), nil
+		return failure("%s", err.Error()), nil
 	}
 	changes := domain.ChangesOf(entry, proposed)
 	if len(changes) == 0 {
 		// She asked for the value it already has. Saying so is the honest answer; a card that changes nothing is not.
-		return tool.Errorf("the entry already has %s", args.described(entry)), nil
+		return failure("the entry already has %s", args.described(entry)), nil
 	}
 
 	title := entry.ID
@@ -176,7 +175,7 @@ func editEntry(ctx context.Context, raw json.RawMessage, tctx *tool.Context) (to
 		"changes":      changes,
 	})
 	if askErr != nil {
-		return tool.Errorf("the change could not be shown: %v", askErr), nil
+		return failure("the change could not be shown: %v", askErr), nil
 	}
 	if choice, _ := decodeChoice(resolution); choice != "confirm" {
 		return resultWithDetails(toolDetails{Summary: "Change cancelled"},
@@ -188,10 +187,12 @@ func editEntry(ctx context.Context, raw json.RawMessage, tctx *tool.Context) (to
 	// by a write would leave a window in which another screen's save is overwritten unseen.
 	revision, err := state.Agent.store.SaveEntryAt(ctx, proposed, baseVersion)
 	if errors.Is(err, store.ErrStaleVersion) {
-		return tool.Errorf("%s", session.CodeStaleVersion), nil
+		// The entry moved under the proposal. This is not a code she should read; it is the sentence the model relays.
+		return failure("The entry changed on another screen while you were changing it, so nothing was written. " +
+			"Tell her, and she can ask again."), nil
 	}
 	if err != nil {
-		return tool.Errorf("the change could not be saved: %v", err), nil
+		return failure("the change could not be saved: %v", err), nil
 	}
 	state.EditedEntry = entry.ID
 	summary := changeSummary(changes)

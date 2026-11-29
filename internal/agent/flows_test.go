@@ -148,6 +148,357 @@ func TestPipelineOffersRevisitAndEditsTheSavedEntry(t *testing.T) {
 	}
 }
 
+// --- the card while she is using it -------------------------------------------------------------------------
+
+// tapTheCard returns a responder hook that runs fn on the first question answered after the card exists, which is where
+// her tap lands while the model is still working. It is skipped while there is no card, because the medium question comes
+// first.
+func tapTheCard(t *testing.T, r *rig, sessionID string, fn func(session.Draft)) func() {
+	t.Helper()
+	ctx := context.Background()
+	tapped := false
+	return func() {
+		if tapped {
+			return
+		}
+		card, err := r.session.Draft(ctx, sessionID)
+		if errors.Is(err, session.ErrNoDraft) {
+			return
+		}
+		if err != nil {
+			t.Errorf("Draft: %v", err)
+			return
+		}
+		tapped = true
+		fn(card)
+	}
+}
+
+// Happy: she is using the card's picks panel while the model is still working. Her tap moves the card, and the write the
+// model read her words for still lands instead of being refused with stale_version (issue #64).
+func TestPipelineHerTapMidTurnDoesNotRefuseTheAgentWrite(t *testing.T) {
+	script := []world.ChatTurn{
+		{ToolCalls: []world.ChatToolCall{toolCall("c1", "media_lookup", `{"title":"The Lantern Keeper","medium":"book"}`)}},
+		{ToolCalls: []world.ChatToolCall{toolCall("c2", "merge_candidates", `{"candidate_id":"openlibrary|OL1W"}`)}},
+		{ToolCalls: []world.ChatToolCall{toolCall("c3", "ask_reviewer", `{"hints":{"feel":["moving"]}}`)}},
+		{ToolCalls: []world.ChatToolCall{toolCall("c4", "save_entry", `{"body_quotes":["the middle dragged a bit but the end stayed with me"],"verdict_quote":"stayed with me"}`)}},
+		{Text: "The card is ready."},
+	}
+	r := newRig(t, rigOptions{script: script})
+	scriptBook(r.fake)
+	r.responder.script("choose_candidate", "openlibrary|OL1W")
+	r.responder.script("describe", map[string]any{"selected": map[string][]string{"feel": {"moving"}}})
+	answerQuestions(t, r)
+	ctx := context.Background()
+	sess, _ := r.session.CreateEntry(ctx)
+	// She taps the format chip and the date on the card while the Describe question is up. Each tap is a draft_edit of
+	// hers, and each one moves the version the model's next write would have named.
+	r.responder.beforeAnswer = tapTheCard(t, r, sess.ID, func(card session.Draft) {
+		sets := []map[string]json.RawMessage{
+			{"format": json.RawMessage(`"audiobook"`)},
+			{"finished_on": json.RawMessage(`"2026-11-28"`)},
+		}
+		for _, set := range sets {
+			next, err := r.session.EditDraft(ctx, sess.ID, session.Edit{BaseVersion: card.Version, Set: set})
+			if err != nil {
+				t.Errorf("her tap: %v", err)
+				return
+			}
+			card = next
+		}
+	})
+
+	out, err := r.agent.HandleMessage(ctx, TurnInput{SessionID: sess.ID, Text: bookMessage, ClientMsgID: "m1"})
+	if err != nil {
+		t.Fatalf("HandleMessage: %v", err)
+	}
+	if out.Draft == nil {
+		t.Fatal("no card")
+	}
+	entry := out.Draft.Entry
+	if entry.Body == "" {
+		t.Errorf("her tap cost the turn its body: %+v", entry)
+	}
+	if entry.Format != domain.FormatAudiobook || entry.FinishedOn != "2026-11-28" {
+		t.Errorf("her taps were overwritten: format %q, finished %q", entry.Format, entry.FinishedOn)
+	}
+	if failedToolCall(t, r, sess.ID) {
+		t.Error("a tool call was refused after her tap")
+	}
+}
+
+// Sad: she set the stars herself while the model was working. Her number is the newer one, so the model's quote does not
+// write over it, and the refusal tells it what happened rather than repeating a code (issues #64, #67).
+func TestPipelineDoesNotOverwriteTheRatingSheJustSet(t *testing.T) {
+	script := []world.ChatTurn{
+		{ToolCalls: []world.ChatToolCall{toolCall("c1", "media_lookup", `{"title":"The Lantern Keeper","medium":"book"}`)}},
+		{ToolCalls: []world.ChatToolCall{toolCall("c2", "merge_candidates", `{"candidate_id":"openlibrary|OL1W"}`)}},
+		{ToolCalls: []world.ChatToolCall{toolCall("c3", "ask_reviewer", `{}`)}},
+		{ToolCalls: []world.ChatToolCall{toolCall("c4", "set_rating", `{"rating_quote":"3/5"}`)}},
+		{Text: "You set the stars yourself, so I left them."},
+	}
+	r := newRig(t, rigOptions{script: script})
+	scriptBook(r.fake)
+	r.responder.script("choose_candidate", "openlibrary|OL1W")
+	r.responder.script("describe", map[string]any{"skip_all": true})
+	answerQuestions(t, r)
+	ctx := context.Background()
+	sess, _ := r.session.CreateEntry(ctx)
+	// Her words state 3/5, so the card already holds 12; she taps 9 on the stars while the model is still working.
+	r.responder.beforeAnswer = tapTheCard(t, r, sess.ID, func(card session.Draft) {
+		if _, err := r.session.EditDraft(ctx, sess.ID, session.Edit{
+			BaseVersion: card.Version, Set: map[string]json.RawMessage{"rating": json.RawMessage(`9`)},
+		}); err != nil {
+			t.Errorf("her tap: %v", err)
+		}
+	})
+
+	out, err := r.agent.HandleMessage(ctx, TurnInput{
+		SessionID: sess.ID, ClientMsgID: "m1",
+		Text: "finished the lantern keeper last night, 3/5. the middle dragged a bit but the end stayed with me",
+	})
+	if err != nil {
+		t.Fatalf("HandleMessage: %v", err)
+	}
+	if out.Draft == nil {
+		t.Fatal("no card")
+	}
+	if out.Draft.Entry.Rating != 9 {
+		t.Errorf("rating = %d, want the 9 she tapped", out.Draft.Entry.Rating)
+	}
+	summary := toolSummary(t, r, sess.ID, "set_rating")
+	if strings.Contains(summary, "stale_version") || strings.Contains(summary, "error:") {
+		t.Errorf("the refusal reached her as a code: %q", summary)
+	}
+	if !strings.Contains(summary, "her") {
+		t.Errorf("the refusal does not say what happened: %q", summary)
+	}
+}
+
+// A finishing card she rated herself is not asked for a rating again: the refresh reads her stars before the model's
+// save_entry decides what is missing (issue #64).
+func TestPipelineDoesNotAskForARatingSheHasSet(t *testing.T) {
+	script := []world.ChatTurn{
+		{ToolCalls: []world.ChatToolCall{toolCall("c1", "media_lookup", `{"title":"The Lantern Keeper","medium":"book"}`)}},
+		{ToolCalls: []world.ChatToolCall{toolCall("c2", "merge_candidates", `{"candidate_id":"openlibrary|OL1W"}`)}},
+		{ToolCalls: []world.ChatToolCall{toolCall("c3", "ask_reviewer", `{}`)}},
+		{ToolCalls: []world.ChatToolCall{toolCall("c4", "save_entry", `{"body_quotes":["the middle dragged a bit but the end stayed with me"],"completion":"finished"}`)}},
+		{Text: "The card is ready."},
+	}
+	r := newRig(t, rigOptions{script: script})
+	scriptBook(r.fake)
+	r.responder.script("choose_candidate", "openlibrary|OL1W")
+	r.responder.script("describe", map[string]any{"skip_all": true})
+	answerQuestions(t, r)
+	ctx := context.Background()
+	sess, _ := r.session.CreateEntry(ctx)
+	r.responder.beforeAnswer = tapTheCard(t, r, sess.ID, func(card session.Draft) {
+		if _, err := r.session.EditDraft(ctx, sess.ID, session.Edit{
+			BaseVersion: card.Version, Set: map[string]json.RawMessage{"rating": json.RawMessage(`9`)},
+		}); err != nil {
+			t.Errorf("her tap: %v", err)
+		}
+	})
+
+	out, err := r.agent.HandleMessage(ctx, TurnInput{
+		SessionID: sess.ID, ClientMsgID: "m1",
+		Text: "finished the lantern keeper last night. the middle dragged a bit but the end stayed with me",
+	})
+	if err != nil {
+		t.Fatalf("HandleMessage: %v", err)
+	}
+	if out.Draft == nil {
+		t.Fatal("no card")
+	}
+	if out.Draft.Entry.Rating != 9 {
+		t.Errorf("rating = %d, want the 9 she tapped", out.Draft.Entry.Rating)
+	}
+	if failedToolCall(t, r, sess.ID) {
+		t.Error("the save failed, which is what asking for a rating she had already set looks like")
+	}
+}
+
+// Her words are hers: she typed her own review on the card while the model was still working, so the model's extract
+// does not replace what she wrote (issue #64).
+func TestPipelineDoesNotReplaceTheWordsSheTyped(t *testing.T) {
+	script := []world.ChatTurn{
+		{ToolCalls: []world.ChatToolCall{toolCall("c1", "media_lookup", `{"title":"The Lantern Keeper","medium":"book"}`)}},
+		{ToolCalls: []world.ChatToolCall{toolCall("c2", "merge_candidates", `{"candidate_id":"openlibrary|OL1W"}`)}},
+		{ToolCalls: []world.ChatToolCall{toolCall("c3", "ask_reviewer", `{}`)}},
+		{ToolCalls: []world.ChatToolCall{toolCall("c4", "save_entry", `{"body_quotes":["the middle dragged a bit but the end stayed with me"],"verdict_quote":"stayed with me"}`)}},
+		{Text: "You wrote the words yourself, so I left them."},
+	}
+	r := newRig(t, rigOptions{script: script})
+	scriptBook(r.fake)
+	r.responder.script("choose_candidate", "openlibrary|OL1W")
+	r.responder.script("describe", map[string]any{"skip_all": true})
+	answerQuestions(t, r)
+	ctx := context.Background()
+	sess, _ := r.session.CreateEntry(ctx)
+	const typed = "a quiet, careful book about people who keep things"
+	r.responder.beforeAnswer = tapTheCard(t, r, sess.ID, func(card session.Draft) {
+		if _, err := r.session.EditDraft(ctx, sess.ID, session.Edit{
+			BaseVersion: card.Version, Set: map[string]json.RawMessage{"body": json.RawMessage(`"` + typed + `"`)},
+		}); err != nil {
+			t.Errorf("her tap: %v", err)
+		}
+	})
+
+	out, err := r.agent.HandleMessage(ctx, TurnInput{SessionID: sess.ID, Text: bookMessage, ClientMsgID: "m1"})
+	if err != nil {
+		t.Fatalf("HandleMessage: %v", err)
+	}
+	if out.Draft == nil {
+		t.Fatal("no card")
+	}
+	if out.Draft.Entry.Body != typed {
+		t.Errorf("body = %q, want the words she typed", out.Draft.Entry.Body)
+	}
+	if out.Draft.Entry.BodyOrigin != domain.BodyTyped {
+		t.Errorf("body_origin = %q, want typed", out.Draft.Entry.BodyOrigin)
+	}
+}
+
+// A loop guard: the same call with the same arguments failing twice in a row is blocked, so a bad minute cannot spend the
+// step budget and the money on one doomed call (issue #64).
+func TestPipelineBlocksARepeatedFailingCall(t *testing.T) {
+	call := `{"rating_quote":"the middle dragged a bit"}`
+	script := []world.ChatTurn{
+		{ToolCalls: []world.ChatToolCall{toolCall("c1", "media_lookup", `{"title":"The Lantern Keeper","medium":"book"}`)}},
+		{ToolCalls: []world.ChatToolCall{toolCall("c2", "merge_candidates", `{"candidate_id":"openlibrary|OL1W"}`)}},
+		{ToolCalls: []world.ChatToolCall{toolCall("c3", "set_rating", call)}},
+		{ToolCalls: []world.ChatToolCall{toolCall("c4", "set_rating", call)}},
+		{ToolCalls: []world.ChatToolCall{toolCall("c5", "set_rating", call)}},
+		{Text: "I could not find a rating in your words."},
+	}
+	r := newRig(t, rigOptions{script: script})
+	scriptBook(r.fake)
+	r.responder.script("choose_candidate", "openlibrary|OL1W")
+	ctx := context.Background()
+	sess, _ := r.session.CreateEntry(ctx)
+	if _, err := r.agent.HandleMessage(ctx, TurnInput{SessionID: sess.ID, Text: bookMessage, ClientMsgID: "m1"}); err != nil {
+		t.Fatalf("HandleMessage: %v", err)
+	}
+	summaries := toolSummaries(t, r, sess.ID, "set_rating")
+	if len(summaries) != 3 {
+		t.Fatalf("set_rating rows = %q, want the first call and two blocked retries", summaries)
+	}
+	if summaries[0] == summaries[1] {
+		t.Errorf("the retried call ran again: %q", summaries[1])
+	}
+	for _, blocked := range summaries[1:] {
+		if !strings.Contains(blocked, "again") {
+			t.Errorf("the block reason is not actionable: %q", blocked)
+		}
+	}
+}
+
+// --- her answers ------------------------------------------------------------------------------------------
+
+// Happy: her answers are on the card while the turn is still running, so a model that never reaches save_entry cannot
+// leave Save waiting on an answer she already gave (issue #65).
+func TestPipelineHerAnswersReachTheCardBeforeTheTurnEnds(t *testing.T) {
+	script := []world.ChatTurn{
+		{ToolCalls: []world.ChatToolCall{toolCall("c1", "media_lookup", `{"title":"The Lantern Keeper","medium":"book"}`)}},
+		{ToolCalls: []world.ChatToolCall{toolCall("c2", "merge_candidates", `{"candidate_id":"openlibrary|OL1W"}`)}},
+		{ToolCalls: []world.ChatToolCall{toolCall("c3", "ask_reviewer", `{"hints":{"feel":["moving"]}}`)}},
+		// The model answers in prose instead of building the card: the turn ends without save_entry.
+		{Text: "Thanks, that is plenty."},
+	}
+	r := newRig(t, rigOptions{script: script})
+	scriptBook(r.fake)
+	r.responder.script("choose_candidate", "openlibrary|OL1W")
+	r.responder.script("describe", map[string]any{"selected": map[string][]string{"feel": {"moving"}}})
+	answerQuestions(t, r)
+	ctx := context.Background()
+	sess, _ := r.session.CreateEntry(ctx)
+	out, err := r.agent.HandleMessage(ctx, TurnInput{SessionID: sess.ID, Text: bookMessage, ClientMsgID: "m1"})
+	if err != nil {
+		t.Fatalf("HandleMessage: %v", err)
+	}
+	if out.Draft == nil {
+		t.Fatal("no card")
+	}
+	answers, err := r.store.Answers(ctx, out.Draft.Entry.ID)
+	if err != nil {
+		t.Fatalf("Answers: %v", err)
+	}
+	byQuestion := make(map[string]domain.Answer, len(answers))
+	for _, answer := range answers {
+		byQuestion[answer.QuestionID] = answer
+	}
+	if feel, ok := byQuestion["feel"]; !ok || len(feel.Values) != 1 || feel.Values[0] != "moving" {
+		t.Errorf("her Describe pick is not on the card: %+v", answers)
+	}
+	if len(answers) < 2 {
+		t.Errorf("only %d answers on the card; the question form's answer is missing", len(answers))
+	}
+	card, err := r.session.Card(ctx, sess.ID)
+	if err != nil {
+		t.Fatalf("Card: %v", err)
+	}
+	if card.AnswersPending {
+		t.Error("Save would still wait for an answer that is already on the card")
+	}
+}
+
+// Sad: an earlier turn ended before it could write her answers, which is the state the live session was left in. The
+// next turn writes them even when it fails before it can do anything else, so the wait cannot outlive the tap.
+func TestPipelineATurnEndWritesTheAnswersAnEarlierTurnLeft(t *testing.T) {
+	r := newRig(t, rigOptions{script: bookScript(), providerOverride: failingProvider{}})
+	scriptBook(r.fake)
+	ctx := context.Background()
+	if err := r.store.SaveWork(ctx, domain.Work{ID: "w1", Medium: "book", Title: "The Lantern Keeper", Verified: true}); err != nil {
+		t.Fatalf("SaveWork: %v", err)
+	}
+	sess, _ := r.session.CreateEntry(ctx)
+	if _, err := r.session.StartDraft(ctx, sess.ID, domain.Entry{WorkID: "w1"}); err != nil {
+		t.Fatalf("StartDraft: %v", err)
+	}
+	// The card asked the Describe question and she tapped a chip; the turn that asked then died before save_entry.
+	question, err := r.session.Ask(ctx, sess.ID, "describe", map[string]any{
+		"categories": []map[string]any{{
+			"id": "feel", "label": "Feel",
+			"tags": []map[string]string{{"value": "moving", "label": "Moving"}},
+		}},
+	})
+	if err != nil {
+		t.Fatalf("Ask: %v", err)
+	}
+	if _, answered := r.session.Answer(ctx, sess.ID, question.ID,
+		map[string]any{"selected": map[string][]string{"feel": {"moving"}}, "skip_all": false}, "a1"); answered != nil {
+		t.Fatalf("Answer: %v", answered)
+	}
+	before, err := r.session.Card(ctx, sess.ID)
+	if err != nil {
+		t.Fatalf("Card: %v", err)
+	}
+	if !before.AnswersPending {
+		t.Fatal("the gap this tests has not been set up")
+	}
+
+	// A turn that fails before the model answers anything still leaves her answer on the card.
+	if _, turn := r.agent.HandleMessage(ctx, TurnInput{SessionID: sess.ID, Text: bookMessage, ClientMsgID: "m2"}); turn != nil {
+		t.Fatalf("HandleMessage: %v", turn)
+	}
+	after, err := r.session.Card(ctx, sess.ID)
+	if err != nil {
+		t.Fatalf("Card: %v", err)
+	}
+	if after.AnswersPending {
+		t.Error("Save is still waiting for an answer after a turn ended")
+	}
+	var found bool
+	for _, answer := range after.Answers {
+		if answer.QuestionID == "feel" && len(answer.Values) == 1 && answer.Values[0] == "moving" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("her pick is not on the card: %+v", after.Answers)
+	}
+}
+
 // --- sad paths --------------------------------------------------------------------------------------------
 
 func TestPipelineModelTimeoutKeepsTheMessage(t *testing.T) {
@@ -241,6 +592,39 @@ func TestPipelineStepCapStopsAndKeepsTheCard(t *testing.T) {
 	}
 	if !hasNotice(t, r, sess.ID, "step_limit") {
 		t.Error("no step_limit notice")
+	}
+	// The cap is one message to her, not an error row and a notice (issue #67): the call the cap refused ran nothing, so
+	// it is not a step in the transcript.
+	events, err := r.store.EventsSince(ctx, sess.ID, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ends, notices := 0, 0
+	for _, ev := range events {
+		switch ev.Kind {
+		case store.EventToolEnd:
+			ends++
+			var payload struct {
+				OK      bool   `json:"ok"`
+				Summary string `json:"summary"`
+			}
+			if json.Unmarshal(ev.Payload, &payload) == nil && !payload.OK {
+				t.Errorf("the refused call is a transcript row: %q", payload.Summary)
+			}
+		case store.EventNotice:
+			var payload struct {
+				Code string `json:"code"`
+			}
+			if json.Unmarshal(ev.Payload, &payload) == nil && payload.Code == "step_limit" {
+				notices++
+			}
+		}
+	}
+	if ends != MaxToolSteps {
+		t.Errorf("%d tool rows, want %d: the refused call drew one", ends, MaxToolSteps)
+	}
+	if notices != 1 {
+		t.Errorf("%d step_limit notices, want 1", notices)
 	}
 }
 
@@ -445,6 +829,61 @@ func TestSearchLibraryFindsASavedReview(t *testing.T) {
 }
 
 // hasNotice reports whether a notice with the code was written to the session.
+// toolSummaries reads the transcript rows of one tool, in order. A blocked call draws a row too, with the reason as its
+// summary, which is what makes the loop guard readable from the log.
+func toolSummaries(t *testing.T, r *rig, sessionID, tool string) []string {
+	t.Helper()
+	events, err := r.store.EventsSince(context.Background(), sessionID, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, ev := range events {
+		if ev.Kind != store.EventToolEnd {
+			continue
+		}
+		var payload struct {
+			Tool    string `json:"tool"`
+			Summary string `json:"summary"`
+		}
+		if json.Unmarshal(ev.Payload, &payload) == nil && payload.Tool == tool {
+			out = append(out, payload.Summary)
+		}
+	}
+	return out
+}
+
+// toolSummary is the last row for a tool, for a case that only asks what she was told.
+func toolSummary(t *testing.T, r *rig, sessionID, tool string) string {
+	t.Helper()
+	rows := toolSummaries(t, r, sessionID, tool)
+	if len(rows) == 0 {
+		return ""
+	}
+	return rows[len(rows)-1]
+}
+
+// failedToolCall reports whether any call was refused, which a turn that had to work around her taps should not have.
+func failedToolCall(t *testing.T, r *rig, sessionID string) bool {
+	t.Helper()
+	events, err := r.store.EventsSince(context.Background(), sessionID, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ev := range events {
+		if ev.Kind != store.EventToolEnd {
+			continue
+		}
+		var payload struct {
+			OK bool `json:"ok"`
+		}
+		if json.Unmarshal(ev.Payload, &payload) == nil && !payload.OK {
+			return true
+		}
+	}
+	return false
+}
+
 func hasNotice(t *testing.T, r *rig, sessionID, code string) bool {
 	t.Helper()
 	events, err := r.store.EventsSince(context.Background(), sessionID, 0)

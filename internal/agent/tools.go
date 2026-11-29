@@ -163,6 +163,15 @@ func resultWithDetails(details toolDetails, content string, args ...any) tool.Re
 	return tool.Result{Content: fmt.Sprintf(content, args...), Details: body}
 }
 
+// failure is the one failed result. Its text is the sentence the model reads and the transcript shows, so there is no
+// "error:" in front of it: the service's own word for a failed call is not part of what she reads (issue #67).
+func failure(format string, args ...any) tool.Result {
+	if len(args) == 0 {
+		return tool.Result{Content: format, IsError: true}
+	}
+	return tool.Result{Content: fmt.Sprintf(format, args...), IsError: true}
+}
+
 // --- media_lookup ---------------------------------------------------------------------------------------
 
 type lookupArgs struct {
@@ -175,21 +184,21 @@ type lookupArgs struct {
 func mediaLookup(ctx context.Context, raw json.RawMessage, tctx *tool.Context) (tool.Result, error) {
 	state, ok := tctx.Data.(*RunState)
 	if !ok {
-		return tool.Errorf("the review state is not wired"), nil
+		return failure("the review state is not wired"), nil
 	}
 	var args lookupArgs
 	if err := decodeArgs(raw, &args); err != nil {
-		return tool.Errorf("bad arguments: %v", err), nil
+		return failure("bad arguments: %v", err), nil
 	}
 	args.Title = strings.TrimSpace(args.Title)
 	if args.Title == "" {
-		return tool.Errorf("a title is required"), nil
+		return failure("a title is required"), nil
 	}
 	if len(args.Title) > 300 || len(args.Creator) > 300 {
-		return tool.Errorf("that title or creator is too long to look up"), nil
+		return failure("that title or creator is too long to look up"), nil
 	}
 	if args.Year < 0 || args.Year > 9999 {
-		return tool.Errorf("that year is not a year"), nil
+		return failure("that year is not a year"), nil
 	}
 	if args.Medium == "" {
 		args.Medium = state.Medium
@@ -202,7 +211,7 @@ func mediaLookup(ctx context.Context, raw json.RawMessage, tctx *tool.Context) (
 			mediums = state.Agent.banks.Mediums()
 		}
 		if state.Agent.responder == nil {
-			return tool.Errorf("which medium is it? Pass book, film or tv."), nil
+			return failure("which medium is it? Pass book, film or tv."), nil
 		}
 		options := make([]map[string]string, 0, len(mediums))
 		for _, medium := range mediums {
@@ -210,7 +219,7 @@ func mediaLookup(ctx context.Context, raw json.RawMessage, tctx *tool.Context) (
 		}
 		resolution, askErr := state.ask(ctx, "choose_medium", map[string]any{"options": options})
 		if askErr != nil {
-			return tool.Errorf("could not ask which medium: %v", askErr), nil
+			return failure("could not ask which medium: %v", askErr), nil
 		}
 		choice, _ := decodeChoice(resolution)
 		found := false
@@ -221,17 +230,17 @@ func mediaLookup(ctx context.Context, raw json.RawMessage, tctx *tool.Context) (
 			}
 		}
 		if !found {
-			return tool.Errorf("that is not a medium I can look up"), nil
+			return failure("that is not a medium I can look up"), nil
 		}
 		state.Medium = args.Medium
 	}
 	switch args.Medium {
 	case "book", "film", "tv":
 	default:
-		return tool.Errorf("%q is not a medium the metadata services serve yet", args.Medium), nil
+		return failure("%q is not a medium the metadata services serve yet", args.Medium), nil
 	}
 	if state.Agent.finder == nil {
-		return tool.Errorf("the metadata services are not set up"), nil
+		return failure("the metadata services are not set up"), nil
 	}
 
 	query := providers.Query{Medium: args.Medium, Title: args.Title, Creator: args.Creator, Year: args.Year}
@@ -279,15 +288,15 @@ func (s *RunState) offerCandidates(ctx context.Context, candidates []providers.C
 		"candidates": options, "none_label": "None of these",
 	})
 	if askErr != nil {
-		return tool.Errorf("could not ask which one: %v", askErr), nil
+		return failure("could not ask which one: %v", askErr), nil
 	}
 	choice, _ := decodeChoice(resolution)
 	if choice == "" || choice == "none" {
-		return tool.Errorf("she did not pick one; try a different title or log it without details"), nil
+		return failure("she did not pick one; try a different title or log it without details"), nil
 	}
 	chosen, ok := s.Candidates[choice]
 	if !ok {
-		return tool.Errorf("that is not one of the candidates"), nil
+		return failure("that is not one of the candidates"), nil
 	}
 	s.Chosen = &chosen
 	details.Summary = "Chose " + chosen.Title
@@ -309,30 +318,30 @@ func (s *RunState) lookupFailed(ctx context.Context, args lookupArgs, err error)
 		service = providerErr.Provider
 	}
 	if s.Agent.responder == nil {
-		return tool.Errorf("%s could not be looked up (%s); ask her whether to log it without details", service, reason), nil
+		return failure("%s could not be looked up (%s); ask her whether to log it without details", service, reason), nil
 	}
 	payload := map[string]any{
 		"service": service, "reason": reasonSentence(reason), "can_ask_polaris": false,
 	}
 	resolution, askErr := s.askAny(ctx, "lookup_failed", payload)
 	if askErr != nil {
-		return tool.Errorf("%s could not be looked up (%s)", service, reason), nil
+		return failure("%s could not be looked up (%s)", service, reason), nil
 	}
 	choice, _ := decodeChoice(resolution)
 	switch choice {
 	case "retry":
 		if s.lookupRetries >= 1 {
-			return tool.Errorf("%s is still not answering (%s); log it without details", service, reason), nil
+			return failure("%s is still not answering (%s); log it without details", service, reason), nil
 		}
 		s.lookupRetries++
 		if s.Agent.finder == nil {
-			return tool.Errorf("%s is not set up", service), nil
+			return failure("%s is not set up", service), nil
 		}
 		candidates, retryErr := s.Agent.finder.Lookup(ctx, providers.Query{
 			Medium: args.Medium, Title: args.Title, Creator: args.Creator, Year: args.Year,
 		})
 		if retryErr != nil || len(candidates) == 0 {
-			return tool.Errorf("%s is still not answering (%s)", service, reason), nil
+			return failure("%s is still not answering (%s)", service, reason), nil
 		}
 		return s.offerCandidates(ctx, candidates, toolDetails{Summary: plural(len(candidates), "candidate", "candidates") + " found"})
 	case "ask_polaris":
@@ -342,11 +351,11 @@ func (s *RunState) lookupFailed(ctx context.Context, args lookupArgs, err error)
 		fallthrough
 	default:
 		if choice != "log_without_details" && choice != "ask_polaris" {
-			return tool.Errorf("%s could not be looked up (%s)", service, reason), nil
+			return failure("%s could not be looked up (%s)", service, reason), nil
 		}
 		work, workErr := s.startManualWork(ctx, args.Medium, args.Title)
 		if workErr != nil {
-			return tool.Errorf("could not start a manual work: %v", workErr), nil
+			return failure("could not start a manual work: %v", workErr), nil
 		}
 		return resultWithDetails(toolDetails{Summary: "Logging without details"},
 			"Logging without details. The card uses a manual work until you fill it in. Work %s.", work.ID), nil
@@ -408,17 +417,17 @@ type mergeArgs struct {
 func mergeCandidates(ctx context.Context, raw json.RawMessage, tctx *tool.Context) (tool.Result, error) {
 	state, ok := tctx.Data.(*RunState)
 	if !ok {
-		return tool.Errorf("the review state is not wired"), nil
+		return failure("the review state is not wired"), nil
 	}
 	var args mergeArgs
 	if err := decodeArgs(raw, &args); err != nil {
-		return tool.Errorf("bad arguments: %v", err), nil
+		return failure("bad arguments: %v", err), nil
 	}
 	provider, providerID := args.Provider, args.ProviderID
 	if args.CandidateID != "" {
 		candidate, found := state.Candidates[args.CandidateID]
 		if !found {
-			return tool.Errorf("that id is not from this lookup; call media_lookup first"), nil
+			return failure("that id is not from this lookup; call media_lookup first"), nil
 		}
 		provider, providerID = candidate.Provider, candidate.ProviderID
 	}
@@ -427,10 +436,10 @@ func mergeCandidates(ctx context.Context, raw json.RawMessage, tctx *tool.Contex
 		provider, providerID = state.Chosen.Provider, state.Chosen.ProviderID
 	}
 	if provider == "" || providerID == "" {
-		return tool.Errorf("name the candidate with candidate_id, or provider and provider_id"), nil
+		return failure("name the candidate with candidate_id, or provider and provider_id"), nil
 	}
 	if state.Agent.finder == nil {
-		return tool.Errorf("the metadata services are not set up"), nil
+		return failure("the metadata services are not set up"), nil
 	}
 
 	result, err := state.Agent.finder.Fetch(ctx, provider, providerID)
@@ -457,7 +466,7 @@ func mergeCandidates(ctx context.Context, raw json.RawMessage, tctx *tool.Contex
 		if existing := state.confirmDuplicate(ctx, ambiguous); existing != "" {
 			state.Work = &result
 			if cardErr := state.startCard(ctx, existing); cardErr != nil {
-				return tool.Errorf("could not start the card: %v", cardErr), nil
+				return failure("could not start the card: %v", cardErr), nil
 			}
 			return resultWithDetails(toolDetails{
 				Inputs:  map[string]any{"provider": provider, "provider_id": providerID},
@@ -470,10 +479,10 @@ func mergeCandidates(ctx context.Context, raw json.RawMessage, tctx *tool.Contex
 	}
 	workID, err := state.saveWork(ctx, result, same)
 	if err != nil {
-		return tool.Errorf("could not store the work: %v", err), nil
+		return failure("could not store the work: %v", err), nil
 	}
 	if err := state.startCard(ctx, workID); err != nil {
-		return tool.Errorf("could not start the card: %v", err), nil
+		return failure("could not start the card: %v", err), nil
 	}
 	return resultWithDetails(toolDetails{
 		Inputs:  map[string]any{"provider": provider, "provider_id": providerID},
@@ -814,7 +823,9 @@ func (s *RunState) startDraft(ctx context.Context, workID string) error {
 
 // moveCard attaches an already-existing card to the real work.
 func (s *RunState) moveCard(ctx context.Context, workID string) error {
-	draft, err := s.Agent.session.SetWork(ctx, s.SessionID, s.Draft.Version, workID, "")
+	draft, err := s.writeCard(ctx, nil, func(base int) (session.Draft, error) {
+		return s.Agent.session.SetWork(ctx, s.SessionID, base, workID, "")
+	})
 	if err != nil {
 		return err
 	}
@@ -835,23 +846,23 @@ type setMediumArgs struct {
 func setMedium(ctx context.Context, raw json.RawMessage, tctx *tool.Context) (tool.Result, error) {
 	state, ok := tctx.Data.(*RunState)
 	if !ok {
-		return tool.Errorf("the review state is not wired"), nil
+		return failure("the review state is not wired"), nil
 	}
 	var args setMediumArgs
 	if err := decodeArgs(raw, &args); err != nil {
-		return tool.Errorf("bad arguments: %v", err), nil
+		return failure("bad arguments: %v", err), nil
 	}
 	medium, known := domain.ParseMedium(args.Medium)
 	if !known {
-		return tool.Errorf("%q is not a medium Sepia knows", args.Medium), nil
+		return failure("%q is not a medium Sepia knows", args.Medium), nil
 	}
 	if state.Draft != nil {
-		return tool.Errorf("the work is already on the card; its medium is what it is"), nil
+		return failure("the work is already on the card; its medium is what it is"), nil
 	}
 	if quote := strings.TrimSpace(args.Quote); quote != "" {
 		located := domain.LocateContext(ctx, state.SourceText, []string{quote})
 		if len(located.Spans) != 1 {
-			return tool.Errorf("I could not find that in her words. Quote her exact words, or leave the quote out."), nil
+			return failure("I could not find that in her words. Quote her exact words, or leave the quote out."), nil
 		}
 	}
 	state.Medium = medium
@@ -871,35 +882,33 @@ type setRatingArgs struct {
 func setRating(ctx context.Context, raw json.RawMessage, tctx *tool.Context) (tool.Result, error) {
 	state, ok := tctx.Data.(*RunState)
 	if !ok {
-		return tool.Errorf("the review state is not wired"), nil
+		return failure("the review state is not wired"), nil
 	}
 	if state.Draft == nil {
-		return tool.Errorf("pick the work first; the card has no work yet"), nil
+		return failure("pick the work first; the card has no work yet"), nil
 	}
 	var args setRatingArgs
 	if err := decodeArgs(raw, &args); err != nil {
-		return tool.Errorf("bad arguments: %v", err), nil
+		return failure("bad arguments: %v", err), nil
 	}
 	quote := strings.TrimSpace(args.RatingQuote)
 	if quote == "" {
-		return tool.Errorf("quote the words that state the rating"), nil
+		return failure("quote the words that state the rating"), nil
 	}
 	located := domain.LocateContext(ctx, state.SourceText, []string{quote})
 	if len(located.Spans) != 1 {
-		return tool.Errorf("I could not find that rating in her words. Quote her exact words."), nil
+		return failure("I could not find that rating in her words. Quote her exact words."), nil
 	}
 	if domain.ConflictingRatings(located.Spans[0].Text) {
-		return tool.Errorf("that quote states two different ratings; ask her which one she means"), nil
+		return failure("that quote states two different ratings; ask her which one she means"), nil
 	}
 	found := domain.ParseRating(located.Spans[0].Text)
 	if found.Status != domain.RatingStated && found.Status != domain.RatingSnapped {
-		return tool.Errorf("those words do not state a rating clearly; ask her instead"), nil
+		return failure("those words do not state a rating clearly; ask her instead"), nil
 	}
-	draft, err := state.Agent.session.EditDraft(ctx, state.SessionID, session.Edit{
-		BaseVersion: state.Draft.Version, Set: map[string]json.RawMessage{"rating": mustJSON(found.Quarters)},
-	})
+	draft, err := state.patchCard(ctx, map[string]json.RawMessage{"rating": mustJSON(found.Quarters)})
 	if err != nil {
-		return tool.Errorf("I could not put that rating on the card: %v", err), nil
+		return failure("%s", cardProblem(err, "the rating")), nil
 	}
 	state.Draft = &draft
 	label := domain.FormatRating(found.Quarters)
@@ -920,17 +929,17 @@ type listChipsArgs struct {
 func listChips(ctx context.Context, raw json.RawMessage, tctx *tool.Context) (tool.Result, error) {
 	state, ok := tctx.Data.(*RunState)
 	if !ok {
-		return tool.Errorf("the review state is not wired"), nil
+		return failure("the review state is not wired"), nil
 	}
 	var args listChipsArgs
 	if err := decodeArgs(raw, &args); err != nil {
-		return tool.Errorf("bad arguments: %v", err), nil
+		return failure("bad arguments: %v", err), nil
 	}
 	medium := args.Medium
 	if medium != "" {
 		parsed, known := domain.ParseMedium(medium)
 		if !known {
-			return tool.Errorf("%q is not a medium Sepia knows", medium), nil
+			return failure("%q is not a medium Sepia knows", medium), nil
 		}
 		medium = parsed
 	}
@@ -938,16 +947,16 @@ func listChips(ctx context.Context, raw json.RawMessage, tctx *tool.Context) (to
 		medium = state.reviewMedium(ctx)
 	}
 	if medium == "" {
-		return tool.Errorf("pick the work or name the medium first"), nil
+		return failure("pick the work or name the medium first"), nil
 	}
 	if state.Agent.banks == nil {
-		return tool.Errorf("the question banks are not set up"), nil
+		return failure("the question banks are not set up"), nil
 	}
 	selection, err := banks.Select(state.Agent.banks, banks.Request{
 		Medium: medium, Format: state.MediumFormat(), CoveredTopics: state.PreRead.Topics,
 	})
 	if err != nil {
-		return tool.Errorf("no chips for that medium: %v", err), nil
+		return failure("no chips for that medium: %v", err), nil
 	}
 	lines := make([]string, 0, len(selection.Categories))
 	for _, category := range selection.Categories {
@@ -1025,14 +1034,14 @@ type questionAnswer struct {
 func askReviewer(ctx context.Context, raw json.RawMessage, tctx *tool.Context) (tool.Result, error) {
 	state, ok := tctx.Data.(*RunState)
 	if !ok {
-		return tool.Errorf("the review state is not wired"), nil
+		return failure("the review state is not wired"), nil
 	}
 	var args askArgs
 	if err := decodeArgs(raw, &args); err != nil {
-		return tool.Errorf("bad arguments: %v", err), nil
+		return failure("bad arguments: %v", err), nil
 	}
 	if state.Agent.banks == nil {
-		return tool.Errorf("the question banks are not set up"), nil
+		return failure("the question banks are not set up"), nil
 	}
 	// A work she only means to read has nothing to ask about yet. The bank questions are what she thought of it, and
 	// she has not read it: asking would be the same nudge as asking a stopped book for stars.
@@ -1044,26 +1053,26 @@ func askReviewer(ctx context.Context, raw json.RawMessage, tctx *tool.Context) (
 	}
 	medium := state.reviewMedium(ctx)
 	if medium == "" {
-		return tool.Errorf("pick the work first, so I know which questions apply"), nil
+		return failure("pick the work first, so I know which questions apply"), nil
 	}
 	selection, err := banks.Select(state.Agent.banks, banks.Request{
 		Medium: medium, Format: state.MediumFormat(), CoveredTopics: state.PreRead.Topics,
 		Hints: args.Hints, Suggestions: args.Suggestions,
 	})
 	if err != nil {
-		return tool.Errorf("no questions for that medium: %v", err), nil
+		return failure("no questions for that medium: %v", err), nil
 	}
 
 	if !state.AskedDescribe {
 		if err := state.askDescribe(ctx, selection); err != nil {
-			return tool.Errorf("could not ask: %v", err), nil
+			return failure("could not ask: %v", err), nil
 		}
 	}
 	if err := state.askQuestions(ctx, selection); err != nil {
 		if errors.Is(err, session.ErrTooManyRounds) {
-			return tool.Errorf("that is all the questions for this entry"), nil
+			return failure("that is all the questions for this entry"), nil
 		}
-		return tool.Errorf("could not ask: %v", err), nil
+		return failure("could not ask: %v", err), nil
 	}
 	return resultWithDetails(toolDetails{
 		Summary: plural(len(state.Answers), "answer", "answers") + " so far",
@@ -1119,6 +1128,11 @@ func (s *RunState) askDescribe(ctx context.Context, selection banks.Selection) e
 			EntryID: s.entryID(), QuestionID: category, Category: category,
 			Type: domain.AnswerTags, Values: kept,
 		})
+	}
+	// Her taps go onto the card now, not when the model gets round to building it: a turn that dies in between must not
+	// leave Save waiting on an answer she gave (issue #65).
+	if err := s.storeAnswers(ctx); err != nil {
+		s.Agent.log.Warn("her Describe picks are not on the card yet", "session", s.SessionID, "err", err.Error())
 	}
 	return nil
 }
@@ -1184,6 +1198,10 @@ func (s *RunState) askQuestions(ctx context.Context, selection banks.Selection) 
 			Type: domain.AnswerType(question.Type), Skipped: true,
 		})
 	}
+	// The form's answers land on the card with the tap, for the same reason the Describe picks do (issue #65).
+	if err := s.storeAnswers(ctx); err != nil {
+		s.Agent.log.Warn("her answers are not on the card yet", "session", s.SessionID, "err", err.Error())
+	}
 	return nil
 }
 
@@ -1217,25 +1235,35 @@ type saveArgs struct {
 func saveEntry(ctx context.Context, raw json.RawMessage, tctx *tool.Context) (tool.Result, error) {
 	state, ok := tctx.Data.(*RunState)
 	if !ok {
-		return tool.Errorf("the review state is not wired"), nil
+		return failure("the review state is not wired"), nil
 	}
 	state.SaveAttempted = true
 	var args saveArgs
 	if err := decodeArgs(raw, &args); err != nil {
-		return tool.Errorf("bad arguments: %v", err), nil
+		return failure("bad arguments: %v", err), nil
 	}
 	if state.Draft == nil {
-		return tool.Errorf("pick the work first; the card has no work yet"), nil
+		return failure("pick the work first; the card has no work yet"), nil
+	}
+	// Her taps while the model was working are the newer values: the shelf, the stars and her words are read from the
+	// card as it is now, and a field she filled is neither asked for nor written over (issue #64).
+	moved, err := state.refresh(ctx)
+	if err != nil {
+		return failure("%s", cardProblem(err, "the card")), nil
+	}
+	byHer := make(map[string]bool, len(moved))
+	for _, field := range moved {
+		byHer[field] = true
 	}
 
 	// The shelf is decided first, because it decides what the card is asked for. The argument is the model naming the
 	// shelf her words named, so it has to count here and not only when the patch is written further down: asking for a
 	// rating before applying it is how a stopped work ends up being asked for stars.
 	shelf := state.Draft.Entry.CompletionState()
-	if args.Completion != "" {
+	if args.Completion != "" && !byHer["completion"] {
 		parsed, ok := domain.ParseCompletion(args.Completion)
 		if !ok {
-			return tool.Errorf("that is not a shelf; use want_to, finished or abandoned"), nil
+			return failure("that is not a shelf; use want_to, finished or abandoned"), nil
 		}
 		shelf = parsed
 	}
@@ -1244,23 +1272,26 @@ func saveEntry(ctx context.Context, raw json.RawMessage, tctx *tool.Context) (to
 	// finished entry needs one, so a work she stopped is never asked for stars.
 	if shelf == domain.CompletionFinished && state.Draft.Entry.Rating == 0 {
 		if err := state.fillRating(ctx); err != nil {
-			return tool.Errorf("%v", err), nil
+			return failure("%v", err), nil
 		}
 	}
 	// A wish needs no body at all: there is nothing she has read to have an opinion about yet. She is asked once for
 	// her words when she gave none, and a finish does not refuse the card when she has no more to say: a rated
 	// finish with nothing written about it is a real entry, and an imported one is exactly that. An abandonment
 	// still stops here, because there the body is the reason she stopped.
-	if len(args.BodyQuotes) == 0 && shelf != domain.CompletionWantTo {
+	if len(args.BodyQuotes) == 0 && shelf != domain.CompletionWantTo && !byHer["body"] &&
+		strings.TrimSpace(state.Draft.Entry.Body) == "" {
 		if err := state.fillBody(ctx); err != nil && shelf == domain.CompletionAbandoned {
-			return tool.Errorf("%v", err), nil
+			return failure("%v", err), nil
 		}
 	}
-	if len(args.BodyQuotes) > 0 {
-		draft, err := state.Agent.session.SetExtractedBody(ctx, state.SessionID, state.Draft.Version,
-			state.SourceText, args.BodyQuotes, args.VerdictQuote, "")
+	if len(args.BodyQuotes) > 0 && !byHer["body"] && !byHer["verdict"] {
+		draft, err := state.writeCard(ctx, []string{"body", "verdict"}, func(base int) (session.Draft, error) {
+			return state.Agent.session.SetExtractedBody(ctx, state.SessionID, base,
+				state.SourceText, args.BodyQuotes, args.VerdictQuote, "")
+		})
 		if err != nil {
-			return tool.Errorf("I could not use those words: %v. Quote her exact words.", err), nil
+			return failure("%s", cardProblem(err, "her words")), nil
 		}
 		state.Draft = &draft
 	}
@@ -1268,22 +1299,20 @@ func saveEntry(ctx context.Context, raw json.RawMessage, tctx *tool.Context) (to
 	// The shelf and how far she got. Both are hers: the shelf is a plain choice, and "how far" is located in her own
 	// words exactly like the verdict, so a model cannot write a progress line she never said.
 	set := make(map[string]json.RawMessage, 2)
-	if args.Completion != "" {
+	if args.Completion != "" && !byHer["completion"] {
 		set["completion"] = mustJSON(string(shelf))
 	}
-	if quote := strings.TrimSpace(args.ProgressQuote); quote != "" {
+	if quote := strings.TrimSpace(args.ProgressQuote); quote != "" && !byHer["progress"] {
 		located := domain.LocateContext(ctx, state.SourceText, []string{quote})
 		if len(located.Spans) != 1 {
-			return tool.Errorf("I could not find how far she got in her words. Quote her exact words."), nil
+			return failure("I could not find how far she got in her words. Quote her exact words."), nil
 		}
 		set["progress"] = mustJSON(located.Spans[0].Text)
 	}
 	if len(set) > 0 {
-		draft, err := state.Agent.session.EditDraft(ctx, state.SessionID, session.Edit{
-			BaseVersion: state.Draft.Version, Set: set,
-		})
+		draft, err := state.patchCard(ctx, set)
 		if err != nil {
-			return tool.Errorf("I could not put that on the card: %v", err), nil
+			return failure("%s", cardProblem(err, fieldList(wordsOf(patchNames(set))))), nil
 		}
 		state.Draft = &draft
 	}
@@ -1291,24 +1320,16 @@ func saveEntry(ctx context.Context, raw json.RawMessage, tctx *tool.Context) (to
 	if err := state.checkFidelity(ctx); err != nil {
 		state.Agent.log.Warn("fidelity check failed", "session", state.SessionID, "err", err.Error())
 	}
-	if len(state.Answers) > 0 {
-		for i := range state.Answers {
-			state.Answers[i].EntryID = state.Draft.Entry.ID
-		}
-		if err := state.Agent.store.AddAnswers(ctx, state.Draft.Entry.ID, state.Answers); err != nil {
-			return tool.Errorf("could not store her answers: %v", err), nil
-		}
-		state.Answers = nil
-		// The client keeps Save off until a card written after her answer arrives, and these rows are the answer.
-		if err := state.Agent.session.PublishAnswers(ctx, state.SessionID); err != nil {
-			state.Agent.log.Warn("answers stored but the card was not re-published", "session", state.SessionID, "err", err.Error())
-		}
+	// Anything she answered that is not on the card yet goes on it before the card is called done. A failed write is the
+	// one case that stops the save: the card would be confirmed without what she tapped.
+	if err := state.storeAnswers(ctx); err != nil {
+		return failure("I could not store her answers: %v", err), nil
 	}
 
 	// The card must still satisfy the save guard, even though it is not being saved yet: a card that cannot be
 	// confirmed is not a finished card.
 	if guardErr := domain.ValidateForSave(state.Draft.Entry, state.SourceText); guardErr != nil {
-		return tool.Errorf("%v", guardErr), nil
+		return failure("%v", guardErr), nil
 	}
 	state.SaveCalled = true
 	return resultWithDetails(toolDetails{
@@ -1355,7 +1376,8 @@ func (s *RunState) checkFidelity(ctx context.Context) error {
 }
 
 // fillRating asks for the missing rating and stores the value she gives. A vague answer asks again once, then
-// gives up rather than guessing.
+// gives up rather than guessing. A rating she tapped on the card herself while the question was open is the answer: it
+// is newer than the question, so it stands and the fill is done.
 func (s *RunState) fillRating(ctx context.Context) error {
 	if s.Agent.responder == nil {
 		return errors.New("a rating is needed and there is no one to ask")
@@ -1370,12 +1392,16 @@ func (s *RunState) fillRating(ctx context.Context) error {
 	rating := domain.ParseRating(text)
 	quarters := Parsed{Rating: rating}.RatingQuarters()
 	if quarters == 0 {
+		if s.Draft != nil && s.Draft.Entry.Rating != 0 {
+			return nil
+		}
 		return errors.New("a rating is still needed; ask her")
 	}
-	draft, err := s.Agent.session.EditDraft(ctx, s.SessionID, session.Edit{
-		BaseVersion: s.Draft.Version, Set: map[string]json.RawMessage{"rating": mustJSON(quarters)},
-	})
+	draft, err := s.patchCard(ctx, map[string]json.RawMessage{"rating": mustJSON(quarters)})
 	if err != nil {
+		if hers(err, "rating") {
+			return nil
+		}
 		return err
 	}
 	s.Draft = &draft
@@ -1383,7 +1409,8 @@ func (s *RunState) fillRating(ctx context.Context) error {
 }
 
 // fillBody asks for the few words only she can write, and stores them as a typed body. Typed is her own input, so
-// it needs no containment proof (docs/ENTRY_CARD.md 3).
+// it needs no containment proof (docs/ENTRY_CARD.md 3). Words she typed on the card while the question was open stand:
+// they are newer than the question.
 func (s *RunState) fillBody(ctx context.Context) error {
 	if s.Agent.responder == nil {
 		return errors.New("a few words are needed and there is no one to ask")
@@ -1396,12 +1423,16 @@ func (s *RunState) fillBody(ctx context.Context) error {
 	}
 	text, err := decodeText(resolution)
 	if err != nil || strings.TrimSpace(text) == "" {
+		if s.Draft != nil && strings.TrimSpace(s.Draft.Entry.Body) != "" {
+			return nil
+		}
 		return errors.New("a few of her words are still needed; ask her")
 	}
-	draft, err := s.Agent.session.EditDraft(ctx, s.SessionID, session.Edit{
-		BaseVersion: s.Draft.Version, Set: map[string]json.RawMessage{"body": mustJSON(text)},
-	})
+	draft, err := s.patchCard(ctx, map[string]json.RawMessage{"body": mustJSON(text)})
 	if err != nil {
+		if hers(err, "body") {
+			return nil
+		}
 		return err
 	}
 	s.Draft = &draft
@@ -1442,22 +1473,22 @@ type searchArgs struct {
 func searchLibrary(ctx context.Context, raw json.RawMessage, tctx *tool.Context) (tool.Result, error) {
 	state, ok := tctx.Data.(*RunState)
 	if !ok {
-		return tool.Errorf("the review state is not wired"), nil
+		return failure("the review state is not wired"), nil
 	}
 	var args searchArgs
 	if err := decodeArgs(raw, &args); err != nil {
-		return tool.Errorf("bad arguments: %v", err), nil
+		return failure("bad arguments: %v", err), nil
 	}
 	if _, err := domain.ParseSearchText(args.Query); err != nil {
-		return tool.Errorf("that query cannot be searched: %v", err), nil
+		return failure("that query cannot be searched: %v", err), nil
 	}
 	if args.Medium != "" {
 		if _, known := domain.ParseMedium(args.Medium); !known {
-			return tool.Errorf("that is not a medium Sepia knows"), nil
+			return failure("that is not a medium Sepia knows"), nil
 		}
 	}
 	if !validSearchDay(args.From) || !validSearchDay(args.To) {
-		return tool.Errorf("from and to are days in YYYY-MM-DD form"), nil
+		return failure("from and to are days in YYYY-MM-DD form"), nil
 	}
 	// The query is passed as she typed it and the store parses it once, so the tool and the search screen cannot
 	// disagree about what the words mean.
@@ -1465,7 +1496,7 @@ func searchLibrary(ctx context.Context, raw json.RawMessage, tctx *tool.Context)
 		Text: args.Query, Medium: args.Medium, From: args.From, To: args.To, Limit: maxSearchHits,
 	})
 	if err != nil {
-		return tool.Errorf("could not search the library: %v", err), nil
+		return failure("could not search the library: %v", err), nil
 	}
 	if len(hits) == 0 {
 		return resultWithDetails(toolDetails{Summary: "No matches"}, "Nothing in her library matches that."), nil
