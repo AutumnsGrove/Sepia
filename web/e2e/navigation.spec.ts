@@ -50,6 +50,20 @@ test.describe('the bar', () => {
     await expect(bar(page).locator('[aria-current="page"]')).toHaveCount(0);
   });
 
+  /**
+   * The fallback screen is drawn inside the shell, so it inherits the bar's reserved room. Its own `min-height` has to
+   * subtract that room too, or the page is exactly `--nav-h` too tall and scrolls under a bar it cannot move.
+   */
+  test('a screen that does not exist fits, so nothing scrolls behind the bar', async ({ page }) => {
+    await page.goto('/no-such-screen');
+    await expect(page.getByRole('heading', { name: 'There is nothing here' })).toBeVisible();
+    const room = await page.evaluate(() => ({
+      viewport: window.innerHeight,
+      page: document.documentElement.scrollHeight,
+    }));
+    expect(room.page).toBeLessThanOrEqual(room.viewport);
+  });
+
   test('keeps the composer above it, on Home and on a review', async ({ page }) => {
     // At the very end of the page the composer must sit above the bar. A page taller than the screen puts the composer
     // below the fold, and scrolling it only just into view would leave it flush with the screen's edge, which is under

@@ -55,7 +55,9 @@
 
 <style>
   .screen {
-    min-height: 100dvh;
+    /* The shell already reserves the bar's height as padding, so this screen must subtract the same room: without it
+       the page is one bar too tall and scrolls under a bar it cannot move. */
+    min-height: calc(100dvh - var(--nav-h, 0px));
     display: grid;
     place-items: center;
     padding: 1.5rem;
