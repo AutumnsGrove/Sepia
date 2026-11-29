@@ -11,7 +11,7 @@
     variant?: Variant;
     /** The work's medium, which picks the stand-in's colour when no variant is named. */
     medium?: string;
-    size?: 'sm' | 'lg';
+    size?: 'sm' | 'lg' | 'xl';
   }
   let { title, url = null, variant, medium = '', size = 'sm' }: Props = $props();
 
@@ -39,7 +39,7 @@
   const label = $derived(title.trim());
 </script>
 
-<span class="cover {tone}" class:lg={size === 'lg'} aria-hidden="true">
+<span class="cover {tone}" class:lg={size === 'lg'} class:xl={size === 'xl'} aria-hidden="true">
   {#if showImage}
     <img src={url} alt="" loading="lazy" decoding="async" onerror={() => (failedUrl = url)} />
   {:else}
@@ -52,7 +52,7 @@
     width: 44px;
     aspect-ratio: 2 / 3;
     border-radius: 3px;
-    background: color-mix(in oklch, var(--accent) 16%, var(--panel));
+    background: color-mix(in oklch, var(--accent) 26%, var(--panel));
     display: grid;
     align-items: end;
     padding: 3px;
@@ -84,16 +84,16 @@
     object-fit: cover;
   }
   .cover.sand {
-    background: color-mix(in oklch, var(--accent) 30%, var(--panel));
+    background: color-mix(in oklch, var(--accent) 42%, var(--panel));
   }
   .cover.rust {
-    background: color-mix(in oklch, var(--danger) 25%, var(--panel));
+    background: color-mix(in oklch, var(--danger) 38%, var(--panel));
   }
   .cover.slate {
-    background: color-mix(in oklch, var(--imageread) 18%, var(--panel));
+    background: color-mix(in oklch, var(--imageread) 34%, var(--panel));
   }
   .cover.green {
-    background: color-mix(in oklch, var(--accent) 40%, var(--panel));
+    background: color-mix(in oklch, var(--accent) 50%, var(--panel));
   }
   /* A nested mix, because color-mix takes one pair: red and blue make the plum, and the panel darkens it to the
    * rest of the palette. Three colours in one declaration is invalid, and that is how this cover once came out
@@ -101,20 +101,30 @@
   .cover.plum {
     background: color-mix(
       in oklch,
-      color-mix(in oklch, var(--danger) 30%, var(--imageread)) 45%,
+      color-mix(in oklch, var(--danger) 30%, var(--imageread)) 48%,
       var(--panel)
     );
   }
   .cover.teal {
-    background: color-mix(in oklch, var(--imageread) 30%, var(--panel));
+    background: color-mix(in oklch, var(--imageread) 42%, var(--panel));
   }
   .cover.ink {
-    background: color-mix(in oklch, var(--text) 12%, var(--bg));
+    background: color-mix(in oklch, var(--text) 22%, var(--bg));
   }
   .cover.lg {
     width: 84px;
     padding: 6px;
     font-size: 0.5625rem;
     border-radius: 4px;
+  }
+  /* The cover wall's size: a title on a stand-in is set in the display face, since at this size it is the cover. */
+  .cover.xl {
+    width: 100%;
+    padding: 10px;
+    font:
+      500 0.9375rem/1.15 'Fraunces',
+      Georgia,
+      serif;
+    border-radius: 6px;
   }
 </style>

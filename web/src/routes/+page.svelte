@@ -4,13 +4,14 @@
   import { ApiError, createClient, type Entry, type Session } from '../lib/api/client';
   import DeleteReview from '../lib/components/DeleteReview.svelte';
   import HomeComposer from '../lib/components/HomeComposer.svelte';
+  import CoverWall from '../lib/components/CoverWall.svelte';
   import ListRow from '../lib/components/ListRow.svelte';
   import Errbox from '../lib/components/Errbox.svelte';
   import SkeletonRows from '../lib/components/SkeletonRows.svelte';
   import TopBar from '../lib/components/TopBar.svelte';
   import { stashFirstMessage } from '../lib/state/handoff';
   import { draftsOf } from '../lib/state/lists';
-  import { ageText, completionBadge, entryMeta, waitingText } from '../lib/state/reading';
+  import { ageText, completionBadge, waitingText } from '../lib/state/reading';
 
   /**
    * Home: the launcher. Drafts that are waiting come first, then what she has read lately, and the composer sits where
@@ -18,7 +19,6 @@
    * happens next, and then stops talking. A suggested review would be the app putting words in her mouth.
    */
   const client = createClient();
-  const thisYear = new Date().getFullYear();
 
   let drafts = $state<Session[]>([]);
   let recent = $state<Entry[]>([]);
@@ -39,7 +39,7 @@
     try {
       const [sessions, entries] = await Promise.all([
         client.listSessions({ state: 'active', kind: 'entry', limit: 100 }),
-        client.listEntries({ limit: 4 }),
+        client.listEntries({ limit: 8 }),
       ]);
       drafts = draftsOf(sessions.items);
       recent = entries.items;
@@ -119,7 +119,7 @@
             ondelete={() => void remove()}
           />
         {/if}
-        <ul class="list">
+        <ul class="list boxed">
           {#each drafts.slice(0, 3) as draft (draft.id)}
             <ListRow
               title={draft.title || 'Not identified yet'}
@@ -132,24 +132,23 @@
         </ul>
       {/if}
 
-      <p class="lbl">
-        <span>Recent</span>
+      <div class="dhead">
+        <h2>Recent</h2>
         <a class="more" href={resolve('/library')}>Library</a>
-      </p>
-      <ul class="list">
-        {#each recent as entry (entry.id)}
-          <ListRow
-            title={entry.work.title}
-            meta={entryMeta(entry, thisYear)}
-            quarters={entry.rating_q > 0 ? entry.rating_q : null}
-            badge={completionBadge(entry)}
-            favourite={entry.favourite}
-            medium={entry.work.medium}
-            coverUrl={entry.work.cover_url}
-            onclick={() => void goto(resolve('/entry/[id]', { id: entry.id }))}
-          />
-        {/each}
-      </ul>
+      </div>
+      <CoverWall
+        label="Recent"
+        items={recent.map((entry) => ({
+          id: entry.id,
+          title: entry.work.title,
+          medium: entry.work.medium,
+          coverUrl: entry.work.cover_url,
+          quarters: entry.rating_q > 0 ? entry.rating_q : null,
+          favourite: entry.favourite,
+          badge: completionBadge(entry),
+        }))}
+        onopen={(id) => void goto(resolve('/entry/[id]', { id }))}
+      />
     {/if}
   </div>
 

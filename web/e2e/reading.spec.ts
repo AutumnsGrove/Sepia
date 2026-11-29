@@ -57,7 +57,7 @@ test('home is a launcher, with the drafts first and the composer at the thumb', 
   await expect(page.getByText('Waiting for you')).toBeVisible();
   // Hollow Deep is both a waiting draft and a saved game, so the draft's own name carries its reason.
   await expect(page.getByRole('button', { name: 'Hollow Deep Needs a rating' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Grey Harbour/ })).toContainText(
+  await expect(page.getByRole('button', { name: /Grey Harbour.*Needs your words/ })).toContainText(
     'Needs your words',
   );
   await expect(page.getByText('Recent')).toBeVisible();
@@ -78,7 +78,7 @@ test('the drafts list says what each draft is waiting for', async ({ page }) => 
   // test holds on to rather than a position.
   await expect(page.locator('.list .row')).toHaveCount(2);
   await expect(page.getByRole('button', { name: 'Hollow Deep Needs a rating' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Grey Harbour/ })).toContainText(
+  await expect(page.getByRole('button', { name: /Grey Harbour.*Needs your words/ })).toContainText(
     'Needs your words',
   );
 
@@ -544,4 +544,24 @@ test('a sentence typed on Home is the first message of the session it starts', a
 
   await expect(page).toHaveURL(/\/s\/[^/]+$/);
   await expect(page.locator('.you p').first()).toHaveText(sentence);
+});
+
+// Issue #70: the cover wall scrolls sideways inside itself. A hidden label inside a tile once escaped that clipping and
+// widened the whole page (927px on a 390px phone), which a phone shows as a page that drags sideways.
+test('home with a cover wall does not overflow a phone, and a cover opens its entry', async ({
+  page,
+}) => {
+  await openReading(page, '/');
+  const wall = page.getByRole('list', { name: 'Recent' });
+  await expect(wall.getByRole('button').first()).toBeVisible();
+
+  const width = page.viewportSize()?.width ?? 390;
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(overflow).toBeLessThanOrEqual(width);
+
+  await wall
+    .getByRole('button', { name: /The Lantern Keeper/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/entry\/[^/]+$/);
 });
