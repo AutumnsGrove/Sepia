@@ -111,7 +111,7 @@ test.describe('leaving a review', () => {
     await startReview(page);
     await page.reload();
     await expect(page.getByLabel('Say what you thought')).toBeVisible();
-    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: 'Home' }).click();
     await expect(page).toHaveURL(/\/$/);
   });
 
@@ -119,8 +119,42 @@ test.describe('leaving a review', () => {
   test('Back goes Home even when she came from somewhere else', async ({ page }) => {
     await page.goto('/settings');
     await startReview(page);
-    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: 'Home' }).click();
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByLabel('Say what you thought')).toBeVisible();
+  });
+});
+
+test.describe('the review screen top bar', () => {
+  // Delete used to be a trash can beside the title. It is one menu now, and it still asks before it deletes.
+  test('keeps Delete behind More, and asks before deleting', async ({ page }) => {
+    await startReview(page);
+    await expect(page.getByRole('button', { name: 'Delete review' })).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Delete review' }).click();
+    await expect(page.getByText('Delete this review?')).toBeVisible();
+    await page.getByRole('button', { name: 'Keep it' }).click();
+    await expect(page.getByText('Delete this review?')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/s\/[^/]+$/);
+  });
+
+  test('closes the menu on Escape and on a tap outside', async ({ page }) => {
+    await startReview(page);
+    const more = page.getByRole('button', { name: 'More', exact: true });
+    await more.click();
+    await expect(page.getByRole('menu')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+
+    await more.click();
+    await expect(page.getByRole('menu')).toBeVisible();
+    await page.getByLabel('Say what you thought').click();
+    await expect(page.getByRole('menu')).toHaveCount(0);
+  });
+
+  test('has one heading, the title, even though the card repeats it large', async ({ page }) => {
+    await startReview(page);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   });
 });

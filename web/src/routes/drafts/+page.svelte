@@ -62,7 +62,7 @@
 </svelte:head>
 
 <main class="screen">
-  <TopBar title="Drafts" back />
+  <TopBar title="Drafts" />
 
   <div class="scroll">
     {#if confirming}

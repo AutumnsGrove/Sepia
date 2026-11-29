@@ -130,8 +130,13 @@
 </script>
 
 <article class="card">
-  <section class="work">
-    <Cover title={draft.work.title} url={draft.work.cover_url ?? null} variant="sand" size="lg" />
+  <section class="work hero">
+    <Cover
+      title={draft.work.title}
+      url={draft.work.cover_url ?? null}
+      medium={draft.work.medium}
+      size="xl"
+    />
     <div>
       <!-- Level two: the screen owns the h1, so the card's own title sits one step below it. -->
       <h2>{draft.work.title}</h2>
@@ -498,11 +503,12 @@
   .card > * + * {
     margin-top: 1.4rem;
   }
+  /* The hero: the work as a warm band across the top of the card, bleeding to its edges, so the cover and the title
+     are the first thing on the card. The tint is a little of the danger hue in the raised layer, which is warm
+     without being a new colour. */
   .work {
-    display: grid;
-    grid-template-columns: 84px 1fr;
-    gap: 1rem;
-    align-items: start;
+    margin: -1.1rem -1.1rem 0;
+    border-radius: calc(var(--r-lg) - 1px) calc(var(--r-lg) - 1px) 0 0;
   }
   h2 {
     margin: 0;

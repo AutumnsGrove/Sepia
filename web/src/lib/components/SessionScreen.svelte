@@ -1,15 +1,5 @@
 <script lang="ts">
-  import {
-    ArrowLeft,
-    Check,
-    CircleAlert,
-    Clock,
-    Ellipsis,
-    Info,
-    ArrowUp,
-    Square,
-    Trash2,
-  } from '@lucide/svelte';
+  import { Check, CircleAlert, Clock, House, Info, ArrowUp, Square, Trash2 } from '@lucide/svelte';
   import type { Entry } from '../api/client';
   import { copyFor } from '../contract/codes';
   import { composerState } from '../session/composer';
@@ -31,6 +21,7 @@
   import EntryCard from './EntryCard.svelte';
   import Errbox from './Errbox.svelte';
   import InteractionCard from './InteractionCard.svelte';
+  import OverflowMenu from './OverflowMenu.svelte';
   import Statusbar from './Statusbar.svelte';
 
   /**
@@ -150,26 +141,24 @@
     <p class="sendproblem" role="alert">{problem}</p>
   {/if}
   <header class="topbar">
-    <button type="button" class="iconbtn" aria-label="Back" onclick={handlers.onback}>
-      <ArrowLeft size={22} aria-hidden="true" />
+    <!-- A fixed way home, always the same: the browser's history is not where a review leads back to. -->
+    <button type="button" class="homechip" onclick={handlers.onback}>
+      <House size={18} aria-hidden="true" />
+      Home
     </button>
-    <h1 class="t">{sessionTitle(session)}</h1>
-    {#if handlers.onmore}
-      <button type="button" class="iconbtn" aria-label="More" onclick={handlers.onmore}>
-        <Ellipsis size={22} aria-hidden="true" />
-      </button>
-    {:else}
-      <span class="iconbtn" aria-hidden="true"></span>
-    {/if}
+    <!-- The screen's one h1. Once the card shows the work's title large, this is read but not drawn a second time. -->
+    <h1 class="t" class:sr={Boolean(session.draft)}>{sessionTitle(session)}</h1>
     {#if session.status === 'active'}
-      <button
-        type="button"
-        class="iconbtn"
-        aria-label="Delete review"
-        onclick={() => (confirmingDelete = true)}
-      >
-        <Trash2 size={21} aria-hidden="true" />
-      </button>
+      <OverflowMenu
+        items={[
+          {
+            label: mode === 'editing' ? 'Delete revision' : 'Delete review',
+            icon: Trash2,
+            danger: true,
+            onselect: () => (confirmingDelete = true),
+          },
+        ]}
+      />
     {/if}
   </header>
 
@@ -402,26 +391,31 @@
   .topbar .t {
     flex: 1;
     margin: 0;
-    font: 500 1rem 'Lexend';
+    font:
+      500 1.125rem 'Fraunces',
+      Georgia,
+      serif;
     text-align: center;
     color: var(--text);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .iconbtn {
-    width: 44px;
-    height: 44px;
-    display: grid;
-    place-items: center;
-    border: 0;
-    background: none;
+  .homechip {
+    margin-right: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 44px;
+    padding: 0 0.9rem 0 0.7rem;
+    border: 1px solid var(--line);
     border-radius: 999px;
-    color: var(--text-2);
-  }
-  button.iconbtn:hover {
     background: var(--panel);
     color: var(--text);
+    font: 500 0.875rem 'Lexend';
+  }
+  .homechip:hover {
+    background: var(--raised);
   }
   .scroll {
     flex: 1;

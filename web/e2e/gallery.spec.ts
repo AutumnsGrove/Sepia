@@ -20,6 +20,7 @@ const states = [
   'covers',
   'cloud',
   'list',
+  'wall',
   'rating',
   'ix-medium',
   'ix-candidate',

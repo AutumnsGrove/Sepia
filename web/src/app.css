@@ -19,13 +19,13 @@
 
 :root {
   /* Warm-tinted neutrals, one hue, no pure black or white */
-  --bg: oklch(0.175 0.008 70);
-  --panel: oklch(0.215 0.01 70);
-  --raised: oklch(0.255 0.011 70);
-  --line: oklch(0.33 0.01 70);
-  --text: oklch(0.91 0.012 82);
-  --text-2: oklch(0.74 0.012 78);
-  --text-3: oklch(0.65 0.01 74);
+  --bg: oklch(0.15 0.01 65);
+  --panel: oklch(0.23 0.014 65);
+  --raised: oklch(0.3 0.016 65);
+  --line: oklch(0.4 0.014 65);
+  --text: oklch(0.95 0.013 84);
+  --text-2: oklch(0.78 0.013 80);
+  --text-3: oklch(0.67 0.011 76);
 
   /* Lichen: a little more chroma than the first sketch */
   --accent: oklch(0.74 0.115 138);
@@ -137,12 +137,21 @@ select,
 }
 .topbar .t {
   flex: 1;
-  font: 500 1rem 'Lexend';
+  font:
+    500 1.125rem 'Fraunces',
+    Georgia,
+    serif;
   text-align: center;
   color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.topbar .t.lead {
+  text-align: left;
+  padding-left: 0.25rem;
+  font-size: 1.5rem;
+  font-variation-settings: 'opsz' 48;
 }
 .iconbtn {
   position: relative;
@@ -215,6 +224,48 @@ a.iconbtn:hover {
   min-height: 44px;
   display: inline-flex;
   align-items: center;
+}
+/* The hero: a work as a warm band, cover and title, at the top of the card and of a saved entry. The tint is a little of
+ * the danger hue in the raised layer, which is warm without being a new colour. Callers add their own bleed. */
+.hero {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 1rem;
+  align-items: end;
+  padding: 1.1rem;
+  background: color-mix(in oklch, var(--danger) 12%, var(--raised));
+}
+/* A section heading in the display face, for the one list that leads a screen. */
+.dhead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 1.4rem 0 0.4rem;
+}
+.dhead h2 {
+  margin: 0;
+  font:
+    500 1.75rem/1.1 'Fraunces',
+    Georgia,
+    serif;
+  font-variation-settings: 'opsz' 72;
+  letter-spacing: -0.01em;
+}
+.dhead .more {
+  font: 500 0.8125rem 'Lexend';
+  color: var(--text-2);
+  text-decoration: none;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+/* A list that sits in a box: the drafts waiting on Home, the one thing there that needs a frame. */
+.list.boxed {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: 0 0.9rem;
 }
 /* The month heading in the library. */
 .grp {

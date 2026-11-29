@@ -13,6 +13,7 @@
   } from '../../lib/api/client';
   import Button from '../../lib/components/Button.svelte';
   import Chip from '../../lib/components/Chip.svelte';
+  import CoverWall from '../../lib/components/CoverWall.svelte';
   import Errbox from '../../lib/components/Errbox.svelte';
   import ListRow from '../../lib/components/ListRow.svelte';
   import SkeletonRows from '../../lib/components/SkeletonRows.svelte';
@@ -232,7 +233,7 @@
 </svelte:head>
 
 <main class="screen">
-  <TopBar title="Library" back>
+  <TopBar title="Library">
     {#snippet actions()}
       <!-- The way into the chat: it is the only door to it, so it lives where the mockup puts it. -->
       <a class="ask" href={resolve('/chat')} aria-label="Ask your library">
@@ -356,29 +357,28 @@
           {#if group.label}
             <p class="grp" id="grp-{group.key || 'none'}">{group.label}</p>
           {/if}
-          <ul
-            class="list"
+          <!-- A stopped work keeps its how-far line, in her own words and in quotes, under the cover. A wanted one has no
+               stars. Neither carries a shelf badge: the tab above already says which list this is. -->
+          <CoverWall
+            layout="grid"
             id="panel-{shelf}"
-            aria-labelledby={group.label ? `grp-${group.key || 'none'}` : `tab-${shelf}`}
-          >
-            {#each group.items as entry (entry.id)}
-              <!-- A stopped row has no right-hand slot and no stars unless she gave one, and its how-far line is the
-                   second line in her own words, in quotes. A wanted row has no stars at all. Neither is on its shelf
-                   with a badge: the tab above already says which list this is (mockup 03, frames 5 and 6). -->
-              <ListRow
-                title={entry.work.title}
-                meta={entryMeta(entry, thisYear)}
-                quarters={entry.rating_q > 0 ? entry.rating_q : null}
-                note={entry.completion === 'abandoned' && entry.progress
+            labelledby={group.label ? `grp-${group.key || 'none'}` : `tab-${shelf}`}
+            items={group.items.map((entry) => ({
+              id: entry.id,
+              title: entry.work.title,
+              medium: entry.work.medium,
+              coverUrl: entry.work.cover_url,
+              quarters: entry.rating_q > 0 ? entry.rating_q : null,
+              favourite: entry.favourite,
+              // The other two shelves have a fact to give (when she stopped, who made it); Finished is the covers.
+              meta: shelf === 'finished' ? undefined : entryMeta(entry, thisYear),
+              note:
+                entry.completion === 'abandoned' && entry.progress
                   ? `\u201c${entry.progress}\u201d`
-                  : undefined}
-                medium={entry.work.medium}
-                favourite={entry.favourite}
-                coverUrl={entry.work.cover_url}
-                onclick={() => void goto(resolve('/entry/[id]', { id: entry.id }))}
-              />
-            {/each}
-          </ul>
+                  : undefined,
+            }))}
+            onopen={(id) => void goto(resolve('/entry/[id]', { id }))}
+          />
         {/each}
         {#if list.hasMore}
           <div class="btnrow">

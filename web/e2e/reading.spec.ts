@@ -57,7 +57,7 @@ test('home is a launcher, with the drafts first and the composer at the thumb', 
   await expect(page.getByText('Waiting for you')).toBeVisible();
   // Hollow Deep is both a waiting draft and a saved game, so the draft's own name carries its reason.
   await expect(page.getByRole('button', { name: 'Hollow Deep Needs a rating' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Grey Harbour/ })).toContainText(
+  await expect(page.getByRole('button', { name: /Grey Harbour.*Needs your words/ })).toContainText(
     'Needs your words',
   );
   await expect(page.getByText('Recent')).toBeVisible();
@@ -78,7 +78,7 @@ test('the drafts list says what each draft is waiting for', async ({ page }) => 
   // test holds on to rather than a position.
   await expect(page.locator('.list .row')).toHaveCount(2);
   await expect(page.getByRole('button', { name: 'Hollow Deep Needs a rating' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Grey Harbour/ })).toContainText(
+  await expect(page.getByRole('button', { name: /Grey Harbour.*Needs your words/ })).toContainText(
     'Needs your words',
   );
 
@@ -128,7 +128,9 @@ test('the library groups by month, filters by medium, and sorts', async ({ page 
   await expect(page.locator('.skel')).toHaveCount(0);
   await page.getByRole('button', { name: 'Sort: Newest first' }).click();
   await expect(page.getByRole('button', { name: 'Sort: Highest rated' })).toBeVisible();
-  await expect(page.locator('.list .row').first()).toContainText('The Copper Room');
+  await expect(
+    page.locator('#panel-finished').first().getByRole('button').first(),
+  ).toHaveAccessibleName(/The Copper Room/);
   await shot(page, 'reading-library-by-rating.png');
 });
 
@@ -544,4 +546,73 @@ test('a sentence typed on Home is the first message of the session it starts', a
 
   await expect(page).toHaveURL(/\/s\/[^/]+$/);
   await expect(page.locator('.you p').first()).toHaveText(sentence);
+});
+
+// Issue #70: the cover wall scrolls sideways inside itself. A hidden label inside a tile once escaped that clipping and
+// widened the whole page (927px on a 390px phone), which a phone shows as a page that drags sideways.
+test('home with a cover wall does not overflow a phone, and a cover opens its entry', async ({
+  page,
+}) => {
+  await openReading(page, '/');
+  const wall = page.getByRole('list', { name: 'Recent' });
+  await expect(wall.getByRole('button').first()).toBeVisible();
+
+  const width = page.viewportSize()?.width ?? 390;
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(overflow).toBeLessThanOrEqual(width);
+
+  await wall
+    .getByRole('button', { name: /The Lantern Keeper/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/entry\/[^/]+$/);
+});
+
+// Issue #70: the Library is covers, three to a row on a phone, not a list of rows. Search keeps its rows, because the
+// sentence her words matched is the point there.
+test('the library shows its shelf as covers, three to a row, and a cover opens its entry', async ({
+  page,
+}) => {
+  await openReading(page, '/library');
+  const tiles = page.locator('#panel-finished').first().getByRole('button');
+  await expect(tiles.first()).toBeVisible();
+
+  const [a, b, c] = await Promise.all([0, 1, 2].map((i) => tiles.nth(i).boundingBox()));
+  expect(a && b && c).toBeTruthy();
+  // One row: the same top edge, left to right. A column of rows would step down the page.
+  expect(Math.abs((a?.y ?? 0) - (b?.y ?? 0))).toBeLessThan(2);
+  expect(Math.abs((b?.y ?? 0) - (c?.y ?? 0))).toBeLessThan(2);
+  expect((a?.x ?? 0) < (b?.x ?? 0) && (b?.x ?? 0) < (c?.x ?? 0)).toBe(true);
+
+  const width = page.viewportSize()?.width ?? 390;
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    width,
+  );
+
+  await tiles.first().click();
+  await expect(page).toHaveURL(/\/entry\/[^/]+$/);
+});
+
+test('Library, Drafts and Settings are places, so they have no Back; deeper screens still do', async ({
+  page,
+}) => {
+  for (const path of ['/library', '/drafts', '/settings']) {
+    await openReading(page, path);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0);
+  }
+  await openReading(page, '/deleted');
+  await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeVisible();
+});
+
+test('a saved entry opens on a hero with the work in it', async ({ page }) => {
+  await openReading(page, '/library');
+  await page.locator('#panel-finished').first().getByRole('button').first().click();
+  await expect(page).toHaveURL(/\/entry\/[^/]+$/);
+  const hero = page.locator('.hero');
+  await expect(hero).toBeVisible();
+  await expect(hero.getByRole('heading', { level: 2 })).toBeVisible();
+  const box = await hero.boundingBox();
+  // It runs edge to edge: a band, not a box inside the page's padding.
+  expect(box?.x ?? 99).toBeLessThanOrEqual(1);
 });

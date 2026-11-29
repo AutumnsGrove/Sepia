@@ -22,7 +22,6 @@ export interface ScreenHandlers {
   onback: () => void;
   oneditSaved?: () => void;
   onlogAnother?: () => void;
-  onmore?: () => void;
   onversions?: () => void;
   /** A chat answer's row is a way into the entry it names. */
   onopenEntry?: (entryID: string) => void;

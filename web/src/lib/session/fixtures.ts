@@ -724,6 +724,5 @@ export const fixtureHandlers = {
   onback: () => {},
   oneditSaved: () => {},
   onlogAnother: () => {},
-  onmore: () => {},
   onversions: () => {},
 };

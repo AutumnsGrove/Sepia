@@ -8,6 +8,7 @@
   import Chip from '../../lib/components/Chip.svelte';
   import Cloud from '../../lib/components/Cloud.svelte';
   import Cover from '../../lib/components/Cover.svelte';
+  import CoverWall from '../../lib/components/CoverWall.svelte';
   import Errbox from '../../lib/components/Errbox.svelte';
   import InteractionCard from '../../lib/components/InteractionCard.svelte';
   import ListRow from '../../lib/components/ListRow.svelte';
@@ -45,6 +46,7 @@
     'covers',
     'cloud',
     'list',
+    'wall',
     'rating',
     'ix-medium',
     'ix-candidate',
@@ -494,6 +496,45 @@
           onclick={() => {}}
         />
       </ul>
+    </section>
+  {/if}
+
+  {#if only('wall')}
+    <section>
+      <h2>Cover wall</h2>
+      <p class="label">
+        Real covers fall back to a stand-in; a shelf badge and a missing rating are both shown
+      </p>
+      <CoverWall
+        label="Recent"
+        onopen={() => {}}
+        items={[
+          { id: '1', title: 'Dune', medium: 'book', quarters: 18 },
+          { id: '2', title: 'Arrival', medium: 'film', quarters: 16, favourite: true },
+          { id: '3', title: 'Hades', medium: 'game', quarters: 20 },
+          { id: '4', title: 'Piranesi', medium: 'book', badge: 'Wanted' },
+          {
+            id: '5',
+            title: 'A very long title that has to be cut after two lines',
+            medium: 'album',
+            quarters: 12,
+          },
+        ]}
+      />
+      <p class="label">The same tiles as a grid, as the Library draws a shelf</p>
+      <CoverWall
+        layout="grid"
+        label="Shelf"
+        onopen={() => {}}
+        items={[
+          { id: 'g1', title: 'Dune', medium: 'book', quarters: 18 },
+          { id: 'g2', title: 'Arrival', medium: 'film', quarters: 16 },
+          { id: 'g3', title: 'Hades', medium: 'game', quarters: 20, favourite: true },
+          { id: 'g4', title: 'The Expanse', medium: 'tv', note: '\u201cthree episodes in\u201d' },
+          { id: 'g5', title: 'Blonde on Blonde', medium: 'album', quarters: 14 },
+          { id: 'g6', title: 'Hamilton', medium: 'theatre', quarters: 19 },
+        ]}
+      />
     </section>
   {/if}
 
