@@ -521,6 +521,20 @@
           },
         ]}
       />
+      <p class="label">The same tiles as a grid, as the Library draws a shelf</p>
+      <CoverWall
+        layout="grid"
+        label="Shelf"
+        onopen={() => {}}
+        items={[
+          { id: 'g1', title: 'Dune', medium: 'book', quarters: 18 },
+          { id: 'g2', title: 'Arrival', medium: 'film', quarters: 16 },
+          { id: 'g3', title: 'Hades', medium: 'game', quarters: 20, favourite: true },
+          { id: 'g4', title: 'The Expanse', medium: 'tv', note: '\u201cthree episodes in\u201d' },
+          { id: 'g5', title: 'Blonde on Blonde', medium: 'album', quarters: 14 },
+          { id: 'g6', title: 'Hamilton', medium: 'theatre', quarters: 19 },
+        ]}
+      />
     </section>
   {/if}
 

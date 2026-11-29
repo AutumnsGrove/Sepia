@@ -186,12 +186,12 @@
         </div>
       {/if}
 
-      <section class="work">
+      <section class="work hero">
         <Cover
           title={entry.work.title}
           url={entry.work.cover_url}
           medium={entry.work.medium}
-          size="lg"
+          size="xl"
         />
         <div>
           <h2>{entry.work.title}</h2>
@@ -426,11 +426,9 @@
     font-size: 0.9375rem;
     color: var(--text);
   }
+  /* The hero runs edge to edge: it undoes the page's side padding and the top gap under the bar. */
   .work {
-    display: flex;
-    gap: 1rem;
-    align-items: center;
-    padding: 0.85rem 0 0.4rem;
+    margin: -0.25rem -1rem 0;
   }
   /* A title can be longer than a phone: it wraps inside its column rather than being cut off at the edge. */
   .work > div {
@@ -440,7 +438,7 @@
     overflow-wrap: anywhere;
     margin: 0 0 0.2rem;
     font:
-      400 1.5rem/1.2 'Fraunces',
+      500 1.75rem/1.12 'Fraunces',
       Georgia,
       serif;
     color: var(--text);

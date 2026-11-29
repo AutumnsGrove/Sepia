@@ -147,6 +147,12 @@ select,
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.topbar .t.lead {
+  text-align: left;
+  padding-left: 0.25rem;
+  font-size: 1.5rem;
+  font-variation-settings: 'opsz' 48;
+}
 .iconbtn {
   position: relative;
   width: 44px;
@@ -218,6 +224,16 @@ a.iconbtn:hover {
   min-height: 44px;
   display: inline-flex;
   align-items: center;
+}
+/* The hero: a work as a warm band, cover and title, at the top of the card and of a saved entry. The tint is a little of
+ * the danger hue in the raised layer, which is warm without being a new colour. Callers add their own bleed. */
+.hero {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 1rem;
+  align-items: end;
+  padding: 1.1rem;
+  background: color-mix(in oklch, var(--danger) 12%, var(--raised));
 }
 /* A section heading in the display face, for the one list that leads a screen. */
 .dhead {

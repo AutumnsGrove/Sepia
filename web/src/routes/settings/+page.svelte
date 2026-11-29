@@ -97,7 +97,7 @@
 </svelte:head>
 
 <main class="screen">
-  <TopBar title="Settings" back />
+  <TopBar title="Settings" />
 
   <div class="scroll">
     {#if problem}

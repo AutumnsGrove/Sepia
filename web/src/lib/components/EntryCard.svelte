@@ -130,7 +130,7 @@
 </script>
 
 <article class="card">
-  <section class="work">
+  <section class="work hero">
     <Cover
       title={draft.work.title}
       url={draft.work.cover_url ?? null}
@@ -507,13 +507,7 @@
      are the first thing on the card. The tint is a little of the danger hue in the raised layer, which is warm
      without being a new colour. */
   .work {
-    display: grid;
-    grid-template-columns: 96px 1fr;
-    gap: 1rem;
-    align-items: end;
     margin: -1.1rem -1.1rem 0;
-    padding: 1.1rem;
-    background: color-mix(in oklch, var(--danger) 12%, var(--raised));
     border-radius: calc(var(--r-lg) - 1px) calc(var(--r-lg) - 1px) 0 0;
   }
   h2 {

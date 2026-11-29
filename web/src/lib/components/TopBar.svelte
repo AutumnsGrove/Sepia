@@ -35,7 +35,7 @@
     </button>
   {/if}
   <!-- One heading per screen: the wordmark on Home, the screen's name everywhere else. -->
-  <h1 class={wordmark ? 'wordmark' : 't'}>{title}</h1>
+  <h1 class={wordmark ? 'wordmark' : back ? 't' : 't lead'}>{title}</h1>
   {@render actions?.()}
   {#if back}
     <span class="iconbtn" aria-hidden="true"></span>
