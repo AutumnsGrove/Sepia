@@ -35,8 +35,12 @@ UI, and neon or corporate SaaS polish.
 
 ## 2. Colors
 
-Restrained strategy: tinted warm neutrals and one muted moss-green accent. Specific values are to be
-resolved during implementation.
+Restrained strategy: tinted warm neutrals and one muted moss-green accent. The values live in `web/src/app.css` and
+`mockups/sepia.css`, and `tokens.test.ts` keeps the two the same.
+
+Refreshed 2026-11-29 (issue #70, direction D). The page, panel, raised and line layers are 0.15, 0.23, 0.30 and 0.40
+lightness at one hue (65), a bigger step than before so a card on a page reads as a card in daylight. Text is 0.95, 0.78
+and 0.67. The accent is unchanged.
 
 ### Primary
 - **Lichen** (moss green, to be resolved): Primary actions, the current selection, filled rating stars, the
