@@ -54,7 +54,7 @@
 
 <style>
   main {
-    min-height: 100dvh;
+    min-height: calc(100dvh - var(--nav-h, 0px));
     display: grid;
     place-content: center;
     gap: 0.75rem;

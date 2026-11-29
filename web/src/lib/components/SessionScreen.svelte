@@ -386,7 +386,7 @@
   .screen {
     display: flex;
     flex-direction: column;
-    min-height: 100dvh;
+    min-height: calc(100dvh - var(--nav-h, 0px));
     max-width: 44rem;
     margin: 0 auto;
     background: var(--bg);

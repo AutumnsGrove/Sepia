@@ -1,7 +1,6 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { Layers, Library, Settings } from '@lucide/svelte';
   import { ApiError, createClient, type Entry, type Session } from '../lib/api/client';
   import DeleteReview from '../lib/components/DeleteReview.svelte';
   import HomeComposer from '../lib/components/HomeComposer.svelte';
@@ -11,13 +10,7 @@
   import TopBar from '../lib/components/TopBar.svelte';
   import { stashFirstMessage } from '../lib/state/handoff';
   import { draftsOf } from '../lib/state/lists';
-  import {
-    ageText,
-    completionBadge,
-    countText,
-    entryMeta,
-    waitingText,
-  } from '../lib/state/reading';
+  import { ageText, completionBadge, entryMeta, waitingText } from '../lib/state/reading';
 
   /**
    * Home: the launcher. Drafts that are waiting come first, then what she has read lately, and the composer sits where
@@ -36,7 +29,6 @@
   let starting = $state(false);
   const now = new Date();
 
-  const badge = $derived(drafts.length > 0 ? countText(drafts.length) : '');
   const firstRun = $derived(
     !loading && problem === '' && drafts.length === 0 && recent.length === 0,
   );
@@ -97,24 +89,7 @@
 </svelte:head>
 
 <main class="screen">
-  <TopBar title="Sepia" wordmark>
-    {#snippet actions()}
-      <a
-        class="iconbtn"
-        href={resolve('/drafts')}
-        aria-label={drafts.length === 1 ? 'Drafts, 1 waiting' : `Drafts, ${drafts.length} waiting`}
-      >
-        <Layers size={21} aria-hidden="true" />
-        {#if badge}<span class="badge" aria-hidden="true">{badge}</span>{/if}
-      </a>
-      <a class="iconbtn" href={resolve('/library')} aria-label="Library">
-        <Library size={21} aria-hidden="true" />
-      </a>
-      <a class="iconbtn" href={resolve('/settings')} aria-label="Settings">
-        <Settings size={21} aria-hidden="true" />
-      </a>
-    {/snippet}
-  </TopBar>
+  <TopBar title="Sepia" wordmark />
 
   <div class="scroll">
     {#if problem}

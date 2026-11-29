@@ -82,7 +82,8 @@ test.describe('the gallery', () => {
   test('a path that does not exist says so, and points home', async ({ page }) => {
     await page.goto('/no-such-screen');
     await expect(page.getByRole('heading', { name: 'There is nothing here' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Home' })).toBeVisible();
+    // The bar has a Home link too, so this one is found inside the message.
+    await expect(page.getByRole('alert').getByRole('link', { name: 'Home' })).toBeVisible();
   });
 
   test('lists every state', async ({ page }) => {
