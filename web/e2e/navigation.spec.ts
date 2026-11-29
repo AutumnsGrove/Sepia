@@ -51,11 +51,18 @@ test.describe('the bar', () => {
   });
 
   test('keeps the composer above it, on Home and on a review', async ({ page }) => {
-    // Scrolled into view, the composer must end above the bar. A page taller than the screen puts it below the fold,
-    // which is not the same as under the bar, so it is scrolled to first.
+    // At the very end of the page the composer must sit above the bar. A page taller than the screen puts the composer
+    // below the fold, and scrolling it only just into view would leave it flush with the screen's edge, which is under
+    // the bar, so the page is scrolled to its end: the room the bar reserves is what is being tested.
     const clear = async () => {
       const composer = page.getByLabel('Say what you thought');
-      await composer.scrollIntoViewIfNeeded();
+      await expect(composer).toBeVisible();
+      // Make the page taller than the screen whatever the library holds, so this is the case that needs the room.
+      await page.evaluate(() => {
+        const body = document.querySelector('.scroll') as HTMLElement | null;
+        if (body) body.style.minHeight = '2400px';
+        window.scrollTo(0, document.documentElement.scrollHeight);
+      });
       const box = await composer.boundingBox();
       const top = (await bar(page).boundingBox())?.y ?? 0;
       expect(box).not.toBeNull();
