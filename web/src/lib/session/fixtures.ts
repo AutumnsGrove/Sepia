@@ -246,6 +246,8 @@ export const screenNames = [
   'screen-editing',
   'screen-missing-rating',
   'screen-stopped',
+  // The step cap: the card is as far as the turn got, and the notice offers the second turn that can finish it (#68).
+  'screen-step-limit',
   // Mockup 04, frames 3 and 4: a library chat's answer with the entries under it, and a proposed change waiting on her
   // confirm. Not a card, so it is drawn with the chat screen rather than the logging one.
   'screen-chat',
@@ -392,6 +394,29 @@ export function screenFixture(name: string): ScreenFixture {
             missing: [],
           }),
           draftVersion: 7,
+        }),
+      };
+    case 'screen-step-limit':
+      return {
+        ...base,
+        session: session({
+          blocks: [you(1)],
+          activity: [act(2, 'Matched The Lantern Keeper (1999)')],
+          notices: [
+            {
+              level: 'warn',
+              code: 'step_limit',
+              text: 'I stopped after several steps. The card is as far as I got; check what it still needs, then try again.',
+              at: '2026-11-09T12:00:00Z',
+              order: 3,
+            },
+          ],
+          draft: draft({
+            rating: { quarters: 0, scale: 'quarter_stars_20', favourite: false },
+            can_confirm: false,
+            missing: ['rating'],
+          }),
+          draftVersion: 3,
         }),
       };
     case 'screen-repeat-pre-read':

@@ -40,6 +40,7 @@ const states = [
   'screen-editing',
   'screen-missing-rating',
   'screen-stopped',
+  'screen-step-limit',
   'screen-chat',
   'screen-chat-confirm',
   'screen-offline',
@@ -90,6 +91,17 @@ test.describe('the gallery', () => {
     for (const state of states) {
       await expect(page.getByRole('link', { name: state, exact: true })).toBeVisible();
     }
+  });
+
+  // Issue #68: the step cap is the ending a second turn fixes, so it offers the second turn. Issue #66: the reason the
+  // Save button is off is a full line above the bar rather than a squeezed middle column.
+  test('the step cap offers Try again, and a disabled Save says why', async ({ page }) => {
+    await page.goto('/gallery?state=screen-step-limit');
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save entry' })).toBeDisabled();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Add a rating to save' }),
+    ).toBeVisible();
   });
 
   for (const state of states) {

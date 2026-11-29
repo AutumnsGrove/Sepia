@@ -14,6 +14,7 @@
   import { copyFor } from '../contract/codes';
   import { composerState } from '../session/composer';
   import { errorText, problemText, uiCopy } from '../session/copy';
+  import { retryableNotice } from '../session/notices';
   import { saveState, waitingOnAnswer } from '../session/requirements';
   import {
     cardMode,
@@ -94,12 +95,13 @@
   const working = $derived(isWorking(session));
   const rows = $derived(timeline(session));
   // A card can be ready while a question that carries her answer is still open; saving then would drop the answer
-  // (issue #46), so the bar says so and Save waits for her answer or her skip.
+  // (issue #46), so the bar says so and Save waits for her answer or her skip. The answer on its way is a moment, not
+  // a fault: it says so rather than telling her to do something she has already done (issue #65).
   const answerPending = $derived(
     session.answersPending
-      ? 'Saving waits until your answer is on the card'
+      ? uiCopy.answerOnItsWay
       : waitingOnAnswer(session.interactions.map((row) => row.kind))
-        ? 'Answer or skip the question first'
+        ? uiCopy.answerFirst
         : '',
   );
   const save = $derived(saveState(session.draft, answerPending));
@@ -119,12 +121,6 @@
   const composerProblem = $derived(
     composerView.problem === 'too_long' ? problemText('too_long') : '',
   );
-
-  // A model failure is a warning, not an error (docs/PROTOCOL.md 7): her words are kept and the session stays
-  // open, so the way on is the same Try again the error box offers.
-  function retryableNotice(code: string): boolean {
-    return code === 'model_unavailable' || code === 'turn_timeout' || code === 'turn_budget';
-  }
 
   function submit() {
     if (!composerView.sendable) return;
@@ -307,20 +303,26 @@
   </div>
 
   {#if session.status === 'active' && session.draft}
-    <div class="confirm">
-      <Button
-        variant="ghost"
-        onclick={() => {
-          if (mode === 'editing') handlers.ondiscard();
-          else confirmingDelete = true;
-        }}
-      >
-        {mode === 'editing' ? uiCopy.cancel : uiCopy.discard}
-      </Button>
-      <span class="need">{need}</span>
-      <Button variant="primary" disabled={!save.allowed} onclick={handlers.onconfirm}>
-        {mode === 'editing' ? uiCopy.saveChanges : uiCopy.save}
-      </Button>
+    <!-- The reason Save is off is the one sentence that explains the disabled button, so it sits above the bar at body
+         size rather than squeezed into the narrow middle column, where it wrapped to two short lines at 390px (#66). -->
+    <div class="footer">
+      {#if need}
+        <p class="need" role="status">{need}</p>
+      {/if}
+      <div class="confirm">
+        <Button
+          variant="ghost"
+          onclick={() => {
+            if (mode === 'editing') handlers.ondiscard();
+            else confirmingDelete = true;
+          }}
+        >
+          {mode === 'editing' ? uiCopy.cancel : uiCopy.discard}
+        </Button>
+        <Button variant="primary" disabled={!save.allowed} onclick={handlers.onconfirm}>
+          {mode === 'editing' ? uiCopy.saveChanges : uiCopy.save}
+        </Button>
+      </div>
     </div>
   {:else if session.status === 'saved'}
     <div class="confirm">
@@ -544,6 +546,17 @@
     line-height: 1.5;
     color: var(--text-2);
   }
+  /* The sentence takes the room it has, and the way on stays on one line at its end: a wrapped "Try / again" reads as
+     a broken control rather than as the way out of the turn (issue #68). */
+  .notice > span {
+    flex: 1;
+    min-width: 0;
+  }
+  .notice .linkbtn {
+    flex: none;
+    margin-top: -4px;
+    white-space: nowrap;
+  }
   .notice :global(svg) {
     flex: none;
     margin-top: 2px;
@@ -589,19 +602,33 @@
   .errorwrap {
     margin-top: 1rem;
   }
+  /* The bar that ends an active screen: one border, then the reason Save is off, then the actions. */
+  .footer {
+    flex: none;
+    background: var(--bg);
+    border-top: 1px solid var(--line);
+  }
+  /* Without a reason the bar looks exactly as it did before: one border, then the actions. */
+  .footer .confirm {
+    border-top: 0;
+  }
   .confirm {
     flex: none;
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 0.6rem;
     padding: 0.7rem 0.75rem 0.9rem;
     background: var(--bg);
     border-top: 1px solid var(--line);
   }
-  .confirm .need {
-    flex: 1;
-    font-size: 0.75rem;
-    color: var(--text-3);
+  /* Why Save is off, in the reading order: above the buttons, full width, at body size in the reading colour. */
+  .need {
+    margin: 0;
+    padding: 0.6rem 0.75rem 0;
+    font-size: 0.875rem;
+    line-height: 1.45;
+    color: var(--text-2);
   }
   .composer {
     flex: none;

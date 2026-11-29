@@ -83,6 +83,18 @@
     opacity: 0.45;
     cursor: not-allowed;
   }
+  /* A disabled primary is not a green button at low opacity: it drops the accent entirely, so it reads as a boundary
+     waiting for something rather than as the action itself. Its label stays, and the reason it is off sits above the
+     bar in the reading colour (issue #66). */
+  .btn.primary:disabled {
+    background: var(--panel);
+    color: var(--text-3);
+    border-color: var(--line);
+    opacity: 1;
+  }
+  .btn.primary:disabled:hover {
+    background: var(--panel);
+  }
   .btn.sm {
     min-height: 40px;
     padding: 0 0.9rem;
