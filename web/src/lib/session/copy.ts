@@ -25,6 +25,9 @@ export const uiCopy = {
   discard: 'Discard',
   save: 'Save entry',
   saveChanges: 'Save changes',
+  // Her answer is on its way to the card: a moment, not a fault, and nothing for her to do but wait a second.
+  answerOnItsWay: 'Your answer is still on its way to the card',
+  answerFirst: 'Answer or skip the question first',
   cancel: 'Cancel',
   edit: 'Edit',
   logAnother: 'Log another',

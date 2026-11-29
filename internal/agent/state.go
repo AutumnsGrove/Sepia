@@ -71,6 +71,12 @@ type RunState struct {
 	StartedCard   bool
 	lookupRetries int
 	stopped       bool
+	// capBlockID is the call the step cap refused. Nova still reports a tool_end for a blocked call, and the cap is one
+	// message to her rather than an error row plus a notice (issue #67), so the translator leaves this one out.
+	capBlockID string
+	// lastFailed is the last call that failed with its arguments, so an identical retry is refused instead of spending
+	// the step budget on a call that can only fail the same way (issue #64).
+	lastFailed failedCall
 	// clock is the turn's deadline, which stops while a question waits for her.
 	clock *turnClock
 	// mu guards the turn's end state. Nova may call the TurnEnd hook and return from Run on different goroutines,
@@ -106,6 +112,66 @@ func (s *RunState) markStopped() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.stopped = true
+}
+
+// markCapBlock records the call the cap refused, so its tool_end is not drawn as a failed step.
+func (s *RunState) markCapBlock(callID string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.capBlockID = callID
+}
+
+// takeCapBlock reports whether this call is the one the cap refused, once.
+func (s *RunState) takeCapBlock(callID string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.capBlockID == "" || s.capBlockID != callID {
+		return false
+	}
+	s.capBlockID = ""
+	return true
+}
+
+// plainResult drops the service's own prefixes before the result reaches the model and the transcript. Nova writes
+// "blocked:" in front of a call it refused, and "error:" is what a tool failure used to start with; neither is a
+// sentence she should read, and the transcript shows exactly what the model read (issue #67).
+//
+// It also remembers a failure by its arguments, which is what makes the repeat guard in guardCall possible: the hook
+// sees the result, and the guard runs before the next call.
+func (s *RunState) plainResult(_ context.Context, c novaagent.ToolCall, r tool.Result) tool.Result {
+	// Repeated, not once: a blocked call is nova's "error: " in front of its own "blocked: ".
+	for {
+		trimmed := r.Content
+		for _, prefix := range []string{"error: ", "blocked: "} {
+			trimmed = strings.TrimPrefix(trimmed, prefix)
+		}
+		if trimmed == r.Content {
+			break
+		}
+		r.Content = trimmed
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if r.IsError {
+		s.lastFailed = failedCall{name: c.Name, args: string(c.Arguments)}
+	} else {
+		s.lastFailed = failedCall{}
+	}
+	return r
+}
+
+// failedCall is one tool call, identified by what it asked for. The arguments are part of it because the same tool with
+// different words is a different attempt, not a loop.
+type failedCall struct {
+	name string
+	args string
+}
+
+// repeated reports whether this call is the one that just failed.
+func (s *RunState) repeated(c novaagent.ToolCall) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.lastFailed.name != "" && s.lastFailed.name == c.Name && s.lastFailed.args == string(c.Arguments)
 }
 
 // isStopped reports whether the loop was stopped by the step cap.
@@ -408,9 +474,16 @@ func (s *RunState) guardCall(_ context.Context, c novaagent.ToolCall) *novaagent
 	if len(c.Arguments) > maxToolArgs {
 		return &novaagent.CallDecision{Block: true, Reason: "that tool call is too large"}
 	}
+	if s.repeated(c) {
+		// The same call with the same arguments just failed. Repeating it can only fail the same way, and a bad minute
+		// must not eat the step budget or the money (issue #64).
+		return &novaagent.CallDecision{Block: true, Reason: "that is the same call that just failed; repeating it fails again. " +
+			"Read the card again and tell her what is left."}
+	}
 	s.Steps++
 	if s.Steps > s.Agent.maxSteps {
 		s.markStopped()
+		s.markCapBlock(c.ID)
 		return &novaagent.CallDecision{Block: true, Reason: "the step limit for this turn has been reached"}
 	}
 	if s.SaveCalled && c.Name != "search_library" {

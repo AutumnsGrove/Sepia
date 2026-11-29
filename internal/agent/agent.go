@@ -310,10 +310,13 @@ func (a *Agent) HandleMessage(ctx context.Context, in TurnInput) (Outcome, error
 	}
 	if state.isStopped() && runErr == nil {
 		if err := a.notice(ctx, in.SessionID, "warn", "step_limit",
-			"I stopped after several steps. The card is as far as I got; you can fill in the rest."); err != nil {
+			"I stopped after several steps. The card is as far as I got; check what it still needs, then try again."); err != nil {
 			return Outcome{}, err
 		}
 	}
+
+	// The turn is over, and anything she tapped that has not reached the card goes on it now.
+	a.flushAnswers(ctx, state)
 
 	return a.finish(ctx, state, state.ended())
 }
@@ -368,6 +371,7 @@ func (a *Agent) runModel(ctx context.Context, state *RunState, nudge string) err
 		WrapUp:         &novaagent.WrapUp{Instruction: wrapUpInstruction, Fallback: wrapUpFallback},
 		Hooks: novaagent.Hooks{
 			ToolCall:   state.guardCall,
+			ToolResult: state.plainResult,
 			BeforeTurn: state.checkInputBudget,
 			TurnEnd:    state.endTurn,
 		},

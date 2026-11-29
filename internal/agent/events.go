@@ -74,6 +74,10 @@ func (t *translator) Emit(ev proto.Event) {
 	case proto.EventToolUpdate:
 		t.liveEvent("activity", map[string]any{"label": ev.Text})
 	case proto.EventToolEnd:
+		if t.state.takeCapBlock(ev.CallID) {
+			// The call never ran: the cap refused it, and the step_limit notice is the one thing she is told (issue #67).
+			return
+		}
 		call := t.calls[ev.CallID]
 		t.appendEvent(store.EventToolEnd, t.toolEnd(call, ev))
 	case proto.EventUsage:

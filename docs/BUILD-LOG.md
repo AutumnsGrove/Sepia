@@ -1961,3 +1961,64 @@ refused. The row stays in the database, so nothing is erased.
 suggestion, the Edit round trip and the delete; the web unit tests are 189 green. The e2e stack embeds the built
 bundle, so `make web` is required before it: the first run of the Edit test drove an old bundle and looked like a
 data bug for longer than it should have.
+
+## 2026-11-29, the card is hers while the turn runs
+
+The live session from the 28th (`id_pye4r03h64ak0a94`) exposed one cause with five faces: the editable card
+(PR #63) made the draft a surface the agent and she write to at the same time, and the turn did not know it.
+Issues #64 to #68 are that family, and they are fixed together.
+
+**A write names the card as it is** (issue #64). Every agent write went through `RunState.Draft.Version`, frozen
+when the turn read the card; her first tap refused every write after it with `stale_version`, and the model could
+only repeat the same doomed call until the cap. `RunState.writeCard` now re-reads the card, adopts its version and
+writes; on a refusal it re-reads once more and retries, because her tap can also land between the read and the
+write. A field she changed is **hers**: the write is refused rather than overwriting her rating, her words or her
+date, and the refusal names the field in words. The alternative in the issue, retrying the change with an
+overwrite, loses her number, and a per-field check keeps both. `set_rating` (5 refusals), the body write and the
+shelf write all go through it. `save_entry` re-reads the card before deciding anything, so a card she rated or wrote
+herself is neither asked again nor written over: her fields are skipped, not just refused, and `fillRating`/`fillBody`
+treat a value she set while the question was open as the answer rather than an error.
+
+**A repeat guard.** The same tool with the same arguments, immediately after it failed, is blocked with a reason
+the model can act on ("that is the same call that just failed... read the card again and tell her what is left"),
+so a bad minute cannot spend twelve steps and a turn's money on one call. The guard learns what failed from a
+`ToolResult` hook, which is the only place that sees both the arguments and the outcome.
+
+**Her answers land when she taps** (issue #65). `answers_pending` was derived from a gap only `save_entry` could
+close, so a turn that died first left Save off for good. `storeAnswers` writes the mapped answers onto the card
+the moment a Describe or question form resolves, and `flushAnswers` writes whatever the turn still holds when it
+ends, on a five-second context that survives the turn's cancellation. So the flag is a moment, not a state: a
+failed turn, a stop and a step cap all land her answers. The choice in the issue to write rows at resolution
+(`internal/session`) instead would have needed the question form's payload to carry option values; the mapping
+already exists in the agent, and the end-of-turn flush is what recovers the session already stuck on the potato
+(a retry, or any message, drains it).
+
+**One sentence per failure** (issue #67). Nova puts `blocked:` in front of a refused call and this package used
+`tool.Errorf`'s `error:`; both reached her verbatim, and a refusal's internal name (`stale_version:` in front of
+the sentence) travelled with it. A `ToolResult` hook drops both prefixes, `failure()` returns a sentence with
+`IsError` and no prefix, and `plainError` unwraps a refusal to its own message. `note()` puts an instruction after
+a sentence without doubling its full stop. The step cap is one `step_limit` notice: the call it refused never ran,
+so its `tool_end` is not written and there is no red row to pair with the notice. The trap: a blocked result is
+`error: blocked: ...` (nova's prefix inside the library's), so the strip runs until neither prefix matches, not
+once.
+
+**A disabled Save is inert, and says why** (issue #66). A primary at 45% opacity read as "the green button, only
+darker" on the dark panel; she said so on the phone. It now keeps its label and drops the accent for a flat
+panel, and the reason is a full-width line above the bar at `0.875rem` in `--text-2` instead of `0.75rem` of
+`--text-3` squeezed between Discard and the button. Both mockup CSS and the frames follow, since the mockups are
+the spec. The reason copy for an answer on its way is now "Your answer is still on its way to the card", which is
+what is happening rather than an instruction to do what she already did.
+
+**Try again after the cap** (issue #68). `retryableNotice` listed three endings and not `step_limit`; the list
+moved to `web/src/lib/session/notices.ts` with a test, and now includes the cap. A retry replays her last message
+without appending it, and the fresh turn reads the card as it is. The notice's own words no longer say "fill in
+the rest" with nothing to tap: "check what it still needs, then try again". It does not name the missing fields:
+the reason beside Save is the one place that knows them, and #66 moved it where it can be read.
+
+**Checked.** `go test ./...` green, including `TestPipelineHerTapMidTurnDoesNotRefuseTheAgentWrite`,
+`TestPipelineDoesNotOverwriteTheRatingSheJustSet`, `TestPipelineBlocksARepeatedFailingCall`,
+`TestPipelineHerAnswersReachTheCardBeforeTheTurnEnds` and `TestPipelineATurnEndWritesTheAnswersAnEarlierTurnLeft`,
+each seen failing for its own reason first. The gallery has a new `screen-step-limit` state; the chromium and
+webkit baselines for the states that changed were regenerated and looked at on a phone viewport, not only diffed.
+The live checks are Autumn's: replay the stuck session, tap Try again on its cap notice, and confirm Save comes
+back.

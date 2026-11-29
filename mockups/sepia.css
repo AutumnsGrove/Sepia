@@ -131,6 +131,9 @@ button { cursor: pointer; }
 .btn.ghost:hover { background: var(--panel); color: var(--text); }
 .btn.grow { flex: 1; }
 .btn[disabled] { opacity: .45; cursor: not-allowed; }
+/* A disabled primary drops the accent rather than dimming it: a green button at 45% still reads as the green button. */
+.btn.primary[disabled] { background: var(--panel); color: var(--text-3); border-color: var(--line); opacity: 1; }
+.btn.primary[disabled]:hover { background: var(--panel); }
 .btn.sm { min-height: 40px; padding: 0 .9rem; font-size: .8125rem; border-radius: var(--r-sm); }
 
 /* ---------- State markers: a shape plus a label, never colour alone ---------- */
@@ -204,8 +207,12 @@ button { cursor: pointer; }
 .odds-list .p { text-align: right; font-variant-numeric: tabular-nums; color: var(--text-3); }
 
 /* Sticky confirm bar */
-.confirm { flex: none; display: flex; align-items: center; gap: .6rem; padding: .7rem .75rem .9rem; background: var(--bg); border-top: 1px solid var(--line); }
-.confirm .need { flex: 1; font-size: .75rem; color: var(--text-3); }
+.footer { flex: none; background: var(--bg); border-top: 1px solid var(--line); }
+.confirm { flex: none; display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .7rem .75rem .9rem; background: var(--bg); border-top: 1px solid var(--line); }
+.footer .confirm { border-top: 0; padding-top: .35rem; }
+/* Why Save is off: a full line above the bar, at body size in the reading colour, where the one sentence that
+   explains a disabled button can actually be read. */
+.need { margin: 0; padding: .6rem .75rem 0; font-size: .875rem; line-height: 1.45; color: var(--text-2); }
 
 .saved-note { margin: 1rem 0 0; font-size: .875rem; color: var(--text-2); display: flex; align-items: center; gap: .5rem; }
 .saved-note svg { width: 16px; height: 16px; color: var(--accent); }
@@ -252,7 +259,7 @@ button { cursor: pointer; }
 .edit { width: 100%; min-height: 10.5rem; background: var(--bg); border: 1px solid var(--accent); border-radius: var(--r-md); padding: .8rem .9rem; font: 400 1.125rem/1.7 "Lexend", system-ui, sans-serif; resize: none; outline: none; color: var(--text); }
 .linkbtn { display: inline-flex; align-items: center; gap: .45rem; min-height: 44px; background: none; border: 0; padding: 0; font-size: .8125rem; color: var(--text-2); }
 .linkbtn svg { width: 16px; height: 16px; }
-.confirm .btn[disabled] { opacity: .4; }
+
 
 /* ---------- Lists: home, drafts, library ---------- */
 .cover.plum { background: oklch(0.36 0.06 340); }
