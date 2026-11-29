@@ -129,7 +129,14 @@ It is how thresholds get tuned from real use and how "why does this entry say th
   save by themselves.
 - **By chat.** Typing a correction ("make it 4.5") in the session edits the same draft.
 - **One confirm bar** is pinned to the bottom of the card. Its button is disabled until section 2 is
-  satisfied.
+  satisfied. The reason it is off is one sentence in a full line **above** the bar, at body size in the reading
+  colour, not a squeezed column between Discard and the button: it is the one sentence that explains the button, so
+  it has to be readable on a 390px phone (issue #66).
+- **A disabled primary is not a dimmed green button.** It keeps its label and drops the accent entirely, so it reads
+  as a boundary waiting for something rather than as the action itself (issue #66).
+- **A turn that stops at the step cap offers Try again.** The card is as far as the turn got and a fresh turn reads it
+  as it is now, so the notice beside the card is the way on; the cap is one message, not an error row and a notice
+  (issue #68).
 - **Delete an in-progress review** from the card's top bar or from the Drafts list. The session closes and the
   draft is marked deleted; nothing is erased, and a saved entry is deleted from the library instead.
 - **Editing a saved entry** opens a new draft revision of it with the same card. Confirming stores the

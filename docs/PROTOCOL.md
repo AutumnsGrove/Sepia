@@ -145,12 +145,19 @@ the current `draft_snapshot`.
 - **Two devices on one session is fine.** Every event goes to both. The draft `version` increments on every
   change, whoever made it. An edit made against an old version is rejected and the editor is sent the
   current snapshot. The first `confirm` wins; the other device then receives `saved`.
+- **The card is hers while the turn runs.** Her taps and the agent's writes are the same card's version, so an agent
+  write names the card as it is at that moment, not the version the turn read when it started (issue #64). A field she
+  set herself is not overwritten: the write is refused and the model is told which field is hers, in words, so it can
+  finish the card with what is left. The same tool with the same arguments failing twice in a row is blocked, so a bad
+  minute cannot spend the step budget on one doomed call.
 - **Offline outbox.** While the socket is down, the client keeps what I type, marked "will send when you are back online", and sends it on reconnect with its original `client_msg_id`, so a message typed in a tunnel is neither lost nor sent twice.
 - **Idempotency.** The server remembers each `client_msg_id` for the life of the session. A repeat gets
   `ack: duplicate` carrying the first outcome, and changes nothing.
 - **An answer is on the card, not just in the log.** `draft_snapshot`'s card carries `answers_pending`: true while a
-  `describe`/`question_form` answer she gave has no matching row on the entry. The agent re-publishes the card once it
-  stores her answers, which is the snapshot that clears it, and a `confirm` in the gap is refused. The
+  `describe`/`question_form` answer she gave has no matching row on the entry. The agent writes her answers when the tap
+  resolves, and again at the end of every turn, whatever the turn managed to do (issue #65), so the flag is a moment
+  rather than a state: no ending of a turn can leave Save waiting on something she already answered. The
+  snapshot published after the write is what clears it, and a `confirm` in the gap is refused. The
   `interaction_resolved` event carries `answers_pending` too, so a tap that lands after the turn ended still says so,
   and a skip carries none: skipping never holds Save up. `hello`'s draft carries it for a reconnect that has no
   snapshot to replay.
@@ -158,6 +165,12 @@ the current `draft_snapshot`.
   after it. The answer is stored either way, and the next turn for that session reads the answers already given
   instead of offering the same question again. A question is never answered twice into the card: the first answer
   stands, because answers are never deleted.
+- **A turn that stops at the step cap offers the next one.** `step_limit` is a warning with Try again, like a model
+  failure (issue #68): her words are kept, the card is as far as the turn got, and a fresh turn reads the card as it is
+  now. The cap is one notice and no failed tool row: the call it refused ran nothing, so it is not a step in the
+  transcript, and the notice is the one thing she is told.
+- **A failure is a sentence.** A tool failure reaches the model, and is what the transcript shows, as plain words with
+  no service code in front of it: no `error:` or `blocked:` prefix and no `stale_version`-style name (issue #67).
 - **Resume.** On connect with `last_seq=N`, the server sends `hello`, then replays every persisted event
   with `seq > N` in order, then streams live. If it cannot (the log was compacted past N), `hello` says
   `full_state: true` and the client rebuilds from the snapshot in `hello`.
