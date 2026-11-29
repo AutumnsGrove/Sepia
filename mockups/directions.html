@@ -93,31 +93,32 @@
   .dB .d-her { font-size: 1.1875rem; line-height: 1.65; margin: 0; padding: 1.1rem 1.25rem; }
   .dB .d-save { margin: 0 .75rem .5rem; min-height: 52px; border: 0; border-radius: 26px; background: var(--accent); color: var(--accent-ink); font: 600 1rem "Lexend"; }
 
-  /* ======== C. Margin notes ======== */
-  .dC { --bg: oklch(0.205 0.01 72); --panel: oklch(0.205 0.01 72); --raised: oklch(0.3 0.012 72); --line: oklch(0.38 0.012 72);
-        --text: oklch(0.93 0.014 84); --text-2: oklch(0.77 0.013 80); --text-3: oklch(0.67 0.011 76); }
-  .dC .d-nav { flex: none; display: flex; gap: 1.25rem; padding: 0 1.25rem; border-bottom: 1px solid var(--line); }
-  .dC .d-nav a { position: relative; display: inline-flex; align-items: center; gap: .35rem; min-height: 48px; color: var(--text-3); font: 500 .875rem "Lexend"; text-decoration: none; }
-  .dC .d-nav a[aria-current="page"] { color: var(--text); }
-  .dC .d-nav a[aria-current="page"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent); }
-  .dC .d-nav sup { font: 600 .625rem "Lexend"; color: var(--accent); }
-  .dC .d-pad { padding: 1.4rem 1.25rem 1rem; }
-  .dC .d-ask { margin: 0; font: 500 2.375rem/1.08 "Fraunces", serif; font-variation-settings: "opsz" 96; letter-spacing: -.015em; }
-  .dC .d-ask em { font-style: italic; color: var(--text-3); }
-  .dC .d-line { margin-top: 1.1rem; display: flex; align-items: center; gap: .5rem; border-bottom: 1px solid var(--text-3); padding-bottom: .5rem; color: var(--text-3); }
-  .dC .d-line span { flex: 1; font-size: 1rem; }
-  .dC .d-go { background: var(--accent); color: var(--accent-ink); }
-  .dC .d-ruled { margin-top: 2rem; }
-  .dC .d-ruled > .d-lbl { padding-bottom: .5rem; border-bottom: 1px solid var(--line); }
-  .dC .d-entry { display: grid; grid-template-columns: 4.2rem 1fr auto; gap: .75rem; align-items: baseline; padding: .8rem 0; border-bottom: 1px solid var(--line); }
-  .dC .d-entry time { color: var(--text-3); font-size: .75rem; }
-  .dC .d-entry b { font: 500 1.0625rem/1.25 "Fraunces", serif; }
-  .dC .d-rtop { flex: none; padding: 1rem 1.25rem .25rem; }
-  .dC .d-rtop h3 { margin: .25rem 0 0; font: 500 1.75rem/1.1 "Fraunces", serif; font-variation-settings: "opsz" 72; }
-  .dC .d-rtop small { color: var(--text-2); font-size: .8125rem; }
-  .dC .d-her { margin: 0; padding: 1rem 1.25rem 1.25rem; font-size: 1.3125rem; line-height: 1.6; border-bottom: 1px solid var(--line); }
-  .dC .d-fact { display: grid; grid-template-columns: 5rem 1fr; gap: .75rem; align-items: baseline; padding: .7rem 1.25rem; border-bottom: 1px solid var(--line); font-size: .9375rem; }
-  .dC .d-save { margin: .6rem 1.25rem .8rem; min-height: 52px; border: 0; border-radius: 12px; background: var(--accent); color: var(--accent-ink); font: 600 1rem "Lexend"; }
+  /* ======== D. Ink with covers (A's page and tabs, B's covers and hero) ======== */
+  .dD { --bg: oklch(0.15 0.01 65); --panel: oklch(0.23 0.014 65); --raised: oklch(0.3 0.016 65); --line: oklch(0.4 0.014 65);
+        --text: oklch(0.95 0.013 84); --text-2: oklch(0.78 0.013 80); --text-3: oklch(0.67 0.011 76); }
+  .dD .d-top { flex: none; padding: 1.1rem 1.25rem .2rem; }
+  .dD .d-top h3 { margin: 0; font: 500 1.5rem/1.1 "Fraunces", serif; font-variation-settings: "opsz" 48; color: var(--text-2); }
+  .dD .d-pad { padding: .6rem 1.25rem 1rem; }
+  .dD .d-pad h2 { margin: 0 0 .8rem; font: 500 2rem/1.05 "Fraunces", serif; font-variation-settings: "opsz" 72; letter-spacing: -.01em; }
+  .dD .d-wall { display: flex; gap: .75rem; margin: 0 -1.25rem; padding: 0 1.25rem .25rem; overflow: hidden; }
+  .dD .d-wall figure { margin: 0; flex: none; width: 118px; }
+  .dD .d-wall .d-cover { width: 118px; height: 177px; border-radius: 6px; font-size: .625rem; padding: 8px; }
+  .dD .d-wall figcaption { margin-top: .45rem; font: 500 .9375rem/1.25 "Fraunces", serif; }
+  .dD .d-wall small { display: block; color: var(--text-3); font: 400 .75rem "Lexend"; margin-top: .1rem; }
+  .dD .d-wait { margin-top: .5rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); padding: .8rem; display: grid; grid-template-columns: 48px 1fr; gap: .8rem; align-items: center; }
+  .dD .d-wait b { display: block; font: 500 1.0625rem "Fraunces", serif; }
+  .dD .d-wait small { color: var(--text-2); font-size: .8125rem; }
+  .dD .d-composer .box { background: var(--panel); border: 1px solid var(--line); }
+  .dD .d-tabs { background: var(--panel); border-top: 1px solid var(--line); }
+  .dD .d-tab[aria-current="page"] svg { background: var(--accent-soft); color: var(--accent); width: 52px; height: 28px; padding: 3px 15px; border-radius: 999px; box-sizing: border-box; margin-bottom: -2px; }
+  .dD .d-hbar { flex: none; display: flex; justify-content: space-between; padding: .75rem 1rem .25rem; background: oklch(0.27 0.05 60); }
+  .dD .d-chip { display: inline-flex; align-items: center; gap: .4rem; min-height: 40px; padding: 0 .85rem 0 .65rem; border-radius: 999px; background: oklch(0.15 0.02 60 / .55); color: var(--text); font: 500 .875rem "Lexend"; text-decoration: none; border: 0; }
+  .dD .d-hero { flex: none; display: grid; grid-template-columns: 96px 1fr; gap: 1rem; padding: 1rem 1.25rem 1.1rem; background: oklch(0.27 0.05 60); align-items: end; }
+  .dD .d-hero .d-cover { width: 96px; height: 144px; border-radius: 5px; font-size: .5625rem; padding: 6px; }
+  .dD .d-hero h3 { margin: 0; font: 500 1.75rem/1.1 "Fraunces", serif; font-variation-settings: "opsz" 72; }
+  .dD .d-hero small { display: block; margin-top: .3rem; color: var(--text-2); font-size: .8125rem; }
+  .dD .d-her { font-size: 1.1875rem; line-height: 1.65; margin: 0; padding: .3rem 1.25rem 1rem; }
+  .dD .d-save { margin: 0 1.25rem .6rem; min-height: 52px; border: 0; border-radius: 16px; background: var(--accent); color: var(--accent-ink); font: 600 1rem "Lexend"; }
 </style>
 </head>
 <body>
@@ -255,50 +256,52 @@
     </div>
   </section>
 
-  <!-- ===================== C ===================== -->
-  <section class="dir" aria-labelledby="c-h">
-    <h2 id="c-h">C. Margin notes</h2>
-    <p class="tag">The quiet, editorial one. Fewer boxes, more page.</p>
-    <p>Panels are dropped for hairlines and space, so the app reads like a printed journal, not a form. Home opens on a large Fraunces question that is also the composer. The library is a ruled list with dates in the margin. A review is set as an open page: her words large at the top, then the facts in labelled rows. Navigation is a labelled text bar pinned to the top, so it never fights the composer or the Save button for the thumb zone.</p>
-    <p class="cost">The biggest change in feel, and the most typographic. Nav at the top is harder to reach one-handed than a bottom bar, which cuts against the phone-first rule; the Save button stays in thumb reach.</p>
+  <!-- ===================== D ===================== -->
+  <section class="dir" aria-labelledby="d-h">
+    <h2 id="d-h">D. Ink with covers</h2>
+    <p class="tag">The combo: A's page and tabs, B's covers and hero.</p>
+    <p>The darker, higher-contrast page and the full-width labelled tab bar from A, so the thumb always has the four places. The cover wall on Home and the tinted hero on a review from B, so the covers carry the colour. The "Sepia" chip stays as a second, always-visible way home. Panels remain, but only where something needs a box: the waiting draft.</p>
+    <p class="cost">Costs a little more than A (cover wall and hero are new components). Still needs an honest placeholder for entries with no cover.</p>
     <div class="pair">
       <figure>
         <figcaption>Home</figcaption>
-        <div class="d-phone dC">
-          <nav class="d-nav" aria-label="Main" style="padding-top:.6rem">
-            <a href="#c-h" aria-current="page">Home</a><a href="#c-h">Library</a><a href="#c-h">Drafts<sup>1</sup></a><a href="#c-h">Settings</a>
-          </nav>
+        <div class="d-phone dD">
+          <div class="d-top"><h3>Sepia</h3></div>
           <div class="d-body"><div class="d-pad">
-            <h3 class="d-ask">Finished something? <em>Say it the way you would out loud.</em></h3>
-            <div class="d-line"><span>Say what you thought</span><button class="d-go on" aria-label="Send"><svg><use href="#n-send"/></svg></button></div>
-            <div class="d-ruled">
-              <p class="d-lbl">Waiting for you</p>
-              <div class="d-entry"><time>2 days</time><b>Piranesi</b><small style="color:var(--text-3)">Needs a rating</small></div>
+            <h2>Recently finished</h2>
+            <div class="d-wall">
+              <figure><div class="d-cover sand">DUNE</div><figcaption>Dune<small>★★★★½</small></figcaption></figure>
+              <figure><div class="d-cover slate">ARRIVAL</div><figcaption>Arrival<small>★★★★</small></figcaption></figure>
+              <figure><div class="d-cover rust">HADES</div><figcaption>Hades<small>★★★★★</small></figcaption></figure>
             </div>
-            <div class="d-ruled" style="margin-top:1.4rem">
-              <p class="d-lbl">Recent</p>
-              <div class="d-entry"><time>Nov 28</time><b>Dune</b><span class="d-stars">★★★★½</span></div>
-              <div class="d-entry"><time>Nov 21</time><b>Arrival</b><span class="d-stars">★★★★</span></div>
-              <div class="d-entry"><time>Nov 14</time><b>Hades</b><span class="d-stars">★★★★★</span></div>
-              <div class="d-entry"><time>Nov 2</time><b>Piranesi</b><span class="d-stars">★★★★</span></div>
-            </div>
+            <p class="d-lbl" style="margin-top:1.5rem">Waiting for you</p>
+            <div class="d-wait"><div class="d-cover green" style="width:48px;height:72px">PIRATE</div><div><b>Piranesi</b><small>Needs a rating. 2 days ago</small></div></div>
           </div></div>
+          <div class="d-composer"><div class="box"><span>Say what you thought</span><button class="d-go" aria-label="Send"><svg><use href="#n-send"/></svg></button></div></div>
+          <nav class="d-tabs" aria-label="Main">
+            <a class="d-tab" href="#d-h" aria-current="page"><svg><use href="#n-home"/></svg>Home</a>
+            <a class="d-tab" href="#d-h"><svg><use href="#n-lib"/></svg>Library</a>
+            <a class="d-tab" href="#d-h"><svg><use href="#n-drafts"/></svg>Drafts<i class="d-badge">1</i></a>
+            <a class="d-tab" href="#d-h"><svg><use href="#n-set"/></svg>Settings</a>
+          </nav>
         </div>
       </figure>
       <figure>
         <figcaption>A review in progress</figcaption>
-        <div class="d-phone dC">
-          <nav class="d-nav" aria-label="Main" style="padding-top:.6rem">
-            <a href="#c-h">Home</a><a href="#c-h">Library</a><a href="#c-h">Drafts<sup>1</sup></a><a href="#c-h">Settings</a>
-          </nav>
-          <div class="d-rtop"><p class="d-lbl">New entry</p><h3>Dune</h3><small>Frank Herbert, novel</small></div>
+        <div class="d-phone dD">
+          <div class="d-hbar"><a class="d-chip" href="#d-h"><svg style="width:18px;height:18px"><use href="#n-home"/></svg>Sepia</a><button class="d-chip" aria-label="More"><svg style="width:18px;height:18px"><use href="#n-more"/></svg></button></div>
+          <div class="d-hero"><div class="d-cover sand">DUNE</div><div><h3>Dune</h3><small>Frank Herbert, novel</small><div class="d-stars" style="margin-top:.4rem;font-size:1rem">★★★★½</div></div></div>
           <div class="d-body">
+            <p class="d-lbl" style="padding:1rem 1.25rem 0">You</p>
             <p class="d-her">finished dune last night, loved it honestly, easy 4.5, the world felt so lived in but the middle dragged a bit</p>
-            <div class="d-fact"><span class="d-lbl">Rating</span><span class="d-stars" style="font-size:1rem">★★★★½</span></div>
-            <div class="d-fact"><span class="d-lbl">Finished</span><span>Last night</span></div>
-            <div class="d-fact"><span class="d-lbl">Shelf</span><span>Finished</span></div>
           </div>
           <button class="d-save">Save entry</button>
+          <nav class="d-tabs" aria-label="Main">
+            <a class="d-tab" href="#d-h"><svg><use href="#n-home"/></svg>Home</a>
+            <a class="d-tab" href="#d-h"><svg><use href="#n-lib"/></svg>Library</a>
+            <a class="d-tab" href="#d-h"><svg><use href="#n-drafts"/></svg>Drafts<i class="d-badge">1</i></a>
+            <a class="d-tab" href="#d-h"><svg><use href="#n-set"/></svg>Settings</a>
+          </nav>
         </div>
       </figure>
     </div>
@@ -308,9 +311,8 @@
     <h2 id="pick-h">How they compare</h2>
     <ul>
       <li><b>A</b> fixes the mush and the navigation, and keeps almost every component. Smallest rewrite of <code>web/src</code> and the gallery baselines.</li>
-      <li><b>B</b> fixes "same document on every screen" most, but leans on cover art the app does not always have.</li>
-      <li><b>C</b> is the boldest rethink of the card and the review screen, and costs the most thumb reach on navigation.</li>
-      <li>Mixing is fine: the bottom tabs from A with the ruled library from C is a coherent fourth option.</li>
+      <li><b>B</b> fixes "same document on every screen" most, but its lighter, warmer page is the softest on contrast.</li>
+      <li><b>D</b> takes A's contrast and tabs and B's covers and hero. Chosen by Autumn as the direction to refine.</li>
     </ul>
   </section>
 </main>
