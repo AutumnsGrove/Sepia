@@ -64,7 +64,7 @@ test('home is a launcher, with the drafts first and the composer at the thumb', 
   await expect(page.getByRole('button', { name: /The Lantern Keeper/ }).first()).toBeVisible();
   await expect(page.getByLabel('Say what you thought')).toBeVisible();
   // The drafts badge is a count and its name says what it counts.
-  await expect(page.getByRole('link', { name: 'Drafts, 2 waiting' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Drafts\s*,\s*2 waiting$/ })).toBeVisible();
 
   await noViolations(page);
   await shot(page, 'reading-home.png', { mask: [page.locator(ages)] });
@@ -452,7 +452,7 @@ test('the first run asks the question and offers no words of its own', async ({ 
   await openReading(page, '/');
   await expect(page.getByRole('heading', { name: 'Finished something?' })).toBeVisible();
   await expect(page.getByText(/Say what you thought, the way you would out loud/)).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Drafts, 0 waiting' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Drafts\s*,\s*0 waiting$/ })).toBeVisible();
   // Nothing invented to tap: a suggested review would be the app putting words in her mouth, so the empty state is
   // the heading, the explanation and an empty composer, and Send stays off until she has typed something.
   await expect(page.getByLabel('Say what you thought')).toHaveValue('');

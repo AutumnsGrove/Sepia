@@ -115,10 +115,8 @@
     },
     onstop: () => send({ type: 'stop', data: {} }),
     onretry: () => send({ type: 'retry', data: {} }),
-    onback: () => {
-      if (window.history.length > 1) window.history.back();
-      else void goto(resolve('/chat'));
-    },
+    // Always the chat's start screen, for the same reason a review always goes Home.
+    onback: () => void goto(resolve('/chat')),
     onopenEntry: (entryID) => void goto(resolve('/entry/[id]', { id: entryID })),
     // A chat has no card, so the card's handlers are not reachable from this screen.
     onedit: () => undefined,

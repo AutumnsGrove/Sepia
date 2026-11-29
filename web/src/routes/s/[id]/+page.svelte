@@ -250,10 +250,9 @@
       socket?.cancel(id);
       pending = pending.filter((message) => message.id !== id);
     },
-    onback: () => {
-      if (window.history.length > 1) window.history.back();
-      else void goto(resolve('/'));
-    },
+    // Always Home. The browser's back stack can be empty after a reload or a resumed app, or lead somewhere she did not
+    // come from, and an exit that changes with the history is the one she got stuck behind.
+    onback: () => void goto(resolve('/')),
     oneditSaved: () => {
       const entryID = session.savedEntryID;
       // resolve() builds the path and the base; the one-shot query is added to it.

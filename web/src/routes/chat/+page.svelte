@@ -216,7 +216,7 @@
   }
   .composer {
     position: sticky;
-    bottom: 0;
+    bottom: var(--nav-h, 0px);
     padding: 0.5rem 0 0.6rem;
     background: linear-gradient(to top, var(--bg) 70%, transparent);
   }

@@ -90,6 +90,15 @@ it.
 
 Not yet defined. This section is filled in on the first scan after the mockups exist.
 
+### Navigation
+
+A bar fixed to the bottom of every screen but the gallery leads to the four places: Home, Library, Drafts and Settings,
+always in that order and always labelled. It is drawn by `web/src/lib/components/NavBar.svelte`, and which screen belongs
+to which place is `web/src/lib/nav/places.ts`. A review in progress lights none of the four. Leaving a review or a chat
+never calls `history.back()`: a review goes Home and a chat goes to its start screen. The bar reserves its height as
+`--nav-h`, which full-height screens and sticky composers read. Issue #70 (the navigation half). The mockups still draw
+Home's old icon links until the visual slice rewrites them.
+
 ## 6. Do's and Don'ts
 
 ### Do:
