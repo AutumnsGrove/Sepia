@@ -63,8 +63,11 @@ test('home is a launcher, with the drafts first and the composer at the thumb', 
   await expect(page.getByText('Recent')).toBeVisible();
   await expect(page.getByRole('button', { name: /The Lantern Keeper/ }).first()).toBeVisible();
   await expect(page.getByLabel('Say what you thought')).toBeVisible();
-  // The drafts badge is a count and its name says what it counts.
-  await expect(page.getByRole('link', { name: /^Drafts\s*,\s*2 waiting$/ })).toBeVisible();
+  // The drafts badge is a count and its name says what it counts. The count arrives after hydration, so the name
+  // gains its number a beat after the link does: a busy runner failed this once looking for the finished name.
+  const draftsLink = page.getByRole('link', { name: /^Drafts\b/ });
+  await expect(draftsLink).toBeVisible();
+  await expect(draftsLink).toHaveAccessibleName(/^Drafts\s*,\s*2 waiting$/, { timeout: 15_000 });
 
   await noViolations(page);
   await shot(page, 'reading-home.png', { mask: [page.locator(ages)] });
