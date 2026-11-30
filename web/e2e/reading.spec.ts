@@ -97,6 +97,47 @@ test('resuming a draft returns to its card', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 2, name: 'Hollow Deep' })).toBeVisible();
 });
 
+/**
+ * A draft's card can be taller than the room left under it, and the bar is fixed to the bottom. The whole bottom block
+ * is pinned above the bar, the way the chat screens pin their composer, so it is there the moment the draft opens:
+ * unpinned it sits at the end of the content, underneath the bar on a phone, and only a scroll brings it out. Pinning
+ * the block rather than the composer alone is what keeps the Save row with it, so both edges are measured, at rest and
+ * after a scroll, because a block pinned to the wrong offset is only wrong once the page moves.
+ */
+test('a draft opens with its composer and Save above the bar, before any scrolling', async ({
+  page,
+}) => {
+  await openReading(page, '/');
+  // The row and its delete button both carry the title, so the row is the first of the two.
+  await page
+    .getByRole('button', { name: /Grey Harbour/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/s\/[^/]+$/);
+
+  const composer = page.getByLabel('Say what you thought');
+  const save = page.getByRole('button', { name: 'Save entry' });
+  const bar = page.getByRole('navigation', { name: 'Main' });
+
+  const pinned = async (when: string) => {
+    const box = await composer.boundingBox();
+    const row = await save.boundingBox();
+    const top = (await bar.boundingBox())?.y ?? 0;
+    expect(box, when).not.toBeNull();
+    expect(row, when).not.toBeNull();
+    // The composer clears the bar...
+    expect((box?.y ?? 0) + (box?.height ?? 0), when).toBeLessThanOrEqual(top);
+    // ...and the Save row is above the composer rather than behind it.
+    expect((row?.y ?? 0) + (row?.height ?? 0), when).toBeLessThanOrEqual(box?.y ?? 0);
+  };
+
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await pinned('at arrival');
+
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await pinned('scrolled to the end');
+});
+
 test('the library groups by month, filters by medium, and sorts', async ({ page }) => {
   await openReading(page, '/library');
 

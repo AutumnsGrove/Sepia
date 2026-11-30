@@ -100,8 +100,10 @@ A bar fixed to the bottom of every screen but the gallery leads to the four plac
 always in that order and always labelled. It is drawn by `web/src/lib/components/NavBar.svelte`, and which screen belongs
 to which place is `web/src/lib/nav/places.ts`. A review in progress lights none of the four. Leaving a review or a chat
 never calls `history.back()`: a review goes Home and a chat goes to its start screen. The bar reserves its height as
-`--nav-h`, which full-height screens and sticky composers read. Issue #70 (the navigation half). The mockups still draw
-Home's old icon links until the visual slice rewrites them.
+`--nav-h`, which full-height screens and sticky composers read. A review's bottom block is pinned above the bar as one
+piece, the way a chat screen pins its composer: the reason Save is off, Discard and Save, and the composer. A card taller
+than the room left for it would otherwise open with all three underneath the bar. Issue #70 (the navigation half). The
+mockups still draw Home's old icon links until the visual slice rewrites them.
 
 ## 6. Do's and Don'ts
 
