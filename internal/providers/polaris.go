@@ -17,6 +17,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -114,15 +115,25 @@ type Polaris struct {
 
 // NewPolaris builds the client from the same config the other providers take.
 func NewPolaris(cfg Config) *Polaris {
+	// Whether a test wrapped the transport, which withDefaults cannot tell once it has filled the field in.
+	injected := cfg.HTTPClient != nil
 	cfg = withDefaults(cfg)
 	p := &Polaris{deadline: cfg.PolarisDeadline}
 	if cfg.PolarisURL == "" {
 		return p
 	}
+	httpClient := cfg.HTTPClient
+	if !injected {
+		// No client timeout. A web lookup is several searches and a model turn, so PolarisDeadline is the bound, and a
+		// client Timeout wins over the context: the shared 10 s default made every slow real lookup fail as a timeout,
+		// which is the whole fallback not working. The redirect policy is kept, so a lookup cannot be walked off the
+		// host it was sent to.
+		httpClient = &http.Client{CheckRedirect: redirectPolicy(cfg)}
+	}
 	p.client = &client{
 		provider:  ProviderPolaris,
 		baseURL:   cfg.PolarisURL,
-		http:      cfg.HTTPClient,
+		http:      httpClient,
 		limiter:   &limiter{interval: 0}, // it is on the same board, so there is nobody to pace for
 		userAgent: cfg.UserAgent,
 	}

@@ -3,6 +3,7 @@ package providers
 import (
 	"context"
 	"errors"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -389,4 +390,57 @@ func FuzzParseWebAnswer(f *testing.F) {
 			}
 		}
 	})
+}
+
+// A real web lookup is several searches and a model turn, so the 90 s deadline is the bound and the shared default
+// client must not undercut it. It did: `withDefaults` builds a 10 s client, and a client Timeout wins over the
+// context, so every slow lookup failed as a timeout and the fallback did not work against a real Polaris.
+func TestPolarisIsBoundedByItsDeadlineNotTheSharedClient(t *testing.T) {
+	if PolarisDeadline <= DefaultHTTPTimeout {
+		t.Fatalf("PolarisDeadline (%s) is not longer than the shared client's timeout (%s)", PolarisDeadline, DefaultHTTPTimeout)
+	}
+
+	client := NewPolaris(Config{PolarisURL: "http://127.0.0.1:1"})
+	httpClient, ok := client.client.http.(*http.Client)
+	if !ok {
+		t.Fatalf("the client is a %T, want an *http.Client", client.client.http)
+	}
+	if httpClient.Timeout != 0 {
+		t.Errorf("client timeout is %s; the context deadline is what bounds a lookup", httpClient.Timeout)
+	}
+	if httpClient.CheckRedirect == nil {
+		t.Error("no redirect policy: a lookup could follow a redirect off the host it was sent to")
+	}
+
+	// An injected client is respected, which is how a test wraps the transport.
+	injected := &http.Client{}
+	with := NewPolaris(Config{PolarisURL: "http://127.0.0.1:1", HTTPClient: injected})
+	if with.client.http != injected {
+		t.Error("an injected client was replaced")
+	}
+}
+
+// The other half: a reply slower than the deadline is a timeout, and a reply inside it is not.
+func TestPolarisDeadlineIsTheOnlyTimeout(t *testing.T) {
+	rig := newPolarisRig(t, func(cfg *Config) { cfg.PolarisDeadline = 150 * time.Millisecond })
+	rig.fake.SetAnswer(world.PolarisAnswer{Answer: polarisFoundAnswer})
+
+	// A slow answer is still inside a 150 ms deadline when it takes 50 ms.
+	slowButInside := 50 * time.Millisecond
+	handler := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(slowButInside)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"thread_id":"t","answer":"{\"title\":\"The Lantern Keeper\",\"sources\":{\"title\":\"https://archive.example.test/x\"}}"}`))
+	}))
+	t.Cleanup(handler.Close)
+	inside := NewPolaris(Config{PolarisURL: handler.URL, PolarisDeadline: 2 * time.Second})
+	if _, err := inside.Ask(context.Background(), WebQuery{Medium: "film", Title: "The Lantern Keeper"}); err != nil {
+		t.Fatalf("a reply inside the deadline failed: %v", err)
+	}
+
+	// And the same reply past a short deadline is the typed timeout.
+	tight := NewPolaris(Config{PolarisURL: handler.URL, PolarisDeadline: 10 * time.Millisecond})
+	if _, err := tight.Ask(context.Background(), WebQuery{Medium: "film", Title: "The Lantern Keeper"}); Reason(err) != ReasonTimeout {
+		t.Fatalf("reason = %q, want %q", Reason(err), ReasonTimeout)
+	}
 }
