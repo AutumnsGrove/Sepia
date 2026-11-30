@@ -51,6 +51,15 @@ async function send(page: import('@playwright/test').Page, text: string) {
   await page.getByRole('button', { name: 'Send' }).click();
 }
 
+type LibraryItem = { id: string; answers?: { category?: string; values: string[] }[] };
+
+/** The library's rows as the API gives them, so a test can read its own entry's answers back. */
+async function library(page: import('@playwright/test').Page): Promise<LibraryItem[]> {
+  const resp = await page.request.get('/api/entries?limit=100');
+  const body = (await resp.json()) as { items: LibraryItem[] };
+  return body.items ?? [];
+}
+
 test.describe('logging a review', () => {
   test('goes from a split read to a saved entry', async ({ page }) => {
     await startEntry(page);
@@ -130,7 +139,11 @@ test.describe('logging a review', () => {
     await expect(page.getByText('Left out (1)')).toBeVisible();
 
     // A Describe pick is in the entry's answers, not silently dropped: the client's shape is the one the agent
-    // decodes. This is the regression test for the old `{tags}` payload.
+    // decodes. This is the regression test for the old `{tags}` payload. Which entry is answered here: another test
+    // on this stack saves a Lantern Keeper with the circled suggestion and no lived-in, and the list breaks the
+    // same-day tie on a generated id, so an entry identified by its answers is a coin flip. The rows that appear
+    // after this snapshot are the only candidates, and no other flow on this stack ever picks lived-in.
+    const before = new Set((await library(page)).map((item) => item.id));
     await save.click();
 
     // 6. Saved, quiet and final. The card is read-only and the session offers Edit and Log another.
@@ -138,25 +151,20 @@ test.describe('logging a review', () => {
     await expect(page.getByRole('button', { name: 'Log another' })).toBeVisible();
     await expect(page.getByLabel('Say what you thought')).toHaveCount(0);
 
-    // Poll rather than read once: the saved ack and the list can cross, and WebKit is where they did.
+    // Poll rather than read once: the saved ack and the list can cross, and WebKit is where they did. Every new row
+    // is read, not the first one: the save-to-poll stretch is milliseconds short of a second but it is not empty, and
+    // a neighbour's save landing inside it would otherwise be the entry this test describes.
     await expect
       .poll(
-        async () => {
-          const list = await page.request.get('/api/entries?limit=100');
-          const library = (await list.json()) as {
-            items: { answers: { category?: string; values: string[] }[] }[];
-          };
-          // Any entry with that answer, not items[0]: both browser projects log on this stack on the same day, and the
-          // list's order breaks that tie on a generated id, so a page of one could be the other project's entry.
-          return (
-            library.items
-              .flatMap((item) => item.answers ?? [])
-              .find((answer) => answer.category === 'setting')?.values ?? []
-          );
-        },
+        async () =>
+          (await library(page))
+            .filter((item) => !before.has(item.id))
+            .flatMap((item) => item.answers ?? [])
+            .filter((answer) => answer.category === 'setting')
+            .map((answer) => answer.values),
         { timeout: 10_000 },
       )
-      .toContain('lived_in');
+      .toContainEqual(expect.arrayContaining(['immersive', 'lived_in']));
   });
 
   test('the why sheet opens as a dialog from the card and from an activity row', async ({

@@ -2022,3 +2022,28 @@ each seen failing for its own reason first. The gallery has a new `screen-step-l
 webkit baselines for the states that changed were regenerated and looked at on a phone viewport, not only diffed.
 The live checks are Autumn's: replay the stuck session, tap Try again on its cap notice, and confirm Save comes
 back.
+
+## 2026-11-30, fix, the split-read test read the wrong entry
+
+`logging.spec.ts` went red on two Dependabot pull requests in a row, at the same line, with the same words:
+`expected "lived_in", received ["immersive"]`. Neither bump could reach it — one pins two action SHAs, the other
+moves Svelte and Vite by a patch — and the same commit passed on `main` and on the Go one. It was the test.
+
+The poll after Save asked the library for **any** entry with a `setting` answer. Three tests in this file log the
+same invented book on the same stack ("keeps a revision in editing mode after a refresh" saves one too, with the
+circled suggestion and no lived-in), both browser projects run the file in parallel, and the list breaks a
+same-day tie on a generated id. So "the first row with a setting answer" was a coin flip between her entry and
+the neighbour's, and a Dependabot branch had nothing to do with which way it landed. Dumping the stack's database
+after a passing run showed both rows, side by side: `["immersive","lived_in"]` superseded and current, and
+`["immersive"]` alone.
+
+The test now reads the library's ids before it taps Save, then reads every row that appeared after it and asks
+whether any carries her pick. The first version of this fix took the first new row instead, which the review caught:
+the snapshot and the poll are not adjacent, so a neighbour saving inside that stretch would be described instead.
+Every new row is read now, and no other flow on this stack ever picks lived-in, so a row holding it can only be
+hers. No app change: her pick was in her entry all along; the test was reading someone else's.
+
+**Checked.** With `--repeat-each=3` the old predicate failed 14 of 60 locally, every one at that line; the new one
+passed all six runs of the flow. The rest of the file was run on shifted ports, because a second checkout on this
+machine holds 18893-18896, and the one test that hardcodes the fault stack's port failed for that reason alone.
+The full suite is CI's.
