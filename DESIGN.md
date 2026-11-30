@@ -92,7 +92,8 @@ it.
 
 ## 5. Components
 
-Not yet defined. This section is filled in on the first scan after the mockups exist.
+Every component below is drawn in [`mockups/`](mockups) frame by frame, and the mockups now draw these, not an earlier
+shape of the app. Each one is sized for a 390px phone first.
 
 ### Navigation
 
@@ -100,10 +101,48 @@ A bar fixed to the bottom of every screen but the gallery leads to the four plac
 always in that order and always labelled. It is drawn by `web/src/lib/components/NavBar.svelte`, and which screen belongs
 to which place is `web/src/lib/nav/places.ts`. A review in progress lights none of the four. Leaving a review or a chat
 never calls `history.back()`: a review goes Home and a chat goes to its start screen. The bar reserves its height as
-`--nav-h`, which full-height screens and sticky composers read. A review's bottom block is pinned above the bar as one
-piece, the way a chat screen pins its composer: the reason Save is off, Discard and Save, and the composer. A card taller
-than the room left for it would otherwise open with all three underneath the bar. Issue #70 (the navigation half). The
-mockups still draw Home's old icon links until the visual slice rewrites them.
+`--nav-h`, which full-height screens and sticky composers read. Issue #70 (the navigation half).
+
+### A place and a deeper screen
+
+A place leads with its own name in Fraunces, left aligned, and carries no Back arrow: the bar is the way out, and there
+is nowhere to go back to that the bar does not already offer. That is Home, Library, Drafts and Settings.
+
+A deeper screen belongs to a place without being its page, and keeps its Back arrow and its centred title: an entry, an
+entry's versions, Deleted, the chat, and the settings subpages. The bar still lights the place it belongs to, which is
+`places.ts` and not the screen's own choice.
+
+A review in progress is the exception on both counts. It carries the way home as a chip, everything else behind a More
+menu, and lights nothing, because a bar that lit Home while she is in a review would say she is somewhere she is not.
+
+### The cover wall
+
+Her works as covers, drawn by `web/src/lib/components/CoverWall.svelte` with `Cover.svelte` for the picture. A cover with
+no image is the stand-in: a tinted block with the title set at its foot, the way a spine reads, never a gap and never an
+empty frame. The tile under it carries the title in Fraunces, the rating with its heart and star, and the shelf badge
+where the row mixes shelves.
+
+Two layouts, one component. On Home it is a `row`: it scrolls sideways and stops on a cover, so the next one is always
+partly in view and a thumb knows there is more. In the Library it is a `grid`: three to a row on a phone, wrapping.
+
+### The hero band
+
+A work opens on a tinted band across the top: the cover, the title in Fraunces, and the facts under it. The tint follows
+the medium, so the band and the stand-in cover agree. `.hero` is one class in `web/src/app.css`, shared by the card and
+by a saved entry, so the same work looks the same in both places.
+
+### A review's bottom block
+
+The reason Save is off, then Discard and Save, then the composer, pinned above the bar as one piece. It is sticky at
+`--nav-h` for the same reason the chat screens pin their composer: the bar is fixed, so anything left in the flow at the
+end of a tall card opens underneath it. It is pinned as one piece so the Save row cannot slide under the composer, and
+it is opaque so the card scrolls behind it rather than through it. Issue #77.
+
+### The composer
+
+The textarea and Send. No paperclip: a disabled control explained nothing, so it was removed (#15), and a screenshot
+currently has no way in. Send is off until there is something to send, and a disabled Send keeps its label and drops
+the accent rather than dimming.
 
 ## 6. Do's and Don'ts
 

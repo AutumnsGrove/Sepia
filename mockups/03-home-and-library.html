@@ -9,25 +9,20 @@
 <body>
 <main class="board">
   <h1>Home, drafts and library</h1>
-  <p class="lede">Home is a launcher, not a chat: the composer sits where the thumb is, and anything above it is one tap from where you left off. Reading happens on plain lists, with no cards and no clutter.</p>
+  <p class="lede">Home is a launcher, not a chat: the composer sits where the thumb is, and anything above it is one tap from where you left off. Reading happens on covers: a wall of them on Home, three to a row in the Library, and her own words under the one she opens.</p>
 
   <div class="row">
 
     <!-- 1: home -->
     <div class="step">
       <h2>1. Home</h2>
-      <p>The composer is the front door. Drafts that are waiting on you sit above recent entries.</p>
+      <p>The composer is the front door. The drafts waiting on you keep one framed panel, and everything she finished is a wall of covers that scrolls sideways, so the next one is always half in view.</p>
       <div class="phone">
-        <div class="topbar">
-          <div class="wordmark">Sepia</div>
-          <button class="iconbtn badge" aria-label="Drafts, 2 waiting"><svg><use href="#i-drafts"/></svg><i>2</i></button>
-          <button class="iconbtn" aria-label="Library"><svg><use href="#i-library"/></svg></button>
-          <button class="iconbtn" aria-label="Settings"><svg><use href="#i-settings"/></svg></button>
-        </div>
+        <div class="topbar place"><div class="wordmark">Sepia</div></div>
         <div class="scroll">
           <div class="sect">
             <p class="lbl">Waiting for you<a class="more" href="#">All drafts</a></p>
-            <ul class="list">
+            <ul class="list waitbox">
               <li><button class="ent d">
                 <span><p class="tt">The Bear</p><p class="st"><svg><use href="#i-dash"/></svg>Needs a rating</p></span>
                 <span class="age">2 h ago</span>
@@ -41,21 +36,26 @@
 
           <div class="sect">
             <p class="lbl">Recent<a class="more" href="#">Library</a></p>
-            <ul class="list">
-              <li><button class="ent"><span class="cover sand">DUNE</span><span><p class="tt">Dune</p><p class="mm">Book · 30 Oct</p></span><span class="rt"><svg><use href="#i-star"/></svg>4.5</span></button></li>
-              <li><button class="ent"><span class="cover slate">BLADE RUNNER</span><span><p class="tt">Blade Runner 2049</p><p class="mm">Film · 27 Oct</p></span><span class="rt"><span class="hrt"><svg><use href="#i-heart"/></svg></span><svg><use href="#i-star"/></svg>4.75</span></button></li>
-              <li><button class="ent"><span class="cover rust">HAMILTON</span><span><p class="tt">Hamilton</p><p class="mm">Theatre · 18 Oct</p></span><span class="rt"><span class="hrt"><svg><use href="#i-heart"/></svg></span><svg><use href="#i-star"/></svg>5</span></button></li>
-              <li><button class="ent"><span class="cover plum">HADES II</span><span><p class="tt">Hades II</p><p class="mm">Game · 12 Oct</p></span><span class="rt"><svg><use href="#i-star"/></svg>4.25</span></button></li>
-            </ul>
+            <div class="wall">
+              <button class="tile"><span class="cover sand">DUNE</span><span class="tt">Dune</span><span class="rt"><svg><use href="#i-star"/></svg>4.5</span></button>
+              <button class="tile"><span class="cover slate">BLADE RUNNER</span><span class="tt">Blade Runner 2049</span><span class="rt"><svg><use href="#i-heart"/></svg><svg><use href="#i-star"/></svg>4.75</span></button>
+              <button class="tile"><span class="cover rust">HAMILTON</span><span class="tt">Hamilton</span><span class="rt"><svg><use href="#i-heart"/></svg><svg><use href="#i-star"/></svg>5</span></button>
+              <button class="tile"><span class="cover plum">HADES II</span><span class="tt">Hades II</span><span class="rt"><svg><use href="#i-star"/></svg>4.25</span></button>
+            </div>
           </div>
         </div>
         <div class="composer">
           <div class="box">
-            <button class="attach" aria-label="Attach a screenshot"><svg><use href="#i-clip"/></svg></button>
             <textarea rows="1" placeholder="Say what you thought"></textarea>
             <button class="send" disabled aria-label="Send"><svg><use href="#i-send"/></svg></button>
           </div>
         </div>
+              <nav class="tabbar" aria-label="Main">
+          <a class="place" href="#" aria-current="page"><span class="glyph"><svg><use href="#i-home"/></svg></span><span>Home</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-library"/></svg></span><span>Library</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-layers"/></svg><i class="badge">2</i></span><span>Drafts</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-sliders"/></svg></span><span>Settings</span></a>
+        </nav>
       </div>
     </div>
 
@@ -64,12 +64,7 @@
       <h2>2. First run</h2>
       <p>An empty library is a question, not an error: the heading, one line of explanation and the composer. No invented sentences to tap, because a suggested review puts words in your mouth.</p>
       <div class="phone">
-        <div class="topbar">
-          <div class="wordmark">Sepia</div>
-          <button class="iconbtn" aria-label="Drafts"><svg><use href="#i-drafts"/></svg></button>
-          <button class="iconbtn" aria-label="Library"><svg><use href="#i-library"/></svg></button>
-          <button class="iconbtn" aria-label="Settings"><svg><use href="#i-settings"/></svg></button>
-        </div>
+        <div class="topbar place"><div class="wordmark">Sepia</div></div>
         <div class="scroll">
           <div class="empty">
             <h2>Finished something?</h2>
@@ -78,11 +73,16 @@
         </div>
         <div class="composer">
           <div class="box">
-            <button class="attach" aria-label="Attach a screenshot"><svg><use href="#i-clip"/></svg></button>
             <textarea rows="1" placeholder="Say what you thought"></textarea>
             <button class="send" disabled aria-label="Send"><svg><use href="#i-send"/></svg></button>
           </div>
         </div>
+              <nav class="tabbar" aria-label="Main">
+          <a class="place" href="#" aria-current="page"><span class="glyph"><svg><use href="#i-home"/></svg></span><span>Home</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-library"/></svg></span><span>Library</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-layers"/></svg><i class="badge">2</i></span><span>Drafts</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-sliders"/></svg></span><span>Settings</span></a>
+        </nav>
       </div>
     </div>
 
@@ -91,11 +91,7 @@
       <h2>3. Drafts</h2>
       <p>Each row says exactly what it is waiting for. Drafts never expire, so nothing is lost.</p>
       <div class="phone">
-        <div class="topbar">
-          <button class="iconbtn" aria-label="Back"><svg><use href="#i-back"/></svg></button>
-          <div class="t">Drafts</div>
-          <button class="iconbtn" aria-label="More"><svg><use href="#i-more"/></svg></button>
-        </div>
+        <div class="topbar place"><div class="t">Drafts</div></div>
         <div class="scroll">
           <ul class="list">
             <li><button class="ent d">
@@ -112,19 +108,21 @@
             </button></li>
           </ul>
         </div>
+              <nav class="tabbar" aria-label="Main">
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-home"/></svg></span><span>Home</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-library"/></svg></span><span>Library</span></a>
+          <a class="place" href="#" aria-current="page"><span class="glyph"><svg><use href="#i-layers"/></svg><i class="badge">2</i></span><span>Drafts</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-sliders"/></svg></span><span>Settings</span></a>
+        </nav>
       </div>
     </div>
 
     <!-- 4: library, finished shelf -->
     <div class="step">
       <h2>4. Library: Finished</h2>
-      <p>Three shelves, side by side as tabs, each with its own count. Finished opens first and is the library as it was: grouped by the month she finished, newest first or highest rated.</p>
+      <p>Three shelves, side by side as tabs, each with its own count. Finished opens first: grouped by the month she finished and drawn as covers three to a row, with the rating under each one. Newest first or highest rated.</p>
       <div class="phone">
-        <div class="topbar">
-          <button class="iconbtn" aria-label="Back"><svg><use href="#i-back"/></svg></button>
-          <div class="t">Library</div>
-          <button class="iconbtn" aria-label="Ask your library"><svg><use href="#i-chat"/></svg></button>
-        </div>
+        <div class="topbar place"><div class="t">Library</div><div class="acts"><button class="iconbtn" aria-label="Ask your library"><svg><use href="#i-chat"/></svg></button></div></div>
         <div class="scroll">
           <label class="search"><svg><use href="#i-search"/></svg><input placeholder="Search titles and your words" aria-label="Search"></label>
           <div class="tabs shelves" role="tablist" aria-label="Shelf" data-tabsrow>
@@ -162,6 +160,12 @@
             <li><button class="ent"><span class="cover green">NIGHT CIRCUS</span><span><p class="tt">The Night Circus</p><p class="mm">Book · 12 Mar · <span class="tag i" style="vertical-align:baseline"><svg class="mk" style="width:12px;height:12px"><use href="#i-img"/></svg><span>Imported</span></span></p></span><span class="rt"><svg><use href="#i-star"/></svg>4</span></button></li>
           </ul>
         </div>
+              <nav class="tabbar" aria-label="Main">
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-home"/></svg></span><span>Home</span></a>
+          <a class="place" href="#" aria-current="page"><span class="glyph"><svg><use href="#i-library"/></svg></span><span>Library</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-layers"/></svg><i class="badge">2</i></span><span>Drafts</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-sliders"/></svg></span><span>Settings</span></a>
+        </nav>
       </div>
     </div>
 
@@ -170,11 +174,7 @@
       <h2>5. Library: Didn't finish</h2>
       <p>Same month groups, by the month she stopped. No stars and no sort link: there is nothing to rank, so the order is stated instead. Her own "how far" line is the second line, and a row without one has no second line.</p>
       <div class="phone">
-        <div class="topbar">
-          <button class="iconbtn" aria-label="Back"><svg><use href="#i-back"/></svg></button>
-          <div class="t">Library</div>
-          <button class="iconbtn" aria-label="Ask your library"><svg><use href="#i-chat"/></svg></button>
-        </div>
+        <div class="topbar place"><div class="t">Library</div><div class="acts"><button class="iconbtn" aria-label="Ask your library"><svg><use href="#i-chat"/></svg></button></div></div>
         <div class="scroll">
           <label class="search"><svg><use href="#i-search"/></svg><input placeholder="Search titles and your words" aria-label="Search"></label>
           <div class="tabs shelves" role="tablist" aria-label="Shelf" data-tabsrow>
@@ -208,6 +208,12 @@
             <li><button class="ent nr"><span class="cover rust">MIDDLEMARCH</span><span><p class="tt">Middlemarch</p><p class="mm">Book · stopped 8 Jun 2025</p><p class="hw">&ldquo;two chapters, the prose lost me&rdquo;</p></span></button></li>
           </ul>
         </div>
+              <nav class="tabbar" aria-label="Main">
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-home"/></svg></span><span>Home</span></a>
+          <a class="place" href="#" aria-current="page"><span class="glyph"><svg><use href="#i-library"/></svg></span><span>Library</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-layers"/></svg><i class="badge">2</i></span><span>Drafts</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-sliders"/></svg></span><span>Settings</span></a>
+        </nav>
       </div>
     </div>
 
@@ -216,11 +222,7 @@
       <h2>6. Library: Wanted</h2>
       <p>No review, so a plain list: no month headings, no stars, no date to invent. The creator stands where the date would, because it helps you pick. Newest addition first, stated.</p>
       <div class="phone">
-        <div class="topbar">
-          <button class="iconbtn" aria-label="Back"><svg><use href="#i-back"/></svg></button>
-          <div class="t">Library</div>
-          <button class="iconbtn" aria-label="Ask your library"><svg><use href="#i-chat"/></svg></button>
-        </div>
+        <div class="topbar place"><div class="t">Library</div><div class="acts"><button class="iconbtn" aria-label="Ask your library"><svg><use href="#i-chat"/></svg></button></div></div>
         <div class="scroll">
           <label class="search"><svg><use href="#i-search"/></svg><input placeholder="Search titles and your words" aria-label="Search"></label>
           <div class="tabs shelves" role="tablist" aria-label="Shelf" data-tabsrow>
@@ -248,6 +250,12 @@
             <li><button class="ent nr"><span class="cover ink">THE DISPOSSESSED</span><span><p class="tt">The Dispossessed</p><p class="mm">Book · Ursula K. Le Guin</p></span></button></li>
           </ul>
         </div>
+              <nav class="tabbar" aria-label="Main">
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-home"/></svg></span><span>Home</span></a>
+          <a class="place" href="#" aria-current="page"><span class="glyph"><svg><use href="#i-library"/></svg></span><span>Library</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-layers"/></svg><i class="badge">2</i></span><span>Drafts</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-sliders"/></svg></span><span>Settings</span></a>
+        </nav>
       </div>
     </div>
 
@@ -256,11 +264,7 @@
       <h2>7. Empty shelves</h2>
       <p>Each shelf says what it is for in one sentence and offers the one thing that fills it. The tab still shows 0, so the count never disappears and shifts the tabs about.</p>
       <div class="phone">
-        <div class="topbar">
-          <button class="iconbtn" aria-label="Back"><svg><use href="#i-back"/></svg></button>
-          <div class="t">Library</div>
-          <button class="iconbtn" aria-label="Ask your library"><svg><use href="#i-chat"/></svg></button>
-        </div>
+        <div class="topbar place"><div class="t">Library</div><div class="acts"><button class="iconbtn" aria-label="Ask your library"><svg><use href="#i-chat"/></svg></button></div></div>
         <div class="scroll">
           <label class="search"><svg><use href="#i-search"/></svg><input placeholder="Search titles and your words" aria-label="Search"></label>
           <div class="tabs shelves" role="tablist" aria-label="Shelf" data-tabsrow>
@@ -274,6 +278,12 @@
             <button class="btn primary">Log something</button>
           </div>
         </div>
+              <nav class="tabbar" aria-label="Main">
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-home"/></svg></span><span>Home</span></a>
+          <a class="place" href="#" aria-current="page"><span class="glyph"><svg><use href="#i-library"/></svg></span><span>Library</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-layers"/></svg><i class="badge">2</i></span><span>Drafts</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-sliders"/></svg></span><span>Settings</span></a>
+        </nav>
       </div>
     </div>
 
@@ -282,11 +292,7 @@
       <h2>8. Empty wanted shelf</h2>
       <p>The same shape, in the wanted list's own words. The button is the way in: say what you mean to read, watch or play.</p>
       <div class="phone">
-        <div class="topbar">
-          <button class="iconbtn" aria-label="Back"><svg><use href="#i-back"/></svg></button>
-          <div class="t">Library</div>
-          <button class="iconbtn" aria-label="Ask your library"><svg><use href="#i-chat"/></svg></button>
-        </div>
+        <div class="topbar place"><div class="t">Library</div><div class="acts"><button class="iconbtn" aria-label="Ask your library"><svg><use href="#i-chat"/></svg></button></div></div>
         <div class="scroll">
           <label class="search"><svg><use href="#i-search"/></svg><input placeholder="Search titles and your words" aria-label="Search"></label>
           <div class="tabs shelves" role="tablist" aria-label="Shelf" data-tabsrow>
@@ -300,6 +306,12 @@
             <button class="btn primary">Add something</button>
           </div>
         </div>
+              <nav class="tabbar" aria-label="Main">
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-home"/></svg></span><span>Home</span></a>
+          <a class="place" href="#" aria-current="page"><span class="glyph"><svg><use href="#i-library"/></svg></span><span>Library</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-layers"/></svg><i class="badge">2</i></span><span>Drafts</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-sliders"/></svg></span><span>Settings</span></a>
+        </nav>
       </div>
     </div>
 
@@ -308,11 +320,7 @@
       <h2>9. Searching your words</h2>
       <p>Search spans the finished and stopped shelves, because both hold words. A stopped row names its shelf where the stars would be. A wanted work has no words, so it is found by title only and is not part of a "mentions" count.</p>
       <div class="phone">
-        <div class="topbar">
-          <button class="iconbtn" aria-label="Back"><svg><use href="#i-back"/></svg></button>
-          <div class="t">Library</div>
-          <button class="iconbtn" aria-label="Ask your library"><svg><use href="#i-chat"/></svg></button>
-        </div>
+        <div class="topbar place"><div class="t">Library</div><div class="acts"><button class="iconbtn" aria-label="Ask your library"><svg><use href="#i-chat"/></svg></button></div></div>
         <div class="scroll">
           <label class="search"><svg><use href="#i-search"/></svg><input value="slow" aria-label="Search"><button class="iconbtn" style="width:36px;height:36px;margin-right:-.5rem" aria-label="Clear"><svg><use href="#i-x"/></svg></button></label>
           <div class="toolrow" style="margin-top:.9rem"><span>4 entries mention &ldquo;slow&rdquo;</span><span class="fixed"><svg><use href="#i-sort"/></svg>Best match</span></div>
@@ -323,6 +331,12 @@
             <li><button class="ent"><span class="cover rust">MIDDLEMARCH</span><span><p class="tt">Middlemarch</p><p class="mm">Book · stopped 8 Jun 2025</p><p class="sn">&hellip;so <mark class="m">slow</mark> I put it down after two chapters</p></span><span class="bdg">Didn't finish</span></button></li>
           </ul>
         </div>
+              <nav class="tabbar" aria-label="Main">
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-home"/></svg></span><span>Home</span></a>
+          <a class="place" href="#" aria-current="page"><span class="glyph"><svg><use href="#i-library"/></svg></span><span>Library</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-layers"/></svg><i class="badge">2</i></span><span>Drafts</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-sliders"/></svg></span><span>Settings</span></a>
+        </nav>
       </div>
     </div>
 
