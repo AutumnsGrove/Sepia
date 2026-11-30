@@ -95,6 +95,11 @@ One mechanism for every question the service asks me. `interaction_request.kind`
 | `lookup_failed` | A metadata service errored, timed out or found nothing | `service`, `reason`, `can_ask_polaris` | `retry`, `ask_polaris` or `log_without_details` |
 | `edit_entry` | The library chat understood a change to an entry, and nothing is written until I confirm it | `entry_id`, `title`, `base_version`, `summary`, and `changes[]` of `{field, label, before, after}` | `confirm` or `cancel`. See section 4a |
 
+`can_ask_polaris` is true only when a Polaris is configured *and* the failed call was not itself a web lookup, so the
+card never offers the choice that just failed. `ask_polaris` runs `lookup_web` inside the same turn: what comes back
+lands on the card as one unverified source with its pages, and waits for the same accept tap as any other web field.
+`log_without_details` builds a manual work, which is editable later and is never marked verified.
+
 The `hint` on a single question is the suggested answer: shown as a tappable hint, **never pre-selected**. A Describe `suggestion` is different: it is circled and counts as picked until I tap it off. `/api/sessions/{id}/answers` replaces those picks while the card is a draft; the old answer rows are kept and marked superseded.
 
 ### 4a. The library chat

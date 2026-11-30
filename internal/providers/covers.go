@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"image"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -70,12 +71,9 @@ func (f *Finder) Cover(ctx context.Context, provider, id, coverURL string) (Cove
 	if cover, ok := f.freshCover(provider, id); ok {
 		return cover, nil
 	}
-	if strings.TrimSpace(coverURL) == "" {
-		return Cover{}, &Error{Provider: provider, Op: "cover", Reason: ReasonNotFound, Err: errors.New("no cover")}
-	}
-	parsed, err := url.Parse(coverURL)
-	if err != nil || parsed.Host == "" {
-		return Cover{}, &Error{Provider: provider, Op: "cover", Reason: ReasonUnavailable, Err: errors.New("cover URL is not a URL")}
+	parsed, err := coverURLOf(provider, coverURL)
+	if err != nil {
+		return Cover{}, err
 	}
 	if !f.coverOriginAllowed(parsed) {
 		return Cover{}, &Error{
@@ -83,7 +81,93 @@ func (f *Finder) Cover(ctx context.Context, provider, id, coverURL string) (Cove
 			Err: fmt.Errorf("cover origin %q is not one the config names", parsed.Scheme+"://"+parsed.Host),
 		}
 	}
+	return f.downloadCover(ctx, provider, id, parsed)
+}
 
+// WebCover stores a cover a web answer offered, which is the one cover whose origin the config cannot name in advance.
+//
+// It is the same download, limits and freshness rule as Cover, with a stricter URL rule instead of an origin
+// allow-list: https only, no credentials in the URL, and a host that resolves to a public address. The point is that a
+// web answer is untrusted text, so an answer that suggests http://192.168.1.1/ cannot make the board fetch its router's
+// admin page. Config.WebCoverAllowPrivate turns the address check off for the world's loopback fake and for sepia-dev;
+// nothing else sets it.
+func (f *Finder) WebCover(ctx context.Context, coverURL string) (Cover, error) {
+	parsed, err := coverURLOf(ProviderPolaris, coverURL)
+	if err != nil {
+		return Cover{}, err
+	}
+	// https is the rule. The test/dev escape hatch also takes plain http, because the world's fake is a plain-http
+	// listener; nothing in a deployment sets it.
+	if parsed.Scheme != "https" && (!f.webCoverPrivate || parsed.Scheme != "http") {
+		return Cover{}, &Error{
+			Provider: ProviderPolaris, Op: "cover", Reason: ReasonUnauthorized,
+			Err: fmt.Errorf("a web cover is https only, not %q", parsed.Scheme),
+		}
+	}
+	if parsed.User != nil {
+		return Cover{}, &Error{
+			Provider: ProviderPolaris, Op: "cover", Reason: ReasonUnauthorized,
+			Err: errors.New("a web cover URL carries credentials"),
+		}
+	}
+	if !f.webCoverPrivate && !isPublicHost(parsed.Hostname()) {
+		return Cover{}, &Error{
+			Provider: ProviderPolaris, Op: "cover", Reason: ReasonUnauthorized,
+			Err: fmt.Errorf("host %q is not a public address", parsed.Hostname()),
+		}
+	}
+	// The stored name is a hash of the source URL, exactly like a candidate thumb: a web answer could otherwise name
+	// a new file for every title it invented, and nothing in the tree evicts those.
+	key := thumbKey(coverURL)
+	if cover, ok := f.freshCover(ProviderPolaris, key); ok {
+		return cover, nil
+	}
+	return f.downloadCover(ctx, ProviderPolaris, key, parsed)
+}
+
+// isPublicHost reports whether a hostname is a public name or address, which is the only thing a web cover may come
+// from. A web answer is untrusted text, so "http://192.168.1.1/admin" has to be refused before it is dialled: an
+// internal address is not a poster, and the board can reach plenty of them.
+//
+// The check is on the URL's own host. A name that resolves to a private address at dial time (a hostile or careless
+// resolver) is not caught here; on this board the resolver is the one the operating system was given, and the cost of
+// catching that case is a second resolution and a dial hook that no test can reach without a fake DNS server. It is
+// written down rather than pretended away.
+func isPublicHost(host string) bool {
+	if host == "" {
+		return false
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.IsGlobalUnicast() && !ip.IsPrivate() && !ip.IsLoopback() &&
+			!ip.IsLinkLocalUnicast() && !ip.IsLinkLocalMulticast() && !ip.IsUnspecified()
+	}
+	name := strings.ToLower(strings.TrimSuffix(host, "."))
+	if !strings.Contains(name, ".") {
+		// A single label is a machine on the local network, never a web host.
+		return false
+	}
+	for _, suffix := range []string{".local", ".localhost", ".internal", ".lan", ".home", ".home.arpa", ".intranet"} {
+		if strings.HasSuffix(name, suffix) {
+			return false
+		}
+	}
+	return true
+}
+
+// coverURLOf parses a cover URL and refuses an absent one.
+func coverURLOf(provider, coverURL string) (*url.URL, error) {
+	if strings.TrimSpace(coverURL) == "" {
+		return nil, &Error{Provider: provider, Op: "cover", Reason: ReasonNotFound, Err: errors.New("no cover")}
+	}
+	parsed, err := url.Parse(coverURL)
+	if err != nil || parsed.Host == "" {
+		return nil, &Error{Provider: provider, Op: "cover", Reason: ReasonUnavailable, Err: errors.New("cover URL is not a URL")}
+	}
+	return parsed, nil
+}
+
+// downloadCover is the one download path: request, content type, size cap, dimension cap, and an atomic write.
+func (f *Finder) downloadCover(ctx context.Context, provider, id string, parsed *url.URL) (Cover, error) {
 	if waitErr := f.covers.limiter.wait(ctx); waitErr != nil {
 		return Cover{}, f.covers.failure(ctx, "cover", waitErr)
 	}

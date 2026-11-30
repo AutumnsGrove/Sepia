@@ -392,7 +392,7 @@
           <Globe size={16} aria-hidden="true" /> Ask Polaris
         </Button>
       {/if}
-      <Button variant="ghost" {disabled} onclick={() => onanswer({ value: 'log_without' })}>
+      <Button variant="ghost" {disabled} onclick={() => onanswer({ value: 'log_without_details' })}>
         <ScanText size={16} aria-hidden="true" /> Log without details
       </Button>
     </div>

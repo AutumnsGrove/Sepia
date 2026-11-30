@@ -43,6 +43,9 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, assets fs.F
 	finder := providers.NewFinder(providers.Config{
 		TMDBKey: cfg.TMDBKey, DataDir: cfg.DataDir, Clock: clockFunc(db.Now),
 		UserAgent: "sepia (Sepia, a private review journal)",
+		// Empty is off, which is the normal state on a machine without Polaris (docs/BUILD.md invariant 13). A
+		// configured one is reached on loopback, because Polaris has no auth of its own.
+		PolarisURL: cfg.PolarisURL,
 	})
 
 	set, err := banks.LoadDir(filepath.Join(cfg.ConfigDir, "questions"))

@@ -188,6 +188,12 @@ type Finder struct {
 	covers *client
 	// coverOrigins is where a cover may come from: the scheme, host and port of each configured cover base.
 	coverOrigins []string
+	// polaris is the web fallback. It is built even when it is off, so the agent can ask whether it is set up
+	// without a nil check, and a lookup answers a typed off instead of a panic.
+	polaris *Polaris
+	// webCoverPrivate turns off the public-address rule for a web cover, so the world's loopback fake can serve one.
+	// It is for tests and sepia-dev only, and it is off in every real deployment.
+	webCoverPrivate bool
 }
 
 // Config wires the clients. Every URL has a default, so a test only overrides the ones the world serves.
@@ -216,6 +222,16 @@ type Config struct {
 	// a test sets a negative value to disable pacing.
 	TMDBCallInterval        time.Duration
 	OpenLibraryCallInterval time.Duration
+	// PolarisURL enables web lookups through the colocated Polaris, e.g. http://127.0.0.1:8899. Empty is the
+	// normal "not set up" state: a lookup then answers a typed off, and the card still logs the review without
+	// details (docs/BUILD.md invariant 13). It must be a loopback address; Polaris has no auth of its own.
+	PolarisURL string
+	// PolarisDeadline bounds one ask. Zero gets PolarisDeadline.
+	PolarisDeadline time.Duration
+	// WebCoverAllowPrivate lets a web cover come from a loopback or private address, which only a test or sepia-dev
+	// needs: its Polaris fake is on 127.0.0.1. Never set in a deployment, where a web answer naming an internal
+	// address must not make the board fetch it.
+	WebCoverAllowPrivate bool
 }
 
 // HTTPDoer is the slice of http.Client this package uses, so a test can wrap it without a network.
@@ -227,11 +243,12 @@ type HTTPDoer interface {
 func NewFinder(cfg Config) *Finder {
 	cfg = withDefaults(cfg)
 	f := &Finder{
-		fetchers:     map[string]Fetcher{},
-		cache:        newCache(cfg.CacheTTL, cfg.Clock),
-		clock:        cfg.Clock,
-		dataDir:      cfg.DataDir,
-		coverOrigins: coverOriginsFrom(cfg.TMDBCoverBase, cfg.OpenLibraryCoverBase),
+		fetchers:        map[string]Fetcher{},
+		cache:           newCache(cfg.CacheTTL, cfg.Clock),
+		clock:           cfg.Clock,
+		dataDir:         cfg.DataDir,
+		coverOrigins:    coverOriginsFrom(cfg.TMDBCoverBase, cfg.OpenLibraryCoverBase),
+		webCoverPrivate: cfg.WebCoverAllowPrivate,
 		covers: &client{
 			provider:  "covers",
 			http:      cfg.HTTPClient,
@@ -248,8 +265,15 @@ func NewFinder(cfg Config) *Finder {
 	ol := NewOpenLibrary(cfg)
 	f.searchers = append(f.searchers, ol)
 	f.fetchers[ol.Name()] = ol
+
+	// Polaris is a source, not a finder: it is never picked by medium, it is asked when the APIs came back empty
+	// or broke. It is still built here so the agent has one place to reach it.
+	f.polaris = NewPolaris(cfg)
 	return f
 }
+
+// Web is the web-lookup client. It is never nil: an off Polaris answers a typed off.
+func (f *Finder) Web() *Polaris { return f.polaris }
 
 // Lookup finds candidates for a query, ranking them and returning at most five. The zero-medium case is an error,
 // not an empty list: "I could not look" and "I found nothing" are different results (docs/STANDARDS.md 3.3).
@@ -392,6 +416,9 @@ func withDefaults(cfg Config) Config {
 	}
 	if cfg.UserAgent == "" {
 		cfg.UserAgent = DefaultUserAgent
+	}
+	if cfg.PolarisDeadline == 0 {
+		cfg.PolarisDeadline = PolarisDeadline
 	}
 	return cfg
 }

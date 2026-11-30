@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -65,6 +66,10 @@ type Config struct {
 	// Empty is a bare deployment: there is no watcher to signal, and the panel says so rather than pointing at a
 	// directory nobody mounted. It is set by docker-compose.yml to /update-signal.
 	UpdateDir string
+	// PolarisURL is the colocated Polaris's ask endpoint, e.g. http://127.0.0.1:8899. Empty means web lookups are
+	// off, which is the normal state and never an error: a lookup answers a typed off and the card still logs the
+	// review without details (docs/BUILD.md invariant 13). It is always loopback, because Polaris has no auth.
+	PolarisURL string
 }
 
 // Deployment names the shape this process is installed in, for GET /api/version. A shared signal directory is
@@ -81,6 +86,7 @@ func (c Config) Deployment() string {
 var knownKeys = []string{
 	"SEPIA_ADDR", "SEPIA_ALLOWED_HOSTS", "SEPIA_DEV", "SEPIA_DATA_DIR", "SEPIA_CONFIG_DIR",
 	"SEPIA_TMDB_API_KEY", "SEPIA_OPENROUTER_API_KEY", "SEPIA_MODEL", "SEPIA_UPDATE_DIR",
+	"SEPIA_POLARIS_URL",
 }
 
 // Load reads settings from environ, in os.Environ() form. Passing the environment in rather than calling
@@ -177,6 +183,14 @@ func Load(environ []string) (Config, error) {
 		cfg.Model = v
 	}
 
+	if v, ok := values["SEPIA_POLARIS_URL"]; ok {
+		polaris, err := validatePolarisURL(v)
+		if err != nil {
+			return Config{}, err
+		}
+		cfg.PolarisURL = polaris
+	}
+
 	if v, ok := values["SEPIA_DEV"]; ok {
 		dev, err := strconv.ParseBool(v)
 		if err != nil {
@@ -260,6 +274,57 @@ func validateAddr(addr string) error {
 		return fmt.Errorf("config: SEPIA_ADDR=%q is not loopback; Sepia is loopback only", addr)
 	}
 	return nil
+}
+
+// validatePolarisURL refuses anything that is not a loopback HTTP endpoint.
+//
+// Polaris has no authentication of its own and publishes loopback-only for that reason, so a configuration that
+// pointed Sepia at a public one would be a typo with a proxy behind it. A trailing slash is normalised away; a path,
+// a query, a fragment or credentials in the URL are refused rather than quietly ignored, because each of them means
+// the person who wrote it expected something different from what will happen.
+func validatePolarisURL(raw string) (string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		// Empty is off, exactly like a missing TMDB key: the compose file passes every key through, and a key
+		// that is present but blank means "not set up on this machine" (docs/BUILD.md invariant 13).
+		return "", nil
+	}
+	if strings.ContainsAny(trimmed, "\n\r\x00") {
+		return "", fmt.Errorf("config: SEPIA_POLARIS_URL=%q carries a control character", raw)
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil {
+		return "", fmt.Errorf("config: SEPIA_POLARIS_URL=%q is not a URL: %w", raw, err)
+	}
+	switch strings.ToLower(parsed.Scheme) {
+	case "http", "https":
+	default:
+		return "", fmt.Errorf("config: SEPIA_POLARIS_URL=%q is not an http or https URL", raw)
+	}
+	if parsed.User != nil {
+		return "", fmt.Errorf("config: SEPIA_POLARIS_URL=%q carries credentials; Polaris has no login", raw)
+	}
+	if parsed.RawQuery != "" || parsed.Fragment != "" {
+		return "", fmt.Errorf("config: SEPIA_POLARIS_URL=%q carries a query or fragment, which is not part of an origin", raw)
+	}
+	if path := strings.TrimSuffix(parsed.Path, "/"); path != "" {
+		return "", fmt.Errorf("config: SEPIA_POLARIS_URL=%q has a path; give the origin only, e.g. http://127.0.0.1:8899", raw)
+	}
+	host, port, err := net.SplitHostPort(parsed.Host)
+	if err != nil || port == "" {
+		return "", fmt.Errorf("config: SEPIA_POLARIS_URL=%q is not host:port", raw)
+	}
+	if host == "" || host == "0.0.0.0" || host == "::" {
+		return "", fmt.Errorf("config: SEPIA_POLARIS_URL=%q is every interface; Sepia reaches Polaris on loopback", raw)
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		if !ip.IsLoopback() {
+			return "", fmt.Errorf("config: SEPIA_POLARIS_URL=%q is not loopback; Polaris has no auth of its own", raw)
+		}
+	} else if !strings.EqualFold(host, "localhost") {
+		return "", fmt.Errorf("config: SEPIA_POLARIS_URL=%q is not loopback; Polaris has no auth of its own", raw)
+	}
+	return parsed.Scheme + "://" + parsed.Host, nil
 }
 
 func parseHosts(raw string) ([]string, error) {

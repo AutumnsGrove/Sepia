@@ -34,6 +34,10 @@ services:
       SEPIA_UPDATE_DIR: /update-signal
       SEPIA_TMDB_API_KEY: ${SEPIA_TMDB_API_KEY:-}
       SEPIA_OPENROUTER_API_KEY: ${SEPIA_OPENROUTER_API_KEY:-}
+      # The colocated Polaris, on the host's loopback because this container shares the host's network. It is the
+      # default on the potato, where Polaris is installed; unset it on a machine without one and the app answers
+      # "web lookups are off" instead of failing a turn (docs/spikes/01.3-polaris.md).
+      SEPIA_POLARIS_URL: ${SEPIA_POLARIS_URL:-http://127.0.0.1:8899}
     volumes:
       # SQLite, covers and exports. The only writable tree inside the container.
       - ./data:/data

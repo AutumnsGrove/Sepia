@@ -304,3 +304,75 @@ func TestAThumbIsStoredByItsSource(t *testing.T) {
 		t.Errorf("thumb key %q is not a bare file name", first)
 	}
 }
+
+// A web cover is the one cover whose host the config cannot name in advance, so it is guarded by address instead of
+// by origin: https, public, no credentials. The loopback fake needs the test-only escape hatch.
+func TestWebCoverStoresAndReuses(t *testing.T) {
+	rig := newCoverRig(t, func(cfg *Config, _ *world.Service) { cfg.WebCoverAllowPrivate = true })
+	url := rig.srv.URL() + "/cover.png"
+
+	cover, err := rig.finder.WebCover(context.Background(), url)
+	if err != nil {
+		t.Fatalf("WebCover: %v", err)
+	}
+	if cover.Bytes == 0 {
+		t.Fatalf("stored cover has %d bytes", cover.Bytes)
+	}
+	if _, statErr := os.Stat(filepath.Join(rig.cfg.DataDir, cover.Path)); statErr != nil {
+		t.Fatalf("cover is not on disk: %v", statErr)
+	}
+
+	// A second ask inside the freshness window is served from disk, and the name is the source's hash, not the title's.
+	if rig.srv.Calls("/cover.png") != 1 {
+		t.Fatalf("the fake served %d covers, want one", rig.srv.Calls("/cover.png"))
+	}
+	again, err := rig.finder.WebCover(context.Background(), url)
+	if err != nil {
+		t.Fatalf("second WebCover: %v", err)
+	}
+	if again.Path != cover.Path {
+		t.Errorf("second cover is %q, want the stored %q", again.Path, cover.Path)
+	}
+	if want := thumbKey(url); !strings.Contains(cover.Path, want) {
+		t.Errorf("stored name %q does not carry the source hash %q", cover.Path, want)
+	}
+}
+
+func TestWebCoverRefusesWhatItCannotTrust(t *testing.T) {
+	cases := map[string]string{
+		"not https":       "http://example.test/cover.jpg",
+		"loopback":        "https://127.0.0.1/cover.jpg",
+		"private address": "https://192.168.1.10/cover.jpg",
+		"single label":    "https://nas/cover.jpg",
+		"a .local name":   "https://printer.local/cover.jpg",
+		"credentials":     "https://user:pass@example.test/cover.jpg",
+		"not a URL":       "/cover.jpg",
+		"simply absent":   "",
+	}
+	for name, url := range cases {
+		t.Run(name, func(t *testing.T) {
+			rig := newCoverRig(t, nil)
+			if _, err := rig.finder.WebCover(context.Background(), url); err == nil {
+				t.Fatalf("WebCover(%q) succeeded, want a refusal", url)
+			}
+		})
+	}
+}
+
+func TestWebCoverFailures(t *testing.T) {
+	rig := newCoverRig(t, func(cfg *Config, _ *world.Service) { cfg.WebCoverAllowPrivate = true })
+	cases := map[string]world.Fault{
+		"not found":   world.FaultNotFound,
+		"unavailable": world.FaultError,
+		"malformed":   world.FaultMalformed,
+	}
+	for name, fault := range cases {
+		t.Run(name, func(t *testing.T) {
+			rig.srv.SetFault("/cover.png", fault)
+			defer rig.srv.ClearFault("/cover.png")
+			if _, err := rig.finder.WebCover(context.Background(), rig.srv.URL()+"/cover.png"); err == nil {
+				t.Fatalf("WebCover on a %s host succeeded", name)
+			}
+		})
+	}
+}

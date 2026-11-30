@@ -474,10 +474,14 @@ test('services names every dependency and what an outage costs', async ({ page }
   for (const name of ['Main model', 'Decisions', 'TMDB', 'Open Library', 'Polaris', 'Database']) {
     await expect(page.getByText(name, { exact: true })).toBeVisible();
   }
-  // The seeded stack has no keys and no update helper, so the state is words rather than a colour.
+  // The seeded stack has no model key and no metadata key, so those rows say so in words rather than a colour, and its
+  // Polaris is the fake on loopback, which is configured: a real deployment's shape (docs/slices/S15-web-fallback.md).
   await expect(page.getByText('Not set up').first()).toBeVisible();
   await expect(page.getByText('Ready').first()).toBeVisible();
-  await expect(page.getByText('Web lookups are off. Everything else still works')).toBeVisible();
+  await expect(page.getByText('Open Library', { exact: true })).toBeVisible();
+  // The outage copy itself is the unit test's business (web/src/lib/update/services.test.ts); this screen's job is to
+  // name every dependency and show its state.
+  await expect(page.getByText('Web lookups are off', { exact: false })).toHaveCount(0);
 
   await noViolations(page);
   await shot(page, 'reading-services.png');

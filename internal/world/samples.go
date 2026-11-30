@@ -2,6 +2,7 @@ package world
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -174,4 +175,30 @@ func ScriptSplitDecisions(d *Decisions) {
 	d.Set("mentions_story", map[string]float64{"yes": 0.91, "no": 0.09})
 	d.Set("mentions_pacing", map[string]float64{"yes": 0.87, "no": 0.13})
 	d.Set("extract_fidelity", map[string]float64{"faithful": 0.94, "drops_opinion": 0.04})
+}
+
+// SamplePolaris is the invented record the dev stack's web fallback answers with. It is a play, because a play is the
+// kind of work no metadata API knows and the whole point of the fallback; the sources, the cover and the price are
+// invented too (docs/BUILD.md invariant 10).
+const samplePolarisAnswer = `The county archive lists it as a three-act play.
+
+{"title": "The Lantern Keeper", "original_title": null, "year": 1955,
+ "creators": ["Ada Voss"], "cover_url": "%s/cover.png",
+ "sources": {"title": "%s/lantern", "year": "%s/lantern", "creators": "%s/lantern/credits"}}`
+
+// ScriptSamplePolaris gives the fake Polaris its one record and a cover to serve from its own origin, so the dev stack
+// and the end-to-end suite can drive a web answer all the way to her Accept tap.
+func ScriptSamplePolaris(p *Polaris, baseURL string) {
+	p.SetBodyType("/cover.png", "image/png", SamplePoster())
+	p.SetBody("/lantern", []byte(`{"page": "The county archive, entry 1955-11"}`))
+	p.SetBody("/lantern/credits", []byte(`{"page": "The county archive, credits"}`))
+	p.SetAnswer(PolarisAnswer{
+		ThreadID: "polaris-dev-1",
+		Answer:   fmt.Sprintf(samplePolarisAnswer, baseURL, baseURL, baseURL, baseURL),
+		CostUSD:  0.0031,
+		Citations: []PolarisCitation{
+			{Title: "County archive", URL: baseURL + "/lantern", SiteName: "Archive"},
+			{Title: "Credits", URL: baseURL + "/lantern/credits"},
+		},
+	})
 }

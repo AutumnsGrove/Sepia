@@ -1,6 +1,7 @@
 package providers
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -182,6 +183,54 @@ func (c *client) getJSON(ctx context.Context, route string, params map[string]st
 		return nil, &Error{Provider: c.provider, Op: route, Reason: ReasonMalformed, Status: resp.StatusCode, Err: err}
 	}
 	return body, nil
+}
+
+// postJSON sends one JSON body and reads one JSON document back, with the same pacing, limits and failure
+// taxonomy getJSON has. Only Polaris needs it: the two metadata APIs are reads.
+//
+// The body is built by this package from a typed request, so nothing a caller typed reaches it except through a
+// field this package chose to have.
+func (c *client) postJSON(ctx context.Context, route string, body, into any) ([]byte, error) {
+	encoded, err := json.Marshal(body)
+	if err != nil {
+		return nil, &Error{Provider: c.provider, Op: route, Reason: ReasonMalformed, Err: err}
+	}
+	if waitErr := c.limiter.wait(ctx); waitErr != nil {
+		return nil, c.failure(ctx, route, waitErr)
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(c.baseURL, "/")+route, bytes.NewReader(encoded))
+	if err != nil {
+		return nil, &Error{Provider: c.provider, Op: route, Reason: ReasonUnavailable, Err: err}
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", c.userAgent)
+
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return nil, c.failure(ctx, route, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	if statusErr := c.status(route, resp); statusErr != nil {
+		return nil, statusErr
+	}
+
+	read, err := readLimited(resp.Body)
+	if err != nil {
+		return nil, c.failure(ctx, route, err)
+	}
+	if contentType := resp.Header.Get("Content-Type"); contentType != "" && !strings.HasPrefix(contentType, "application/json") {
+		return nil, &Error{
+			Provider: c.provider, Op: route, Reason: ReasonMalformed, Status: resp.StatusCode,
+			Err: errors.New("the reply was " + contentType + ", not JSON"),
+		}
+	}
+	if err := json.Unmarshal(read, into); err != nil {
+		return nil, &Error{Provider: c.provider, Op: route, Reason: ReasonMalformed, Status: resp.StatusCode, Err: err}
+	}
+	return read, nil
 }
 
 // status turns a non-200 reply into the typed failure it means. It never reads the body, which may be large.

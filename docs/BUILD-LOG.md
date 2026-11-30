@@ -2047,3 +2047,42 @@ hers. No app change: her pick was in her entry all along; the test was reading s
 passed all six runs of the flow. The rest of the file was run on shifted ports, because a second checkout on this
 machine holds 18893-18896, and the one test that hardcodes the fault stack's port failed for that reason alone.
 The full suite is CI's.
+
+## 2026-12-01, S15, the web fallback, and a tap that never worked
+
+**Built.** Polaris is no longer a promise in the status table. `internal/providers/polaris.go` is the client: one
+`POST /api/ask` on the potato's loopback with `source: sepia` and `anonymous: true`, the 90 s deadline from the
+limits table, `quick_mode`, and a reply read against a closed contract of four field names. Every field needs its
+own http(s) citation or it is dropped, the prose is kept as quoted text that nothing obeys, and the cost and thread
+id travel with the answer. The two tools are `lookup_web` (structured: title, medium, creator, year) and
+`ask_polaris_freeform` (her words as the prompt, logged, filling nothing). A web answer lands on the card as **one
+unverified `polaris` source** with its pages and its thread, which is the shape S04's `trust`/`citations` columns
+and S11's markers were built for and had never been fed.
+
+**The button.** `lookup_failed` now reports `can_ask_polaris` from the machine instead of a hardcoded `false`, so
+the card offers **Ask Polaris** exactly when a Polaris is configured and the call that just failed was not itself
+the web. That tap runs the same lookup the tool runs, and a web failure asks her again without re-offering it.
+
+**Covers, corrected.** The phase-1 review said the cover pipeline had no caller. That was true when it was written
+and false by `2bc3ae4`; the missing piece was the web path. `Finder.WebCover` now stores a web answer's thumbnail:
+https, no credentials, a host that is not private and not a single label, or it is refused. It is a **fallback** for
+a work no API knows, never a poster, and a polaris work refreshes it from the stored image URL after the 180-day
+cap. `Config.WebCoverAllowPrivate` relaxes the address rule for the loopback fakes and `sepia-dev`, and nothing else
+sets it.
+
+**The bug found on the way.** The failure card's "Log without details" sent `log_without`; the agent switches on
+`log_without_details`, which is what `PROTOCOL.md` names. So the one tap that was meant to rescue an outage answered
+"Sepia could not take that" and logged nothing. It is fixed in `InteractionCard.svelte`, and `gallery.spec.ts` now
+reads the value each of the three buttons sends, so the contract between the card and the agent is asserted where it
+broke.
+
+**Checked.** `go test ./...` green, including `TestWebLookupPutsProposedFieldsOnTheCard`,
+`TestWebLookupSendsNoReviewText`, `TestWebLookupDropsWhatItCannotCite`,
+`TestWebLookupFailureOffersLogWithoutDetails`, `TestAskPolarisOnTheFailureCardRunsTheWebLookup`,
+`TestFreeformAskReturnsQuotedText`, the Polaris client's happy/bad/sad routes, `FuzzParseWebAnswer`, and the web
+cover's refusals; three of them were seen failing against a deliberately broken build (a verified trust, an
+always-offered button). The gallery test was seen failing with `"value":"log_without"` before the one-word fix.
+
+**For Autumn.** One live check, and it is G1's: point `SEPIA_POLARIS_URL` at the board's Polaris, log something no
+API knows, and confirm the fields arrive with their pages and accept with one tap. That call spends money, so it is
+yours; the client records `cost_usd` per ask on the why sheet when it does.

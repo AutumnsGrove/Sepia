@@ -271,3 +271,68 @@ func TestLoadUpdateDir(t *testing.T) {
 		t.Fatal("Load accepted a NUL byte in SEPIA_UPDATE_DIR")
 	}
 }
+
+// Polaris is optional and has no auth of its own, so its URL is a loopback address or nothing. A missing one is
+// the normal state: web lookups answer a typed off and a review still logs without details.
+func TestLoadPolarisURL(t *testing.T) {
+	off, err := Load(nil)
+	if err != nil {
+		t.Fatalf("Load(nil): %v", err)
+	}
+	if off.PolarisURL != "" {
+		t.Errorf("PolarisURL defaulted to %q; a missing URL must mean off", off.PolarisURL)
+	}
+
+	// An empty value is off, not an error: the compose file passes every key through, so a blank one is how a
+	// machine without Polaris says so.
+	blank, err := Load([]string{"SEPIA_POLARIS_URL="})
+	if err != nil {
+		t.Fatalf("Load with a blank URL: %v", err)
+	}
+	if blank.PolarisURL != "" {
+		t.Errorf("PolarisURL = %q, want off", blank.PolarisURL)
+	}
+
+	accepted := map[string]string{
+		"SEPIA_POLARIS_URL=http://127.0.0.1:8899":    "http://127.0.0.1:8899",
+		"SEPIA_POLARIS_URL=http://localhost:8899/":   "http://localhost:8899",
+		"SEPIA_POLARIS_URL=http://[::1]:8899":        "http://[::1]:8899",
+		"SEPIA_POLARIS_URL=https://127.0.0.1:8899":   "https://127.0.0.1:8899",
+		"SEPIA_POLARIS_URL=http://127.0.0.1:8899/  ": "http://127.0.0.1:8899",
+	}
+	for entry, want := range accepted {
+		t.Run(entry, func(t *testing.T) {
+			cfg, err := Load([]string{entry})
+			if err != nil {
+				t.Fatalf("Load(%q): %v", entry, err)
+			}
+			if cfg.PolarisURL != want {
+				t.Errorf("PolarisURL = %q, want %q", cfg.PolarisURL, want)
+			}
+		})
+	}
+}
+
+// Bad: anything that is not a loopback HTTP endpoint is refused at startup, because Polaris has no auth of its own
+// and a public URL would hand a web-search proxy to whatever answers it.
+func TestLoadRejectsAUnusablePolarisURL(t *testing.T) {
+	cases := map[string]string{
+		"public host":   "SEPIA_POLARIS_URL=http://example.test:8899",
+		"lan address":   "SEPIA_POLARIS_URL=http://192.168.1.10:8899",
+		"wildcard bind": "SEPIA_POLARIS_URL=http://0.0.0.0:8899",
+		"no port":       "SEPIA_POLARIS_URL=http://127.0.0.1",
+		"not a URL":     "SEPIA_POLARIS_URL=127.0.0.1:8899",
+		"wrong scheme":  "SEPIA_POLARIS_URL=ftp://127.0.0.1:8899",
+		"with userinfo": "SEPIA_POLARIS_URL=http://user:pass@127.0.0.1:8899",
+		"with a path":   "SEPIA_POLARIS_URL=http://127.0.0.1:8899/api/ask",
+		"with a query":  "SEPIA_POLARIS_URL=http://127.0.0.1:8899?x=1",
+		"newline":       "SEPIA_POLARIS_URL=http://127.0.0.1:8899\nx",
+	}
+	for name, entry := range cases {
+		t.Run(name, func(t *testing.T) {
+			if _, err := Load([]string{entry}); err == nil {
+				t.Fatalf("Load(%q) succeeded, want a refusal", entry)
+			}
+		})
+	}
+}

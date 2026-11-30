@@ -70,7 +70,10 @@ type RunState struct {
 	// StartedCard is set when this turn put a card on a work, so a card left from an earlier turn is not a stall.
 	StartedCard   bool
 	lookupRetries int
-	stopped       bool
+	// webTried is set once the web has been asked this turn, so a failed web lookup opens a card that does not offer to
+	// ask the web again: two cards in a row with the same three buttons is a loop she cannot get out of.
+	webTried bool
+	stopped  bool
 	// capBlockID is the call the step cap refused. Nova still reports a tool_end for a blocked call, and the cap is one
 	// message to her rather than an error row plus a notice (issue #67), so the translator leaves this one out.
 	capBlockID string
