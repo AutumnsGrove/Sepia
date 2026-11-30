@@ -97,6 +97,29 @@ test('resuming a draft returns to its card', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 2, name: 'Hollow Deep' })).toBeVisible();
 });
 
+/**
+ * A draft's card can be taller than the room left under it, and the bar is fixed to the bottom. The composer is pinned
+ * above the bar, like the chat screens', so it is there the moment the draft opens: unpinned it sits at the end of the
+ * content, 47px underneath the bar on a phone, and only a scroll brings it out.
+ */
+test('a draft opens with its composer above the bar, before any scrolling', async ({ page }) => {
+  await openReading(page, '/');
+  // The row and its delete button both carry the title, so the row is the first of the two.
+  await page
+    .getByRole('button', { name: /Grey Harbour/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/s\/[^/]+$/);
+  const composer = page.getByLabel('Say what you thought');
+  await expect(composer).toBeVisible();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+  const box = await composer.boundingBox();
+  const bar = await page.getByRole('navigation', { name: 'Main' }).boundingBox();
+  expect(box).not.toBeNull();
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(bar?.y ?? 0);
+});
+
 test('the library groups by month, filters by medium, and sorts', async ({ page }) => {
   await openReading(page, '/library');
 

@@ -291,27 +291,72 @@
     {/if}
   </div>
 
-  {#if session.status === 'active' && session.draft}
-    <!-- The reason Save is off is the one sentence that explains the disabled button, so it sits above the bar at body
-         size rather than squeezed into the narrow middle column, where it wrapped to two short lines at 390px (#66). -->
-    <div class="footer">
-      {#if need}
-        <p class="need" role="status">{need}</p>
+  {#if session.status === 'active'}
+    <!-- The bottom block is pinned above the bar as one piece: the reason Save is off explains the button beside it, so
+         it cannot scroll away from the buttons, and the composer is where her thumb is before she scrolls anything. A
+         card taller than the room left for it used to put all three at the end of the content, under the bar. -->
+    <div class="foot">
+      {#if session.draft}
+        <!-- The reason Save is off is the one sentence that explains the disabled button, so it sits above the bar at
+             body size rather than squeezed into the narrow middle column, where it wrapped to two short lines at 390px
+             (#66). -->
+        <div class="footer">
+          {#if need}
+            <p class="need" role="status">{need}</p>
+          {/if}
+          <div class="confirm">
+            <Button
+              variant="ghost"
+              onclick={() => {
+                if (mode === 'editing') handlers.ondiscard();
+                else confirmingDelete = true;
+              }}
+            >
+              {mode === 'editing' ? uiCopy.cancel : uiCopy.discard}
+            </Button>
+            <Button variant="primary" disabled={!save.allowed} onclick={handlers.onconfirm}>
+              {mode === 'editing' ? uiCopy.saveChanges : uiCopy.save}
+            </Button>
+          </div>
+        </div>
       {/if}
-      <div class="confirm">
-        <Button
-          variant="ghost"
-          onclick={() => {
-            if (mode === 'editing') handlers.ondiscard();
-            else confirmingDelete = true;
-          }}
-        >
-          {mode === 'editing' ? uiCopy.cancel : uiCopy.discard}
-        </Button>
-        <Button variant="primary" disabled={!save.allowed} onclick={handlers.onconfirm}>
-          {mode === 'editing' ? uiCopy.saveChanges : uiCopy.save}
-        </Button>
-      </div>
+
+      <form
+        class="composer"
+        onsubmit={(event) => {
+          event.preventDefault();
+          submit();
+        }}
+      >
+        {#if composerProblem}
+          <p class="composerproblem" role="status">{composerProblem}</p>
+        {/if}
+        <div class="box">
+          <textarea
+            bind:this={composer}
+            bind:value={text}
+            rows="1"
+            placeholder={composerView.placeholder}
+            aria-label="Say what you thought"
+            disabled={composerView.disabled}
+            oninput={grow}
+            onkeydown={keydown}></textarea>
+          {#if working}
+            <button type="button" class="send stop" aria-label="Stop" onclick={handlers.onstop}>
+              <Square size={16} aria-hidden="true" />
+            </button>
+          {:else}
+            <button
+              type="submit"
+              class="send"
+              aria-label="Send"
+              disabled={!composerView.sendable || composerView.disabled}
+            >
+              <ArrowUp size={20} aria-hidden="true" />
+            </button>
+          {/if}
+        </div>
+      </form>
     </div>
   {:else if session.status === 'saved'}
     <div class="confirm">
@@ -322,45 +367,6 @@
         <Button grow variant="primary" onclick={handlers.onlogAnother}>{uiCopy.logAnother}</Button>
       {/if}
     </div>
-  {/if}
-
-  {#if session.status === 'active'}
-    <form
-      class="composer"
-      onsubmit={(event) => {
-        event.preventDefault();
-        submit();
-      }}
-    >
-      {#if composerProblem}
-        <p class="composerproblem" role="status">{composerProblem}</p>
-      {/if}
-      <div class="box">
-        <textarea
-          bind:this={composer}
-          bind:value={text}
-          rows="1"
-          placeholder={composerView.placeholder}
-          aria-label="Say what you thought"
-          disabled={composerView.disabled}
-          oninput={grow}
-          onkeydown={keydown}></textarea>
-        {#if working}
-          <button type="button" class="send stop" aria-label="Stop" onclick={handlers.onstop}>
-            <Square size={16} aria-hidden="true" />
-          </button>
-        {:else}
-          <button
-            type="submit"
-            class="send"
-            aria-label="Send"
-            disabled={!composerView.sendable || composerView.disabled}
-          >
-            <ArrowUp size={20} aria-hidden="true" />
-          </button>
-        {/if}
-      </div>
-    </form>
   {/if}
 </div>
 
@@ -601,6 +607,14 @@
     flex: none;
     background: var(--bg);
     border-top: 1px solid var(--line);
+  }
+  /* Pinned as one block, the way the chat screens pin their composer: the bar is fixed, so anything left in the flow at
+     the end of a tall card opens underneath it. The block is opaque, since the card scrolls behind it. */
+  .foot {
+    flex: none;
+    position: sticky;
+    bottom: var(--nav-h, 0px);
+    background: var(--bg);
   }
   /* Without a reason the bar looks exactly as it did before: one border, then the actions. */
   .footer .confirm {
