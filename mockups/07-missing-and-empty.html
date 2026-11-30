@@ -18,11 +18,7 @@
       <h2>1. The pre-read is down</h2>
       <p>Quick reading is optional. Without it everything still works, and you may just get a few extra questions.</p>
       <div class="phone">
-        <div class="topbar">
-          <button class="iconbtn" aria-label="Back"><svg><use href="#i-back"/></svg></button>
-          <div class="t">Piranesi</div>
-          <button class="iconbtn" aria-label="More"><svg><use href="#i-more"/></svg></button>
-        </div>
+        <div class="hbar"><a class="chipbtn" href="#"><svg><use href="#i-home"/></svg>Home</a><button class="chipbtn icon" aria-label="More"><svg><use href="#i-more"/></svg></button></div>
         <div class="scroll">
           <div class="you"><div class="who">You</div><p>just finished piranesi, honestly one of the best things i have read, 4.75</p></div>
           <p class="notice"><svg><use href="#i-info"/></svg><span>The quick pre-read was not available for this message, so it went straight to the agent. You may see a few more questions than usual.</span></p>
@@ -52,6 +48,12 @@
             <div class="formfoot"><button class="btn ghost">Skip the rest</button><button class="btn primary grow">Done</button></div>
           </div>
         </div>
+              <nav class="tabbar" aria-label="Main">
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-home"/></svg></span><span>Home</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-library"/></svg></span><span>Library</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-layers"/></svg><i class="badge">2</i></span><span>Drafts</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-sliders"/></svg></span><span>Settings</span></a>
+        </nav>
       </div>
     </div>
 
@@ -60,11 +62,7 @@
       <h2>2. Nothing found</h2>
       <p>No API and no web result. The review can still be logged as you wrote it, and matched up later.</p>
       <div class="phone">
-        <div class="topbar">
-          <button class="iconbtn" aria-label="Back"><svg><use href="#i-back"/></svg></button>
-          <div class="t">New entry</div>
-          <button class="iconbtn" aria-label="More"><svg><use href="#i-more"/></svg></button>
-        </div>
+        <div class="hbar"><a class="chipbtn" href="#"><svg><use href="#i-home"/></svg>Home</a><button class="chipbtn icon" aria-label="More"><svg><use href="#i-more"/></svg></button></div>
         <div class="scroll">
           <div class="you"><div class="who">You</div><p>saw the salt road at the marlowe last night, 4.25, tiny cast and it still filled the room</p></div>
           <div class="act"><svg><use href="#i-read"/></svg><span>Read as theatre</span><button class="why">why</button></div>
@@ -81,24 +79,25 @@
         </div>
         <div class="composer">
           <div class="box">
-            <button class="attach" aria-label="Attach a screenshot"><svg><use href="#i-clip"/></svg></button>
             <textarea rows="1" placeholder="Or type the right title"></textarea>
             <button class="send" disabled aria-label="Send"><svg><use href="#i-send"/></svg></button>
           </div>
         </div>
+              <nav class="tabbar" aria-label="Main">
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-home"/></svg></span><span>Home</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-library"/></svg></span><span>Library</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-layers"/></svg><i class="badge">2</i></span><span>Drafts</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-sliders"/></svg></span><span>Settings</span></a>
+        </nav>
       </div>
     </div>
 
     <!-- 3: attaching screenshots -->
     <div class="step">
       <h2>3. Attaching screenshots</h2>
-      <p>Tap the paperclip, pick the screenshots, and say what they are. One title per session, any number of images.</p>
+      <p>One title per session, any number of images. This is the flow as designed and <b>not built yet</b>: the composer's paperclip was removed in #15 because a disabled control explains nothing, so today a screenshot has no way in. The card still marks what it read from one.</p>
       <div class="phone">
-        <div class="topbar">
-          <button class="iconbtn" aria-label="Back"><svg><use href="#i-back"/></svg></button>
-          <div class="t">New entry</div>
-          <button class="iconbtn" aria-label="More"><svg><use href="#i-more"/></svg></button>
-        </div>
+        <div class="hbar"><a class="chipbtn" href="#"><svg><use href="#i-home"/></svg>Home</a><button class="chipbtn icon" aria-label="More"><svg><use href="#i-more"/></svg></button></div>
         <div class="scroll">
           <div class="zero">
             <h2>Bringing in an old review?</h2>
@@ -113,12 +112,17 @@
               <span class="thumb"><i class="t"></i><i></i><i></i><i></i><button aria-label="Remove"><svg><use href="#i-x"/></svg></button></span>
             </div>
             <div style="display:flex;align-items:flex-end;gap:.5rem;width:100%">
-              <button class="attach" aria-label="Attach more"><svg><use href="#i-clip"/></svg></button>
               <textarea rows="2" style="flex:1;border:0;background:none;outline:none;resize:none;min-height:44px;padding:.65rem 0;font:inherit;line-height:1.4">from fable, import these please</textarea>
               <button class="send" aria-label="Send"><svg><use href="#i-send"/></svg></button>
             </div>
           </div>
         </div>
+              <nav class="tabbar" aria-label="Main">
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-home"/></svg></span><span>Home</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-library"/></svg></span><span>Library</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-layers"/></svg><i class="badge">2</i></span><span>Drafts</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-sliders"/></svg></span><span>Settings</span></a>
+        </nav>
       </div>
     </div>
 
@@ -155,11 +159,16 @@
         </div>
         <div class="composer">
           <div class="box">
-            <button class="attach" aria-label="Attach a screenshot"><svg><use href="#i-clip"/></svg></button>
             <textarea rows="1" placeholder="You can keep typing"></textarea>
             <button class="send stop" aria-label="Stop"><svg><use href="#i-stop"/></svg></button>
           </div>
         </div>
+              <nav class="tabbar" aria-label="Main">
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-home"/></svg></span><span>Home</span></a>
+          <a class="place" href="#" aria-current="page"><span class="glyph"><svg><use href="#i-library"/></svg></span><span>Library</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-layers"/></svg><i class="badge">2</i></span><span>Drafts</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-sliders"/></svg></span><span>Settings</span></a>
+        </nav>
       </div>
     </div>
 
@@ -168,11 +177,7 @@
       <h2>5. An empty library</h2>
       <p>No sad illustration. It says what the library is for and points back at the composer.</p>
       <div class="phone">
-        <div class="topbar">
-          <button class="iconbtn" aria-label="Back"><svg><use href="#i-back"/></svg></button>
-          <div class="t">Library</div>
-          <button class="iconbtn" aria-label="Ask your library"><svg><use href="#i-chat"/></svg></button>
-        </div>
+        <div class="topbar place"><div class="t">Library</div><div class="acts"><button class="iconbtn" aria-label="Ask your library"><svg><use href="#i-chat"/></svg></button></div></div>
         <div class="scroll">
           <div class="zero">
             <h2>Nothing here yet.</h2>
@@ -180,6 +185,12 @@
             <button class="btn primary">Log something</button>
           </div>
         </div>
+              <nav class="tabbar" aria-label="Main">
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-home"/></svg></span><span>Home</span></a>
+          <a class="place" href="#" aria-current="page"><span class="glyph"><svg><use href="#i-library"/></svg></span><span>Library</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-layers"/></svg><i class="badge">2</i></span><span>Drafts</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-sliders"/></svg></span><span>Settings</span></a>
+        </nav>
       </div>
     </div>
 
@@ -188,11 +199,7 @@
       <h2>6. No results</h2>
       <p>It says what was searched, and offers a way out. Search covers titles and your own words.</p>
       <div class="phone">
-        <div class="topbar">
-          <button class="iconbtn" aria-label="Back"><svg><use href="#i-back"/></svg></button>
-          <div class="t">Library</div>
-          <button class="iconbtn" aria-label="Ask your library"><svg><use href="#i-chat"/></svg></button>
-        </div>
+        <div class="topbar place"><div class="t">Library</div><div class="acts"><button class="iconbtn" aria-label="Ask your library"><svg><use href="#i-chat"/></svg></button></div></div>
         <div class="scroll">
           <label class="search"><svg><use href="#i-search"/></svg><input value="xyzzy" aria-label="Search"><button class="iconbtn" style="width:36px;height:36px;margin-right:-.5rem" aria-label="Clear"><svg><use href="#i-x"/></svg></button></label>
           <div class="zero" style="padding-top:2rem">
@@ -201,6 +208,12 @@
             <button class="btn">Clear search</button>
           </div>
         </div>
+              <nav class="tabbar" aria-label="Main">
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-home"/></svg></span><span>Home</span></a>
+          <a class="place" href="#" aria-current="page"><span class="glyph"><svg><use href="#i-library"/></svg></span><span>Library</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-layers"/></svg><i class="badge">2</i></span><span>Drafts</span></a>
+          <a class="place" href="#"><span class="glyph"><svg><use href="#i-sliders"/></svg></span><span>Settings</span></a>
+        </nav>
       </div>
     </div>
 

@@ -15,6 +15,7 @@ MAP = {
     "heart": "heart", "alert": "circle-alert", "star": "star",
     "info": "info", "pencil": "pencil", "history": "history", "link": "external-link", "x": "x",
     "library": "library", "sort": "arrow-up-down", "trash": "trash-2", "restore": "rotate-ccw", "plus": "plus",
+    "home": "house", "layers": "layers", "sliders": "sliders-horizontal",
     "wifioff": "wifi-off", "chat": "message-circle", "drafts": "file-pen-line", "settings": "settings", "clock": "clock", "globe": "globe", "stop": "square", "retry": "refresh-cw",
 }
 
