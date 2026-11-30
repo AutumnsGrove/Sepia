@@ -146,9 +146,35 @@ func isPublicHost(host string) bool {
 		// A single label is a machine on the local network, never a web host.
 		return false
 	}
+	if numericName(name) {
+		// A name made only of numbers and dots is an address in an older spelling: `127.1`, `0x7f.1` and `0x7f000001`
+		// are all loopback to a libc resolver. The pure Go resolver this build ships with does not resolve them, but a
+		// host check that depends on which resolver is in the build is not a host check.
+		return false
+	}
 	for _, suffix := range []string{".local", ".localhost", ".internal", ".lan", ".home", ".home.arpa", ".intranet"} {
 		if strings.HasSuffix(name, suffix) {
 			return false
+		}
+	}
+	return true
+}
+
+// numericName reports whether every label of a dotted name is a decimal or hex number, which no real host's every label
+// is. It is how the legacy address spellings above are refused.
+func numericName(name string) bool {
+	for _, label := range strings.Split(name, ".") {
+		if label == "" {
+			return false
+		}
+		digits := strings.TrimPrefix(strings.TrimPrefix(label, "0x"), "0X")
+		for _, r := range digits {
+			switch {
+			case r >= '0' && r <= '9':
+			case r >= 'a' && r <= 'f', r >= 'A' && r <= 'F':
+			default:
+				return false
+			}
 		}
 	}
 	return true

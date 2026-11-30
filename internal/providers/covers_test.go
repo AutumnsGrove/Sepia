@@ -376,3 +376,27 @@ func TestWebCoverFailures(t *testing.T) {
 		})
 	}
 }
+
+// A numeric host is an address wearing a name: `127.1`, `0x7f.1` and `017700000001` are the legacy inet_aton spellings of
+// loopback, and a resolver that understands them would turn a "public name" into a fetch of this machine. The pure Go
+// resolver does not, which is what ships, but the check should not depend on which resolver is in the build.
+func TestAPublicHostIsNeverANumber(t *testing.T) {
+	cases := map[string]bool{
+		"example.test":     true,
+		"media.example.co": true,
+		"127.1":            false,
+		"0x7f.1":           false,
+		"017700000001":     false,
+		"2130706433":       false,
+		"127.0.0.1":        false,
+		"10.1.2.3":         false,
+		"localhost":        false,
+		"printer.local":    false,
+		"nas":              false,
+	}
+	for host, want := range cases {
+		if got := isPublicHost(host); got != want {
+			t.Errorf("isPublicHost(%q) = %v, want %v", host, got, want)
+		}
+	}
+}

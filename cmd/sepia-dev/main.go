@@ -200,6 +200,10 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 	if err = db.VerifyTriggers(ctx); err != nil {
 		return err
 	}
+	// The Services screen reads the config, not the finder: a fake Polaris the screen did not know about would show
+	// "not set up" on a stack where Ask Polaris works, which is exactly the kind of lie this app must not tell.
+	cfg.PolarisURL = polarisSrv.URL
+
 	engine := session.New(session.Config{
 		Store: db, Now: db.Now, NewID: db.NewID, ServerVersion: version.Version,
 	})
