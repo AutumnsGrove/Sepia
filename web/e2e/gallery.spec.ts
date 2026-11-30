@@ -106,6 +106,25 @@ test.describe('the gallery', () => {
     ).toBeVisible();
   });
 
+  // The card's three ways on are values the agent switches on, so the words on the button are not the contract: the
+  // value it sends is. "Log without details" sent `log_without`, which the agent does not know, so the tap answered
+  // "Sepia could not take that" instead of logging the review (issue #86).
+  test('a failed lookup offers three answers, and each is the value the agent knows', async ({
+    page,
+  }) => {
+    await page.goto('/gallery?state=ix-lookup');
+    const status = page.getByRole('status');
+    for (const [button, value] of [
+      ['Try again', 'retry'],
+      ['Ask Polaris', 'ask_polaris'],
+      ['Log without details', 'log_without_details'],
+    ] as const) {
+      await page.goto('/gallery?state=ix-lookup');
+      await page.getByRole('button', { name: button }).click();
+      await expect(status).toContainText(`"value":"${value}"`);
+    }
+  });
+
   for (const state of states) {
     test(`${state} renders, passes axe and matches its baseline when asked`, async ({ page }) => {
       await page.goto(`/gallery?state=${state}`);

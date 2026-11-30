@@ -32,7 +32,7 @@ S00 walking skeleton ─┬─► S01 spikes (operator keys, gates G1 G2) ──
                                            ├─► S05 banks and decisions ─────────────┼─► S08 agent pipeline ─► S09
                                            └─► S06 providers ───────────────────────┘
 S09 + S12 ─► S13 deploy and update ─► S14 backups ─► [Phase 1 gate G6, live on the potato]
-Phase 2:  S15 web fallback ─┐
+Phase 2:  S15 web fallback (done) ─┐
           S16 search and chat ├─► S17 more media (repeatable)
           S21 wishlist and didn't finish (needs only S04, S09, S12, all built)
           S22 the Library's three shelves (done; the design for #31 is in the mockups)
@@ -58,12 +58,12 @@ S09 needs S02, S07 and S08. S13 needs a working app (S09 and S12).
 | Slice | Plan | Phase | Status |
 |---|---|---|---|
 | S00 | [Walking skeleton](S00-walking-skeleton.md) | 0 | done |
-| S01 | [Spikes](S01-spikes.md) | 0 | planned: S01.6 answered and written up ([vision](../spikes/01.6-vision.md)), review body still unmeasured; the other spikes owe their write-up |
+| S01 | [Spikes](S01-spikes.md) | 0 | planned: S01.3 ([Polaris](../spikes/01.3-polaris.md)) and S01.6 ([vision](../spikes/01.6-vision.md)) are written up; S01.1, S01.2, S01.4 and S01.5 still owe theirs, and S01.6's review body is still unmeasured |
 | S02 | [Contract first](S02-contract.md) | 1 | done |
 | S03 | [Domain core](S03-domain-core.md) | 1 | done |
 | S04 | [Data layer](S04-data-layer.md) | 1 | done |
 | S05 | [Banks and decisions](S05-banks-and-decisions.md) | 1 | done |
-| S06 | [Providers](S06-providers.md) | 1 | done, except cover download: built and tested, no caller yet |
+| S06 | [Providers](S06-providers.md) | 1 | done |
 | S07 | [Session engine](S07-session-engine.md) | 1 | done |
 | S08 | [Agent pipeline](S08-agent-pipeline.md) | 1 | done |
 | S09 | [Server and protocol](S09-server.md) | 1 | done |
@@ -72,7 +72,7 @@ S09 needs S02, S07 and S08. S13 needs a working app (S09 and S12).
 | S12 | [Reading UI](S12-reading-ui.md) | 1 | done |
 | S13 | [Deploy and update](S13-deploy-and-update.md) | 1 | done |
 | S14 | [Backups](S14-backups.md) | 1 | done |
-| S15 | [Web fallback](S15-web-fallback.md) | 2 | planned |
+| S15 | [Web fallback](S15-web-fallback.md) | 2 | done |
 | S16 | [Library search and chat](S16-search-and-chat.md) | 2 | done: search (S16.1, S16.2, S16.3, S16.6) and the general chat (S16.4, S16.5) |
 | S17 | [More media](S17-more-media.md) | 2 | planned (template) |
 | S18 | [Screenshot import](S18-screenshot-import.md) | 3 | planned |
@@ -81,6 +81,14 @@ S09 needs S02, S07 and S08. S13 needs a working app (S09 and S12).
 | S21 | [Wishlist and didn't finish](S21-wishlist-and-unfinished.md) | 2 | done |
 | #31 | Library design pass | 2 | closed: designed in the mockups (03 frames 4 to 9, 04 frames 1b to 1e) and built by S22 |
 | S22 | [The Library's three shelves](S22-library-shelves.md) | 2 | done |
+
+**S15 is built.** The web fallback is live code: a Polaris client at `POST /api/ask` on the potato's loopback, the
+`lookup_web` and `ask_polaris_freeform` tools, one unverified `polaris` source per answer with its pages and its
+thread, and **Ask Polaris** on the failed-lookup card — offered only when Polaris is configured and has not just
+failed. A web answer's thumbnail is downloaded and stored through `Finder.WebCover` (https, public host only), and
+it is a fallback for a work no API knows rather than a poster. The endpoint, the ghost-mode correction and the
+networking are in [S01.3](../spikes/01.3-polaris.md). The slice also fixed a tap: "Log without details" sent a value
+the agent did not know, so it refused instead of logging.
 
 **S16 is built.** A general session answers from the library and can propose one change to one entry, which is written
 only on her confirm; the Ask button in the Library opens it, and the answer, its result rows and the confirm card are
@@ -93,9 +101,8 @@ halves follow the same decisions.
 **The Library's three shelves are built.** [#31](https://github.com/AutumnsGrove/Sepia/issues/31) is answered in the
 mockups and shipped as [S22](S22-library-shelves.md): Finished, Didn't finish and Wanted are three tabs with a count
 each, each on its own shelf query, with the wanted shelf ordered by when it was added and its own two-key cursor.
-**S06's cover download** is built, bounded and tested but nothing calls it, so
-no cover has ever been stored on the board, so S06's decision that "covers ship in this slice" and its happy route's
-stored cover are both unmet; the phase 1 review records why and what the small fix is.
+**S06's cover download** is wired into a fetch (`2bc3ae4`), so a chosen work stores its poster; the phase-1 review's
+§5.2 was written before that commit and is corrected in [S15](S15-web-fallback.md)'s Decisions.
 
 ## Phase gates
 
@@ -127,7 +134,7 @@ screens, deployed on the potato; the gate was demonstrated on a scratch copy, th
 the health check includes it. S14 is built and live: the host script and its three units run at 03:30 on the board,
 the receipts import, the REST routes and the Backups screen are deployed, and `sepia restore` passed the drill
 (a snapshot and its weekly in R2, a restore on a scratch copy that matched the live library, and the screen showing
-both). Everything from S15 on is still plan, spec and mockup. The decisions
-backend, the two metadata providers, Polaris and R2 are reachable only through the fakes in `internal/world`;
-`sepia-dev` runs the real service against them, offline, with no keys. The live calls against the real providers are
-the operator's.
+both). S15 is built (above). Phase 2 now needs only S17 to close its gate. Everything from S17 on is still plan, spec
+and mockup. The decisions backend, the two metadata providers, Polaris and R2 are reachable through the fakes in
+`internal/world`; `sepia-dev` runs the real service against them, offline, with no keys, and now includes a fake
+Polaris so a web lookup works end to end there. The live calls against the real providers are the operator's.

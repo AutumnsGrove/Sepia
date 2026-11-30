@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -71,6 +72,8 @@ type rig struct {
 	chat      *world.ChatServer
 	tmdb      *world.Server
 	ol        *world.Server
+	web       *world.Polaris
+	webSrv    *httptest.Server
 	fake      *world.Decisions
 	decisions *decisions.PreReader
 	finder    *providers.Finder
@@ -81,13 +84,15 @@ type rig struct {
 }
 
 type rigOptions struct {
-	noResponder      bool
-	noDecisions      bool
-	modelOff         bool
-	script           []world.ChatTurn
-	chatFault        world.Fault
-	turnDeadline     time.Duration
-	maxInputTokens   int
+	noResponder    bool
+	noDecisions    bool
+	modelOff       bool
+	script         []world.ChatTurn
+	chatFault      world.Fault
+	turnDeadline   time.Duration
+	maxInputTokens int
+	// webOff leaves Polaris unconfigured, which is the "not set up on this machine" state.
+	webOff           bool
 	providerOverride provider.Provider
 	// live records the events the protocol does not persist, so a test can assert on what a phone would show
 	// while the turn runs.
@@ -139,12 +144,30 @@ func newRig(t *testing.T, opts rigOptions) *rig {
 	ol.SetBody("/authors/OL9A.json", []byte(olAuthor))
 	ol.LoadCovers()
 
+	// Polaris is a fake in this process, on its own listener, with one invented record. A test that wants the "not
+	// set up" state asks for it.
+	web := world.NewPolaris(clock)
+	webSrv := httptest.NewServer(web)
+	t.Cleanup(webSrv.Close)
+	world.ScriptSamplePolaris(web, webSrv.URL)
+
 	dataDir := t.TempDir()
+	webConfig := providers.Config{}
+	if !opts.webOff {
+		webConfig = providers.Config{
+			PolarisURL:           webSrv.URL,
+			WebCoverAllowPrivate: true, // the fake is on loopback
+			PolarisDeadline:      2 * time.Second,
+		}
+	}
 	finder := providers.NewFinder(providers.Config{
 		TMDBKey: "test-key", TMDBBaseURL: tmdb.URL(), TMDBCoverBase: tmdb.URL() + "/t/p/w92",
 		OpenLibraryBaseURL: ol.URL(), OpenLibraryCoverBase: ol.URL() + "/covers",
 		TMDBCallInterval: -1, OpenLibraryCallInterval: -1,
 		DataDir: dataDir, Clock: clock,
+		PolarisURL:           webConfig.PolarisURL,
+		WebCoverAllowPrivate: webConfig.WebCoverAllowPrivate,
+		PolarisDeadline:      webConfig.PolarisDeadline,
 	})
 
 	set, err := banks.LoadDir("../../config/questions")
@@ -185,6 +208,7 @@ func newRig(t *testing.T, opts rigOptions) *rig {
 	}
 	return &rig{
 		agent: a, store: db, session: engine, chat: chat, tmdb: tmdb, ol: ol,
+		web: web, webSrv: webSrv,
 		fake: fake, decisions: pre, finder: finder, responder: responder, clock: clock, dataDir: dataDir,
 	}
 }

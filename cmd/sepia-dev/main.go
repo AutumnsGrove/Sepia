@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http/httptest"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -154,6 +155,13 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 	ol.LoadBodies(world.SampleOpenLibrary())
 	ol.LoadCovers()
 
+	// The web fallback is a fake in this process, on its own loopback port. It answers with one invented record and
+	// its sources so the dev stack can show a web answer end to end, unverified until she accepts it.
+	polaris := world.NewPolaris(clock)
+	polarisSrv := httptest.NewServer(polaris)
+	defer polarisSrv.Close()
+	world.ScriptSamplePolaris(polaris, polarisSrv.URL)
+
 	reading := world.NewDecisions(clock)
 	if scenario == "split" {
 		world.ScriptSplitDecisions(reading)
@@ -178,7 +186,7 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 		log.Info("dev fault", "service", fault)
 	}
 
-	log.Info("world ready", "chat", chat.URL(), "tmdb", tmdb.URL(), "openlibrary", ol.URL())
+	log.Info("world ready", "chat", chat.URL(), "tmdb", tmdb.URL(), "openlibrary", ol.URL(), "polaris", polarisSrv.URL)
 
 	// The store's clock gives every write its own second, so a seed written in one burst still has a stable order.
 	// Without it a library sorted by rating breaks its ties on a random id, and a photographed screen is a different
@@ -192,6 +200,10 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 	if err = db.VerifyTriggers(ctx); err != nil {
 		return err
 	}
+	// The Services screen reads the config, not the finder: a fake Polaris the screen did not know about would show
+	// "not set up" on a stack where Ask Polaris works, which is exactly the kind of lie this app must not tell.
+	cfg.PolarisURL = polarisSrv.URL
+
 	engine := session.New(session.Config{
 		Store: db, Now: db.Now, NewID: db.NewID, ServerVersion: version.Version,
 	})
@@ -213,6 +225,8 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 		// would serialise every parallel end-to-end test behind the last one.
 		TMDBCallInterval: -1, OpenLibraryCallInterval: -1,
 		DataDir: cfg.DataDir, Clock: clock, UserAgent: "sepia-dev (offline)",
+		// The dev Polaris is a loopback fake, so the web cover rule is relaxed for it and only for it.
+		PolarisURL: polarisSrv.URL, WebCoverAllowPrivate: true,
 	})
 
 	// The shipped config is read from the checkout; a broken file is a logged warning, not a dead dev stack.

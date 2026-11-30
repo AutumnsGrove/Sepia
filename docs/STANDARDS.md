@@ -111,6 +111,9 @@ in the commit that introduces it, with its outcome above the limit.
 | Client messages | 10 per second and 60 per minute per session | Refused with `rate_limited`; five refusals in 10 s closes the socket with a stable code |
 | WebSocket frame | 64 KiB | The connection is closed with a stable code |
 | Polaris ask | 2,000 characters in, 90 s | Refused or timed out, offered as a retry |
+| Polaris answer | 64 KiB, 8 cited pages | Cut at the bound; a citation that is not http(s) is dropped |
+| Web answer fields | 4 (title, original title, year, creators), each needing its own citation | An uncited field is dropped, not guessed at |
+| Web cover | https, no credentials, a public host, 2 MiB, 4,000 px a side | Refused; the card keeps its placeholder. `Config.WebCoverAllowPrivate` relaxes the address rule for the world fake and `sepia-dev` only |
 | JSON request body | 64 KiB | Refused with `payload_too_large` |
 | WebSocket outbound queue | 256 frames per connection | A persisted event that cannot be queued closes the socket so the client replays from its `last_seq`; live-only events are shed oldest first |
 | List page size | 50 default, 100 max | Capped |

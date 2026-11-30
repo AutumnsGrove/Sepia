@@ -1,0 +1,13 @@
+Ask the web for a work the metadata services missed: a play, a game, an album, an older book nobody indexed, a film
+the APIs never had. Use it after media_lookup came back empty or could not answer, and say so to her in one plain
+sentence.
+
+Only the title, the medium, the creator and the year are sent, and that is the whole request: never pass her words,
+her rating or anything she said about the work. This is one of the two calls allowed to leave the machine.
+
+What comes back is proposed, never a fact. Every value arrives with the page that says so and waits for her Accept tap
+on the card; the cover it brings is a fallback for a work no API knows, not a better poster. So do not tell her the
+work has these details: tell her the web says so, and that she can keep them with one tap or leave them.
+
+If the answer names nothing with a source, that is a miss, not a failure: say the web did not have it, and carry on
+with the card as it is. If Polaris is not set up or is down, offer to log the review without details instead.

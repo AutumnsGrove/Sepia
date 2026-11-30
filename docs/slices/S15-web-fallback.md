@@ -14,15 +14,18 @@ endpoint and networking. Phase 2.
 ## Where we start
 
 Polaris exposes an ask API (`gateway.AskRequest` and `AskResponse`, with `source`, `citations`, `cost_usd`). The
-path and the container networking are confirmed in S01.3. The card's unverified markers exist as designed states
-in S11 but are inert.
+path and the container networking are confirmed in [S01.3](../spikes/01.3-polaris.md): `POST /api/ask` on
+`http://127.0.0.1:8899`, no auth, reachable because Sepia's container shares the host network. The card's
+unverified markers, the `trust` and `citations` columns, `AcceptFields` and the `accept_unverified` client message
+were all built in S04, S09 and S11, so this slice is the caller they never had.
 
 ## Settled
 
 - Two tools: **`lookup_web`** (structured arguments: title, medium, creator, the field wanted; the default) and
   **`ask_polaris_freeform`** (a free prompt, logged only, no confirm tap).
-- Calls carry `source: sepia` and live as normal Polaris threads (its sidebar only shows its own source); the
-  thread id and citations are stored with the snapshot.
+- Calls carry `source: sepia` and are created in **ghost mode** (`anonymous: true`), because Polaris's thread list
+  filters on `ghost` and not on an arbitrary source, so the tag alone would leave Sepia's lookups in her sidebar
+  (corrected by [S01.3](../spikes/01.3-polaris.md)). The thread id and citations are stored with the snapshot.
 - Web-derived fields are **proposed, never canonical**: shown unverified with the source URL and a snippet,
   accepted with one tap, with an Accept all.
 - `lookup_web` runs on its own when the APIs return nothing, and is offered as **Ask Polaris** when an API errors
@@ -31,8 +34,8 @@ in S11 but are inert.
 
 ## Scope
 
-1. **S15.1 Polaris client.** The confirmed endpoint, `source: sepia`, bounded prompts and responses, timeouts,
-   citations parsing, cost capture, and a health probe for the Services screen.
+1. **S15.1 Polaris client.** The confirmed endpoint, `source: sepia` in ghost mode, bounded prompts and responses,
+   the 90 s deadline, citations parsing, cost capture, and `SEPIA_POLARIS_URL` refused unless it is loopback.
 2. **S15.2 `lookup_web`.** A prompt built by code from structured arguments with an **output contract** (labelled
    fields, each with a source URL), parsed defensively; a field without a citation is dropped.
 3. **S15.3 `ask_polaris_freeform`.** The escape hatch, always logged with its full prompt.
@@ -42,6 +45,12 @@ in S11 but are inert.
    row on the Services screen.
 6. **S15.6 World fake.** A fake Polaris with answers, citations, an answer containing an injection attempt, a
    slow answer, and unreachable.
+7. **S15.7 Covers.** A web answer's `image_url` is a thumbnail, so it is the **fallback** for a work no API knows
+   and never replaces a poster TMDB or Open Library has. It is downloaded and stored like every other cover, through
+   `Finder.WebCover`: https only, no credentials, a host that is not a private or single-label name. The dev and test
+   world is a loopback fake, so `Config.WebCoverAllowPrivate` relaxes exactly that check for `sepia-dev` and the
+   agent tests, and nothing else. A polaris work's `cover_source` is the image URL, which is what its 180-day refresh
+   re-fetches from.
 
 ## Tests and exit
 
@@ -57,12 +66,38 @@ in S11 but are inert.
 
 None. (S01 closed the endpoint question.)
 
+## Decisions
+
+Recorded 2026-12-01, with Autumn, before the slice was built.
+
+1. **`lookup_web` runs on its own, uncapped.** She chose no per-session count: the bounding is mechanical instead.
+   One ask per failed lookup, the agent's own 12-step turn budget, and the 90 s per-call deadline. The card shows
+   the cost in its why sheet.
+2. **Covers fold into this slice** (S15.7), including the web thumbnail. This is the one place the phase-1 review's
+   §5.2 needed correcting: the cover download *was* already wired into a fetch (`2bc3ae4`), so the gap it describes
+   was the web path only, not the whole pipeline.
+3. **One pull request** for the whole slice, one review cycle.
+4. **Ghost mode** as well as the `sepia` tag, for the reason above.
+5. **The Services row is configured, not probed**, matching `serveServices`'s rule that the screen never makes a live
+   call. A dead Polaris shows on the failure card with its reason, which is where she is when it matters.
+6. **No Polaris memory, no Polaris sidebar.** Ghost mode also suppresses Polaris's memory tool and its custom
+   instructions, so a lookup cannot inherit her Polaris context or write to it.
+7. **`ask_polaris_freeform` takes no confirm tap** (unchanged). It fills no field, writes nothing, and the whole
+   prompt is logged.
+
 ## Open questions
 
-- Whether `ask_polaris_freeform` should ever need a confirm tap (decided: no, logged only; revisit if it feels
-  risky).
+None.
 
 ## Done when
 
 A play with no API match can be logged end to end with web-sourced fields that stay unverified until accepted,
 and the failed-lookup card offers three working ways on.
+
+**Done 2026-12-01.** `internal/providers/polaris.go` is the client, `lookup_web` and `ask_polaris_freeform` are the
+tools, `lookup_failed` now offers Ask Polaris only when there is a configured Polaris that has not just failed, and
+the answer is stored as one unverified `polaris` source with its pages and its thread. The cover path is
+`Finder.WebCover`, and a polaris work refreshes its cover from that URL. The bug this slice found on the way:
+"Log without details" sent `log_without`, which the agent does not know, so the tap answered "Sepia could not take
+that" instead of logging the review. It is fixed here, with a Playwright test on the gallery's failure card that
+reads the value the button sends.
