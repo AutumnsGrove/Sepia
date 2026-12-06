@@ -17,8 +17,11 @@ Meridian tile uses `http://localhost:8893/healthz`.
 
 ## Status
 
-**Planning only. Nothing is built.** The repo holds the plan, the specs, the clickable mockups and the build
-plan. Code starts at slice S00.
+**Built and live, one Phase 2 slice short.** S00 and S02 to S16 are built, plus S21 and S22; the app is deployed
+on the potato (S13) with the nightly backup (S14), and `make dev` runs the same service offline against the
+world. S01's spikes are partly written up. S17 (more media) is the next slice, then S18 and S19. The repo holds
+the shipped Go service, the embedded SvelteKit frontend, the contract, the mockups and the plans;
+[`docs/slices/README.md`](docs/slices/README.md) is the status table.
 
 ## Start here, in this order
 
@@ -59,16 +62,19 @@ never guess otherwise.
 ```bash
 make check      # format, vet, lint, race tests, a short fuzz smoke, frontend checks, guard
 make test       # go test -race ./... (cgo on for the race runtime only)
+make coverage   # statement coverage per package against the floors CI asserts
 make e2e        # Playwright against the real binary and the world, on a phone viewport
-make gen        # regenerate types from api/ (nothing to generate until S02)
+make screenshots # compare the pixel baselines locally (add -update to rewrite them)
+make gen        # regenerate the contract types, the OpenAPI types and the sqlc code
 make web        # build the frontend into a scratch directory and into internal/webui/dist
 make dev        # the real service against the in-process world, offline
 make eval       # the S08 live corpus against the real model (operator's check; needs SEPIA_OPENROUTER_API_KEY)
 make guard      # embed placeholder, fuzz seeds, no live provider in tests, gitleaks
+make nocgo      # prove the module builds with cgo off and compiles for the potato
 ```
 
 The frontend lives in `web/` and needs `pnpm install` once. `make web-check` runs svelte-check,
-ESLint, Prettier and Vitest.
+ESLint, Prettier and Vitest. `make e2e` and the screenshot targets need that install first.
 
 ## Checking UI by eye
 
@@ -84,23 +90,22 @@ A green pixel diff is not enough. Render it and look at it, on a phone viewport.
 
 ## Pull request reviews
 
-`pi-review` reviews every pull request. It checks out the merge commit, installs, and runs the code, so it
-takes minutes rather than seconds. Its check is the **`review / review`** row of `gh pr checks`.
+`claude-review` reviews every pull request. It checks out the head, installs, and runs the code, so it takes
+minutes rather than seconds. Its check is the **`claude-review`** row of `gh pr checks`. `pi-review` is
+installed but disabled; if it is turned back on, it becomes the reader again and this section applies to it too.
 
-**Do not push while `pi-review` is reading.** The `pi-review` workflow cancels its own superseded run, so a push cancels the review in flight, and a cancelled run has already
-read most of the pull request and spent most of what it was going to spend. Pushing to be fast is the
-expensive choice, not the cheap one.
+**Do not push while a review is reading.** Both workflows cancel their own superseded run, so a push cancels
+the review in flight, and a cancelled run has already read most of the pull request and spent most of what it
+was going to spend. Pushing to be fast is the expensive choice, not the cheap one.
 
-Read the `review / review` row and act on the state it reports:
+Read the reviewer's row and act on the state it reports:
 
-| `review / review` on this head                   | What to do                                                                                                     |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| pending                                          | **Wait. Do not push.** A push cancels it and the wait starts over.                                              |
-| skipped                                          | A draft, or a branch that is not in this repository. A draft can be marked ready; a fork is never reviewed.      |
-| a review for this head                           | Push **once**, with every finding from it. One push per finding restarts the cycle and pays for the read again.  |
-| failed, or cancelled by a push that was not yours | It will not post for this head. Say so on the thread, then push.                                               |
-| still pending, and it has no start time | The run is queued for a runner, not late. GitHub enforces the 33-minute job timeout itself, so a job that is *running* cannot sit past it — it ends cancelled or failed, which is the row above. A run with no start (`gh run view <id> --json status,startedAt`) is waiting and will start, so wait. |
+| The reviewer's check on this head | What to do |
+| --- | --- |
+| pending | **Wait. Do not push.** A push cancels it and the wait starts over. |
+| skipped | A draft, a fork, or a bot's pull request. A draft can be marked ready; a fork is never reviewed. |
+| pass, with a review for this head | Push **once**, with every finding from it, and read the review rather than trusting the tick. One push per finding restarts the cycle and pays for the read again. |
+| failed, or cancelled by a push that was not yours | It will not post for this head. Say so on the thread, then push. |
+| still pending, and it has no start time | The run is queued for a runner, not late. GitHub enforces the job timeout itself (`claude-review` 30 minutes, `pi-review` 33), so a job that is *running* cannot sit past it: it ends cancelled or failed, which is the row above. A run with no start (`gh run view <id> --json status,startedAt`) is waiting and will start, so wait. |
 
-A green `review / review` tick means a review was posted — the job exits non-zero when it cannot post — so
-read the review rather than trusting the tick. A red check from CI is the one exception to all of the
-above: fix it and push.
+A red check from CI is the one exception to all of the above: fix it and push.

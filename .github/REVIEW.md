@@ -1,7 +1,7 @@
 # Notes for the reviewer
 
-Guidance for the reviewer with a shell. That is `pi-review` in CI, and it is also `claude-review`
-since it was given one (2026-11-26). Read `CLAUDE.md` and `docs/BUILD.md` first; this file says only
+Guidance for the reviewer with a shell: `claude-review` in CI. `pi-review` is installed but disabled, and
+reads this file too if it is turned back on. Read `CLAUDE.md` and `docs/BUILD.md` first; this file says only
 where your turns are worth spending.
 
 Both copies of `CLAUDE.md` and this file are lifted from the **base** commit into the reviewer's
@@ -49,7 +49,7 @@ use. So these work here:
 `make lint` does **not** work here: this job does not install `staticcheck` or `golangci-lint`, which
 CI installs in its own step. Say a lint check was not run rather than claiming it passed.
 
-CI reports as `go`, `web`, `guard`, `drift`, `deps`, `nocgo`, `e2e`, `coverage` and `CodeQL`. A
+CI reports as `go`, `web`, `guard`, `drift`, `deps`, `nocgo`, `e2e`, `coverage`, `codeql` and `claude-review`. A
 time-boxed fuzz run is local and nightly (`nightly.yml`), not one of the PR checks.
 
 ## Spend them on running the thing

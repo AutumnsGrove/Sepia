@@ -142,8 +142,10 @@ What is still open, each with the phase that needs it. None of these blocks the 
    Covers are stored locally and refreshed after 180 days when they are read; the notice and logo ship with the
    provider package and are placed in the UI by S11 and S12
    ([handoff](docs/handoffs/2026-11-01-G3-tmdb-terms.md)).
-3. **Polaris's ask endpoint and container networking** (Phase 0). The exact path, and how the Sepia
-   container reaches Polaris's host-published port.
+3. ~~**Polaris's ask endpoint and container networking** (Phase 0).~~ **Answered 2026-12-01 (S01.3).**
+   `POST /api/ask` on `http://127.0.0.1:8899`, no auth, and Sepia's host networking already makes the host
+   loopback reachable. `source: sepia` does not hide a thread, so Sepia asks with `anonymous: true`; the
+   request, answer, citations and failure shapes are in [the spike](docs/spikes/01.3-polaris.md).
 
 Defaults assumed without asking, because they follow from decisions above. Say so if any is wrong:
 
@@ -613,7 +615,7 @@ not a cheaper model.
 - Small readable functions, a functional core (merge, extract, compose) with thin imperative edges;
   pure merge logic is tested hard because it is the part that can silently corrupt history.
 - No telemetry, no third-party scripts, fonts or icons loaded from outside.
-- **Test first, all three routes, fuzz the parsers, and keep CI strict from the first commit** (see [`docs/TESTING.md`](docs/TESTING.md), [`docs/CI.md`](docs/CI.md)). We are still planning: the build plan itself is held until every design question is settled, and nothing is built yet.
+- **Test first, all three routes, fuzz the parsers, and keep CI strict from the first commit** (see [`docs/TESTING.md`](docs/TESTING.md), [`docs/CI.md`](docs/CI.md)). The app is built in slices; the order, dependencies and status are in [`docs/slices/README.md`](docs/slices/README.md).
 - Write for a reader new to the technical vocabulary; explain terms in plain language.
 - Every new pre-read check and every guardrail lands with fixture-corpus cases.
 - Findings and uncertainties go in `NOTES.md` as they are learned.

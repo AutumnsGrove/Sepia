@@ -2086,3 +2086,17 @@ always-offered button). The gallery test was seen failing with `"value":"log_wit
 **For Autumn.** One live check, and it is G1's: point `SEPIA_POLARIS_URL` at the board's Polaris, log something no
 API knows, and confirm the fields arrive with their pages and accept with one tap. That call spends money, so it is
 yours; the client records `cost_usd` per ask on the why sheet when it does.
+
+## 2026-12-06, the papers catch up with the code
+
+**Synced.** `CLAUDE.md` no longer says nothing is built: it names S00 and S02 to S16, plus S21 and S22, as
+shipped, S13 and S14 as live, the commands that now exist (`coverage`, `screenshots`, `nocgo`), and
+`claude-review` as the reader while `pi-review` is disabled. `README.md`, `docs/BUILD.md`, `PLAN.md` section 3 and section 12,
+`docs/slices/README.md`, `docs/STANDARDS.md`, `docs/TESTING.md`, `docs/CI.md`, `docs/REPO-SETTINGS.md`, `STACK.md` and
+`.github/REVIEW.md` lose the planning-only claims, the unread TMDB terms and the unconfirmed Polaris endpoint,
+and the CI plan no longer describes a benchmark job, a nightly Firefox suite or live Environments that were
+never built.
+
+**Why.** The code moved through S16 and the papers did not; a cold agent reading `CLAUDE.md` would have
+started at S00. The Polaris and TMDB answers were already in S01.3 and the G3 handoff, and the reviewer
+section described a workflow that is switched off.

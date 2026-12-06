@@ -3,7 +3,8 @@
 Read this **after** `CLAUDE.md` and **before** writing any code. It is the standing instruction for
 building Sepia, written the way Ivy's chunk briefs are: the invariants that must hold, the decisions
 already made, the traps earlier work found, and the points where you must stop and hand the work back.
-**Nothing is built yet.** This file exists so that any agent, starting cold, can pick up a slice and
+**Most of it is built.** S00 and S02 to S16, plus S21 and S22, are shipped, and S13 and S14 are live on the
+potato; S17 onward is plan. This file exists so that any agent, starting cold, can pick up a slice and
 finish it without asking what the project is.
 
 If this file and another doc disagree, stop (trigger T11) and ask. `PLAN.md` is the source of truth for
@@ -88,9 +89,12 @@ All of `PLAN.md` section 2 is settled. The ones builders most often want to reop
   truncation. Clip deliberately, test the edge, and never send an image.
 - **Nova's `importcheck` fails on forbidden imports.** The gate is in nova's CI, not ours, so an app that
   reaches into nova's app shell breaks nova's build. Use `replace ../nova` while it is unstable, then a tag.
-- **Polaris's ask endpoint path and container networking are unconfirmed** (open question 3). Do not guess.
-- **TMDB's image and attribution terms are unread** (open question 2). The cover-caching decision is not
-  final until they are.
+- **Polaris is asked in ghost mode.** `POST /api/ask` on `http://127.0.0.1:8899` takes a plain JSON body; host
+  networking is already open, and `source: sepia` does not keep a thread out of Polaris's sidebar, so every call
+  sends `anonymous: true`. The endpoint, citations and failure shapes are in [S01.3](spikes/01.3-polaris.md).
+- **TMDB caching is capped at six months.** The exact notice and the logo ship wherever TMDB data appears, covers
+  are stored locally and refreshed after 180 days. That is the G3 decision, not an open question
+  ([handoff](handoffs/2026-11-01-G3-tmdb-terms.md)).
 - **iOS suspends a backgrounded PWA and kills its socket.** Reconnect on `visibilitychange`, resume by
   sequence number, and treat a version mismatch in `hello` as a reload.
 - **A float rating drifts** (`4.75` can become `4.749999`). Store the integer.
@@ -105,16 +109,18 @@ All of `PLAN.md` section 2 is settled. The ones builders most often want to reop
 sepia/
   cmd/sepia/             main and the CLI (serve, verify, export, import)
   cmd/sepia-dev/         the offline dev stack: the real service against the world (never shipped)
+  cmd/sepia-eval/        the operator's live corpus run against the real model (never shipped)
   api/                   openapi.yaml and events.schema.json: the contract, written first
   internal/
     archtest/            the dependency rule as a test (test-only package)
+    contract/            generated types, validators and golden examples from api/
     version/             the build's version string, set at link time
     webui/               the embedded frontend; only a placeholder is committed under dist/
     domain/              pure: rating, dates, spans, title matching, merge, work identity
     store/               SQLite, migrations, triggers, repositories (sqlc)
     banks/               question-bank loader and selection (pure)
     decisions/           registry loader and the pre-read, over nova's decide package
-    providers/           TMDB and Open Library in one package behind small interfaces (later Polaris too)
+    providers/           TMDB, Open Library and Polaris in one package behind small interfaces
     session/             the session engine: drafts, interactions, event log, resume
     agent/               nova embedding, tools, guardrails, the pipeline
     server/              HTTP, WebSocket, Origin and Host checks, REST, update API
@@ -126,6 +132,7 @@ sepia/
   web/                   SvelteKit (Svelte 5), adapter-static, embedded into the binary
   docker-compose.yml      at the root, so `docker compose` in the project folder is the whole invocation
   compose/                the host update watcher and its systemd units
+  tools/                  local check binaries, such as covercheck
   docs/  mockups/  scripts/  spikes/
 ```
 

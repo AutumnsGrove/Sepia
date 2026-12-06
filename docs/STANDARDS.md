@@ -2,7 +2,8 @@
 
 How Sepia's code is written and reviewed. Adapted from Ivy's `STANDARDS.md` (the house rules) with
 Sepia-specific limits and exposure rules. The testing standard is in [`TESTING.md`](TESTING.md), CI in
-[`CI.md`](CI.md), and the build process in [`BUILD.md`](BUILD.md). Status: DRAFT (2026-10-31).
+[`CI.md`](CI.md), and the build process in [`BUILD.md`](BUILD.md). Status: in force since S00 (drafted
+2026-10-31).
 
 ## 1. Workflow: test-driven, always
 
@@ -36,8 +37,8 @@ failing without the fix. See [`TESTING.md`](TESTING.md).
 - **Concurrency:** one SQLite writer (a single serialised write connection beginning transactions
   `IMMEDIATE`) and a pool of readers; never hold a transaction across network I/O; run the whole suite under
   `-race`.
-- **SQL:** parameterised only. `sqlc` generates typed Go from plain `.sql` files (assumed from Ivy, confirm at
-  S04), generated code committed with a CI drift check. Migrations are append-only and positional. Every query
+- **SQL:** parameterised only. `sqlc` generates typed Go from plain `.sql` files, generated code committed
+  with a CI drift check. Migrations are append-only and positional. Every query
   that can run on a large table has an `EXPLAIN QUERY PLAN` test asserting it uses an index. Triggers that
   forbid update and delete are part of the schema and tested.
 - **Logging:** `slog`, structured, no secrets, and **no review text, titles of the user's reviews, screenshots
