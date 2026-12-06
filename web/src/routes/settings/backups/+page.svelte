@@ -67,7 +67,7 @@
 </svelte:head>
 
 <main class="screen">
-  <TopBar title="Backups and export" back>
+  <TopBar title="Backups" back>
     {#snippet actions()}
       <button
         type="button"

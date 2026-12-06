@@ -12,6 +12,7 @@
   import { stashFirstMessage } from '../lib/state/handoff';
   import { draftsOf } from '../lib/state/lists';
   import { ageText, completionBadge, waitingText } from '../lib/state/reading';
+  import { draftTitle } from '../lib/session/format';
 
   /**
    * Home: the launcher. Drafts that are waiting come first, then what she has read lately, and the composer sits where
@@ -122,7 +123,7 @@
         <ul class="list boxed">
           {#each drafts.slice(0, 3) as draft (draft.id)}
             <ListRow
-              title={draft.title || 'Not identified yet'}
+              title={draftTitle(draft.title)}
               waiting={waitingText(draft.waiting_reason)}
               age={ageText(draft.updated_at, now)}
               onclick={() => void goto(resolve('/s/[id]', { id: draft.id }))}

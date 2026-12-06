@@ -153,7 +153,7 @@
       <div class="group">
         <p class="lbl"><span>Your data</span></p>
         <a class="srow link" href={resolve('/settings/backups')}>
-          <span>Backups and export</span>
+          <span>Backups</span>
           <span class="v">
             {backups ? backupsSummary(deriveBackupsView(backups, Date.now())) : ''}
             <ChevronRight size={18} aria-hidden="true" />
@@ -169,8 +169,7 @@
       </div>
 
       <Banner>
-        Export is not built yet. Backups run on the potato once they are set up. Everything else
-        here is set in config.
+        Backups run on the potato once they are set up. Everything else here is set in config.
       </Banner>
     {/if}
   </div>

@@ -56,6 +56,7 @@
     'ix-same-work',
     'ix-gap',
     'ix-lookup',
+    'ix-unknown',
     'socket',
     // Not a design frame: the probe for the layout's screen boundary (issue #40). The state below throws while it
     // draws, and the fallback has to appear instead of SvelteKit's bare 500 page.
@@ -630,6 +631,13 @@
     <section>
       <h2>Interaction · lookup failed</h2>
       <InteractionCard kind="lookup_failed" payload={lookupPayload} onanswer={answered} />
+    </section>
+  {/if}
+
+  {#if only('ix-unknown')}
+    <section>
+      <h2>Interaction · a question this build cannot draw</h2>
+      <InteractionCard kind="future_question" payload={{}} onanswer={answered} />
     </section>
   {/if}
 

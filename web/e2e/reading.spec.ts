@@ -364,6 +364,27 @@ test('a saved entry shows her words, the same work and its details', async ({ pa
   await shot(page, 'reading-entry.png');
 });
 
+test('an unrated entry on the same work shows no rating rather than "Not rated"', async ({
+  page,
+}) => {
+  const id = await entryID(page, 'The Lantern Keeper');
+  const resp = await page.request.get(`${stack()}/api/entries/${id}`);
+  const entry = (await resp.json()) as { work: { id: string } };
+  const siblings = await page.request.get(
+    `${stack()}/api/entries?work=${encodeURIComponent(entry.work.id)}&limit=20`,
+  );
+  const body = (await siblings.json()) as { items: Record<string, unknown>[] };
+  const unrated = body.items.map((item) => ({ ...item, rating_q: 0 }));
+  await page.route(
+    (url) => url.pathname === '/api/entries' && url.searchParams.has('work'),
+    (route) => route.fulfill({ status: 200, json: { items: unrated, next_cursor: null } }),
+  );
+
+  await openReading(page, `/entry/${id}`);
+  await expect(page.getByText('Also on this work (1)')).toBeVisible();
+  await expect(page.getByText('Not rated')).toHaveCount(0);
+});
+
 test('an entry with history shows its versions and restores one as a draft', async ({ page }) => {
   const id = await entryID(page, 'Bramble Hollow');
   await openReading(page, `/entry/${id}`);
@@ -436,6 +457,8 @@ test('the pre-read switch is real: it is stored and it stays', async ({ page }) 
   await openReading(page, '/settings');
 
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Backups/ })).toBeVisible();
+  await expect(page.getByText('Export is not built yet.')).toHaveCount(0);
   const toggle = page.getByRole('switch', { name: 'Quick pre-read' });
   await expect(toggle).toHaveAttribute('aria-checked', 'true');
   await noViolations(page);
@@ -454,6 +477,14 @@ test('the pre-read switch is real: it is stored and it stays', async ({ page }) 
     'aria-checked',
     'true',
   );
+});
+
+test('the backups screen is called Backups, because there is no export yet', async ({ page }) => {
+  await openReading(page, '/settings/backups');
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Backups' })).toBeVisible();
+  await expect(page.getByText('Export', { exact: false })).toHaveCount(0);
+  await noViolations(page);
 });
 
 test('updates reports a missing helper rather than pretending to update', async ({ page }) => {

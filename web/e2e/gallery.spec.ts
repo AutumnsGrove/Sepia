@@ -30,6 +30,7 @@ const states = [
   'ix-same-work',
   'ix-gap',
   'ix-lookup',
+  'ix-unknown',
   'screen-split',
   'screen-candidates',
   'screen-describe',
@@ -123,6 +124,13 @@ test.describe('the gallery', () => {
       await page.getByRole('button', { name: button }).click();
       await expect(status).toContainText(`"value":"${value}"`);
     }
+  });
+
+  test('a question this build cannot draw says so and offers a way past it', async ({ page }) => {
+    await page.goto('/gallery?state=ix-unknown');
+    await expect(page.getByText('This question could not be shown.')).toBeVisible();
+    await page.getByRole('button', { name: 'Skip' }).click();
+    await expect(page.getByRole('status')).toContainText('"value":null');
   });
 
   for (const state of states) {
