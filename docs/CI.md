@@ -1,8 +1,8 @@
 # CI plan
 
 Extensive, fast and strict, and safe on a **public repository** (Sepia's repo is public). Modelled on
-Ivy's `CI.md` and Polaris's workflows. Status: DRAFT (2026-10-31). Testing strategy is in
-[`TESTING.md`](TESTING.md).
+Ivy's `CI.md` and Polaris's workflows. Status: in force since S00, with the gaps this file names (drafted
+2026-10-31). Testing strategy is in [`TESTING.md`](TESTING.md).
 
 ## 1. On every pull request and push to main (`ci.yml`)
 
@@ -19,11 +19,11 @@ and Playwright browsers.
 | `guard` | `gitleaks` on the diff, a check that nothing is committed under the embedded-frontend build directory except its placeholder, a check that no test path can reach a live provider, and a check that every fuzz target has a seed corpus |
 | `deps` | `dependency-review-action`: new dependencies must have a compatible licence and no known vulnerabilities |
 | `codeql` | CodeQL for Go and TypeScript, also weekly |
-| `bench` | Short benchmarks compared with the base commit via `benchstat`, advisory until the numbers are trusted |
 | `coverage` | Statement coverage per critical package against a floor: the metric and the floors are defined in `tools/covercheck` and stated in section 1a |
 
 Required status checks on main: `go`, `nocgo`, `coverage`, `drift`, `web`, `e2e`, `guard`, `deps`,
-`codeql`. `bench` stays advisory until its numbers are trusted.
+`codeql`. There is no benchmark job yet: benchmarks and `benchstat` comparisons are a local measurement, not
+a required check.
 
 ### 1a. The coverage job
 
@@ -81,14 +81,15 @@ pulls the image and compiles nothing. This is what the update flow ([`UPDATE.md`
 
 ## 3. Nightly, manual and local
 
-- **Nightly (`nightly.yml`):** time-boxed fuzzing of every target (five to ten minutes each, corpus cached,
-  new crashers committed as regression seeds), `govulncheck` and `pnpm audit` against fresh advisories, the
-  Firefox end-to-end suite, longer benchmarks.
-- **Manual (`workflow_dispatch` only), in protected GitHub Environments with required reviewers:** `evals`
-  (the real chat model and decisions backend on the fixture corpus, API key as an environment secret) and
-  `live-checks`. Never required, never triggered by a PR.
+- **Nightly (`nightly.yml`):** five minutes of fuzzing on every target (corpus cached, a failure tells the next
+  person to commit the new crasher as a regression seed), `govulncheck` and `pnpm audit` against fresh
+  advisories, and a weekly CodeQL run for Go and TypeScript.
+- **Manual, and not built yet:** the plan calls for `evals` (the real chat model and decisions backend on the
+  fixture corpus) and `live-checks` in protected GitHub Environments. Neither workflow nor either Environment
+  exists. `make eval` is the operator's own live run and is never triggered by a pull request.
 - **Local only:** `make check` (format, vet, lint, unit and integration tests, a short fuzz smoke), `make
-  coverage` (the same floors CI asserts), and a potato benchmark over SSH. **The potato is never a CI runner.**
+  coverage` (the same floors CI asserts), `make e2e` and the screenshot targets. **The potato is never a CI
+  runner.**
 - **Dependabot:** Go modules, pnpm and GitHub Actions weekly, grouped, each update going through the normal
   required checks. `pi-review` skips bot pull requests (`triggers.skipBots` in `.github/pi-review.json`): GitHub
   withholds repository secrets from a Dependabot run, so a review there could only fail for want of the App token
@@ -115,14 +116,14 @@ pulls the image and compiles nothing. This is what the update flow ([`UPDATE.md`
    2026-11-26: this rule used to say there were none, which had not been true since `pi-review` was
    installed.)
 6. **Repository settings:** secret scanning and push protection on, a `CODEOWNERS` file, and a `SECURITY.md`
-   with a private reporting route. The branch ruleset on `main` has two phases, because a single-user repo
-   pushing straight to `main` cannot also require a pull request:
-   - **S00 to S12 (now):** direct pushes allowed; **force-push and deletion blocked**; required checks run on
-     `push` as well as `pull_request`, so `main` is never ahead of a green run for long; linear history.
-   - **From S13 (deploy and update): declined on 2026-11-14.** The PR-required phase is not switched on. The
-     single-operator argument against requiring a pull request never expired; Autumn works through pull requests
-     by preference and pushes to `main` occasionally, so the settings above stay as they are. `deps` runs on
-     pull requests and is advisory, and becomes required only if a review phase is ever turned on.
+   with a private reporting route. The branch ruleset on `main` was settled at S13 and does not change:
+   - **Direct pushes allowed:** **force-push and deletion blocked**; required checks run on `push` as well as
+     `pull_request`, so `main` is never ahead of a green run for long; linear history.
+   - **Pull requests are preferred, not required.** The phase S13 planned (require a pull request and one
+     approval) was declined on 2026-11-14: the single-operator argument against it never expired, Autumn works
+     through pull requests by preference and pushes to `main` occasionally, so the settings above stay as they
+     are. `deps` runs on pull requests and is advisory, and becomes required only if a review phase is ever
+     turned on.
    The switch is a repository setting, not a code change, and it is listed on the S13 checklist.
 7. **Logs are public.** Tests use **synthetic reviews and invented titles only**. A real review of yours must
    never appear in a test, a fixture or a CI log.

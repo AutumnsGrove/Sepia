@@ -3,7 +3,7 @@
 The settings that are not in the code, because GitHub keeps them, and the one thing S00 cannot do for me. The
 rule they implement is in [`CI.md`](CI.md) 4.6 and the reasoning is in [`BUILD.md`](BUILD.md) 5.
 
-## Now, and after S13: direct pushes to `main`
+## Direct pushes to `main`
 
 A single-operator repository pushing straight to `main` cannot also require a pull request, so the guard rails
 move onto the push. Apply these once:
@@ -14,7 +14,7 @@ move onto the push. Apply these once:
   - **Require linear history**: on.
   - **Require status checks to pass before merging**: on, and add the required checks below. Because direct
     pushes are allowed, the checks are reported on the push itself; a red run is visible within the run.
-  - **Require a pull request**: **off**, now and after S13.
+  - **Require a pull request**: **off**; the phase is declined below.
 - **Required status checks:** `go`, `nocgo`, `coverage`, `drift`, `web`, `e2e`, `guard`, `deps`, `codeql`. `deps` only
   runs on pull requests, so it is listed but not enforced; it is advisory for the pull requests Autumn opens by
   preference.
@@ -30,7 +30,7 @@ move onto the push. Apply these once:
 - **Reviewer credentials** are the one repository-level exception, named in [`CI.md`](CI.md) 4.5, because a
   `pull_request` review job cannot wait on an Environment's required reviewer.
 
-## From S13: no change
+## The PR-required phase is declined
 
 The phase this file used to describe (pull requests required, one approving review, `deps` enforced) was
 **declined on 2026-11-14**. Autumn pushes to `main` occasionally and mostly works through pull requests by

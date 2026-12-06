@@ -13,8 +13,9 @@ Replaces a mix of apps (Fable for books today) with one thing on my own infrastr
 point at from my phone, that keeps its own backups in Cloudflare R2, and that will still open in ten
 years.
 
-**Status: planning only.** No code yet. This repo exists so the shape is written down before it is
-built. `PLAN.md` is the source of truth; `README.md` is the pitch.
+**Status: built and live on the potato.** S00 and S02 to S16 are shipped, plus S21 and S22; S17 (more media)
+is the next slice, then the screenshot import and the export, import and verify work. `PLAN.md` is the source of
+truth; `README.md` is the pitch. The slice status is in [`docs/slices/README.md`](docs/slices/README.md).
 
 **Port: 8893.** Reserved on the potato, verified free 2026-10-30. The container publishes to
 `127.0.0.1:8893` only; `tailscale serve` is the way in, so the URL it will answer on is
@@ -39,11 +40,12 @@ built. `PLAN.md` is the source of truth; `README.md` is the pitch.
    │  chat: "finished X, loved it, 5/5, the sound design though…"
    ▼
  Go service on the potato
-   │  1. Fast decision model (Jev) reads the message first (intent, medium, format, themes)
+   │  1. Decisions model reads the message first (intent, medium, format, themes)
    │  2. Nova agent loop (embedded) ──► OpenRouter
-   │       tools: media_lookup · lookup_web · merge_candidates · ask_reviewer · save_entry
+   │       tools: media_lookup · lookup_web · ask_polaris_freeform · merge_candidates
+   │              · ask_reviewer · save_entry · search_library
    │                 │                │
-   │           TMDB / Open Library   Polaris (web fallback, source: sepia)
+   │           TMDB / Open Library   Polaris (web fallback, ghost mode)
    │  3. one draft entry card ──► I tap to fix anything, then confirm
    │                                │
    │                                ▼
@@ -55,8 +57,7 @@ built. `PLAN.md` is the source of truth; `README.md` is the pitch.
 ## Read this first
 
 - [`PLAN.md`](PLAN.md) — what gets built, in what order, and every decision made so far
-- `PLAN.md` §3 — the **open questions** still to answer, which is the whole point of writing this down
-  before any code
+- `PLAN.md` §3 — the **open questions**, each with the phase that needs it
 - [`mockups/index.html`](mockups/index.html) — every screen and state, clickable, in a browser
 - [`PRODUCT.md`](PRODUCT.md) and [`DESIGN.md`](DESIGN.md) — who it is for and how it looks
 - [`docs/`](docs/) — the entry card, the session protocol, updating, testing and CI, the question banks
