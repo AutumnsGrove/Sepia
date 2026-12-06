@@ -345,7 +345,9 @@
                     ? ` · ${formatText(other.format) || other.format}`
                     : ''}
                 </span>
-                <span class="rt">{ratingText(other.rating_q)} ★</span>
+                {#if other.rating_q > 0}
+                  <span class="rt">{ratingText(other.rating_q)} ★</span>
+                {/if}
               </span>
               {#if other.body}<span class="sn">{other.body}</span>{/if}
             </button>

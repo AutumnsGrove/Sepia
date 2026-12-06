@@ -10,6 +10,15 @@ export function ratingText(quarters: number): string {
   return stars.toFixed(2).replace(/\.?0+$/, '');
 }
 
+/**
+ * The name of a draft the agent has not identified yet. "Untitled" is hers and says nothing about the pipeline;
+ * "Not identified yet" was the agent's own state sitting where her title belongs.
+ */
+export function draftTitle(title: string | undefined): string {
+  const name = (title ?? '').trim();
+  return name === '' ? 'Untitled' : name;
+}
+
 /** Money as it is shown: four decimals under a cent, two above, so a small call is not rounded to nothing. */
 export function usdText(amount: number): string {
   if (!Number.isFinite(amount)) return '$0.00';

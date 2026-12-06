@@ -154,6 +154,8 @@ the accent rather than dimming.
 - **Do** keep motion to feedback and state changes, 150 to 250 ms, eased out.
 - **Do** use Lucide for every icon, at one stroke weight, bundled with the app. Never from a CDN.
 - **Do** self-host every font; nothing loads from outside.
+- **Do** name a service where the name is provenance or the next step ("Ask Polaris", "TMDB timed
+  out"); a name that only proves work was done does not ship.
 
 ### Don't:
 - **Don't** add streaks, badges, goals or counters that celebrate the user (gamified tracking).

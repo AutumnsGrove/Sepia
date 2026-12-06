@@ -2100,3 +2100,22 @@ never built.
 **Why.** The code moved through S16 and the papers did not; a cold agent reading `CLAUDE.md` would have
 started at S00. The Polaris and TMDB answers were already in S01.3 and the G3 handoff, and the reviewer
 section described a workflow that is switched off.
+
+## 2026-12-06, the four copy findings from a UI audit (issue #82)
+
+**Fixed.** An "Also on this work" row with no rating printed "Not rated ★", which says the opposite of what it
+means; the span is now omitted when the rating is zero, and a reading test mocks an unrated sibling. It was seen
+failing against the old markup before the fix. A draft with no title says **Untitled** in the Home and Drafts
+lists, through one `draftTitle` helper and its unit test, instead of the pipeline's "Not identified yet". The
+interaction card's unknown-kind fallback is a plain sentence and a **Skip** that resolves the question, with a
+gallery state and a behavioural test, instead of the agent saying "I need one thing" and the build saying what
+it knows. The Backups screen and its settings row drop the promise of export, and the settings banner no longer
+apologises for it.
+
+**Documented.** `DESIGN.md` gains the rule behind the audit's Keep list: a service may be named where the name is
+provenance or the next step ("Ask Polaris", "TMDB timed out"), because that is where trust is visible.
+
+**Checked.** `svelte-check`, ESLint, Prettier and Vitest are green (217 tests), and the full Playwright suite
+passed for behaviour and axe (246 tests). The new `ix-unknown` baseline was added and `reading-settings` was
+retaken; both were looked at on the 390x844 phone viewport. The unrated-row test was seen red against the old
+markup.

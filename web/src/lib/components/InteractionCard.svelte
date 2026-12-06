@@ -397,8 +397,11 @@
       </Button>
     </div>
   {:else}
-    <p class="q">I need one thing.</p>
-    <p class="hintline">This question is not one this version knows.</p>
+    <p class="q">This question could not be shown.</p>
+    <p class="hintline">Skip it and keep going.</p>
+    <div class="formfoot">
+      <Button variant="ghost" {disabled} onclick={() => onanswer({ value: null })}>Skip</Button>
+    </div>
   {/if}
 </div>
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   FORMATS,
   dateText,
+  draftTitle,
   formatText,
   mediumText,
   providerText,
@@ -51,6 +52,13 @@ describe('the card format', () => {
     expect(providerText('polaris')).toBe('Polaris');
     expect(providerText('manual')).toBe('Your own details');
     expect(providerText('a-new-provider')).toBe('');
+  });
+
+  it('names an unidentified draft in her words', () => {
+    expect(draftTitle(undefined)).toBe('Untitled');
+    expect(draftTitle('')).toBe('Untitled');
+    expect(draftTitle('   ')).toBe('Untitled');
+    expect(draftTitle('Dune')).toBe('Dune');
   });
 
   it('drops a verdict the body already contains, so her words are printed once', () => {

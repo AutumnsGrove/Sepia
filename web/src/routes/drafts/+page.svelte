@@ -9,6 +9,7 @@
   import TopBar from '../../lib/components/TopBar.svelte';
   import { draftsOf } from '../../lib/state/lists';
   import { ageText, waitingText } from '../../lib/state/reading';
+  import { draftTitle } from '../../lib/session/format';
 
   /**
    * Drafts: the cards that are waiting, each saying what it is waiting for. They never expire, so this list is the
@@ -86,7 +87,7 @@
       <ul class="list">
         {#each drafts as draft (draft.id)}
           <ListRow
-            title={draft.title || 'Not identified yet'}
+            title={draftTitle(draft.title)}
             waiting={waitingText(draft.waiting_reason)}
             age={ageText(draft.updated_at, now)}
             onclick={() => void goto(resolve('/s/[id]', { id: draft.id }))}
