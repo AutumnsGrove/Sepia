@@ -2151,5 +2151,11 @@ architecture tests updated in the same change.
 - **Earlier entries here and the G5/G6 handoffs say `compose/`.** That is the same tree under its old name; the
   install and update recipes in `docs/INSTALL.md` and `docs/UPDATE.md` are the current ones.
 
+- **The rollback keeps the database it replaces, WAL and all** (`data/backups/pre-rollback.db`), because the app
+  keeps serving between the snapshot and the new container's start and a review saved in that window exists only in
+  the live file. claude-review found the window; the first draft had written it down rather than fixed it, and
+  losing her words to a failed update is not something a paragraph answers. If the copy cannot be made the snapshot
+  is not restored at all, and the result says so. Both routes are watched red against the old script.
+
 **Left for the operator.** The live proof on the potato: the scratch install's update and its deliberately failed
 update both exercise the snapshot, and its journal should say `snapshot taken`.

@@ -24,14 +24,21 @@ work, and a failed update rolls back on its own. The state machine below is mode
 4. **A failed health check rolls back** to the previous digest and puts the database snapshot back with it, in
    one of three sentences: the previous version is running again; it is running again but the database could
    not be restored, so the database may be newer than that version; or it did not come back either and the
-   board may be down. The container is stopped before the snapshot is copied back, and the `-wal` and `-shm`
-   beside the database are removed, because a database cannot be replaced under an open connection and SQLite
-   would replay a stale WAL over the restored file.
-5. **The checkout only moves forward.** A rollback restores the image and the database, not the working tree:
+   board may be down. The container is stopped before anything is copied, and the `-wal` and `-shm` beside the
+   database are removed, because a database cannot be replaced under an open connection and SQLite would
+   replay a stale WAL over the restored file. The snapshot is copied to a temp file and renamed over the
+   database, so a copy that fails part way cannot leave half a database under the live name.
+5. **The database being replaced is kept.** The app keeps serving between the snapshot and the new
+   container's start, so a review saved in that window exists only in the live file. Before the snapshot goes
+   back, the live `data/sepia.db` and its `-wal` are copied to `data/backups/pre-rollback.db`, and the result
+   says so. If that copy cannot be made, the snapshot is **not** restored: the live database stays, and the
+   result says the database could not be restored. An older schema that needs a hand on the potato is a worse
+   outcome than losing her words, but not worse than both.
+6. **The checkout only moves forward.** A rollback restores the image and the database, not the working tree:
    the pull is `--ff-only` from `main`, so the checkout is always a shipped state, and reverting it with a
    `git reset --hard` would throw away the operator's own edits for a file the old image usually reads the
    same way. What a rollback must protect is the database, and that is the snapshot's job.
-6. **The watcher keeps a heartbeat**, so the app can tell "no updater installed" from "the updater has gone
+7. **The watcher keeps a heartbeat**, so the app can tell "no updater installed" from "the updater has gone
    quiet". Three missed minutes is quiet; a heartbeat from more than a minute in the future is treated the same
    way, because two clocks that disagree that much are not both telling the truth.
 
@@ -104,10 +111,11 @@ browser:
 - **A snapshot is taken for every update, not only when a migration is expected.** The image cannot tell the
   watcher which of its releases carried a migration, and a few megabytes of copy is cheaper than a board that
   cannot start.
-- **A rollback therefore restores the database, not just the image,** so anything written from the moment the
-  snapshot was taken to the moment the new container starts is not in the restored copy. That window is the
-  image pull, seconds on the board, and the panel already says the update takes a minute and reloads: this is
-  another reason not to write during one. The alternative is worse: an older binary reading a newer schema.
+- **A rollback replaces the database, not just the image,** so anything written between the snapshot and the
+  new container's start ends up in `data/backups/pre-rollback.db` rather than the live database. That window is
+  the image pull, seconds on the board, and the panel already says the update takes a minute and reloads. The
+  copy is what makes "my words are mine" true on this path: the alternative was losing a review to a failed
+  update.
 - **The old image is what takes the snapshot.** `docker compose exec` runs the binary that is already running,
   so the first update after this landed ran an image without the subcommand. That one case is allowed to
   proceed without a snapshot and says so in the journal; every update after it is required to have one.

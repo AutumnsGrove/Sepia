@@ -128,6 +128,7 @@ in the commit that introduces it, with its outcome above the limit.
 | rclone deletions per sync | 20 objects | The sync is refused with a failure receipt rather than obeyed: a bigger number means the local directory was lost, not that retention changed |
 | Pre-update snapshot | `VACUUM INTO`, 120 s, replaced atomically | Refused as a failure receipt: the watcher changes nothing, and the previous snapshot stays in place |
 | Snapshot temp files | swept after 1 h | A leftover from a killed run is removed by the next snapshot; a newer one is left alone, because it may be a copy still being written |
+| Rollback's kept database | one copy of the live database and its WAL, replaced by each rollback | If it cannot be written the snapshot is not restored; the live database stays, and the result says the database could not be restored |
 | Restore snapshot size | 10 GiB | Refused as unusable before anything is written |
 | Restore target | must be empty or absent | Refused; a restore never overwrites a database that is there |
 

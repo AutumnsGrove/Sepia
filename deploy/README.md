@@ -27,9 +27,13 @@ the app keeps serving, and one file, because a snapshot with a `-wal` beside it 
 | The app is stopped | There is no database to copy, and the update may be what fixes it, so the update runs without a snapshot |
 | The image predates the command | The first update after this landed ran such an image. Refusing would leave the board unable to update itself, so that one update proceeds and says so in the journal |
 
-A rollback stops the container, copies the snapshot back over `data/sepia.db`, removes `sepia.db-wal` and
-`sepia.db-shm`, then starts the previous image. A copy that fails is reported as its own sentence rather than
-pretending the rollback was clean. The **checkout** is not reverted: the pull is `--ff-only` from `main`, and a
+A rollback stops the container, keeps the live database aside, copies the snapshot back over `data/sepia.db`,
+removes `sepia.db-wal` and `sepia.db-shm`, then starts the previous image. The kept copy is
+`data/backups/pre-rollback.db` plus its `-wal`: the app keeps serving between the snapshot and the new container's
+start, so a review saved in that window exists only there, and the result names the path. If the copy cannot be
+made, the snapshot is **not** restored and the honest "could not be restored" sentence is written instead: the live
+database stays. A snapshot that fails to copy back is reported the same way rather than pretending the rollback was
+clean. The **checkout** is not reverted: the pull is `--ff-only` from `main`, and a
 `git reset --hard` on the board would throw away the operator's own edits (docs/UPDATE.md step 5).
 
 ## The handshake

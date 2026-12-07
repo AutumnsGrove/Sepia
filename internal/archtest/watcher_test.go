@@ -168,9 +168,15 @@ func (w *watcherTree) indexOf(t *testing.T, call string) int {
 // database is the file the container's database is mounted from, which is what a rollback restores.
 func (w *watcherTree) database(t *testing.T) string {
 	t.Helper()
-	body, err := os.ReadFile(filepath.Join(w.root, "data", "sepia.db"))
+	return w.dataFile(t, "sepia.db")
+}
+
+// dataFile reads a file under data/, so a test can say which copy it means.
+func (w *watcherTree) dataFile(t *testing.T, name string) string {
+	t.Helper()
+	body, err := os.ReadFile(filepath.Join(w.root, "data", name))
 	if err != nil {
-		t.Fatalf("read database: %v", err)
+		t.Fatalf("read %s: %v", name, err)
 	}
 	return string(body)
 }
@@ -500,6 +506,7 @@ func TestWatcherRestoresTheSnapshotOnRollback(t *testing.T) {
 		"FAKE_HEALTH":         "by-env",
 		"FAKE_HEALTHY_DIGEST": oldDigest,
 		"FAKE_MIGRATE":        "1",
+		"FAKE_MIGRATE_NOT":    oldDigest,
 	})
 	if err == nil {
 		t.Fatal("a failed health check exited zero")
@@ -522,6 +529,49 @@ func TestWatcherRestoresTheSnapshotOnRollback(t *testing.T) {
 	// The stop is what makes the copy safe: a database cannot be swapped under an open connection.
 	if w.indexOf(t, "compose stop sepia") < 0 {
 		t.Errorf("the container was not stopped before the database was replaced:\n%s", w.calls(t))
+	}
+	// The database the rollback replaced is kept, WAL and all, because the app keeps serving between the snapshot and
+	// the new container's start: a review saved in that window exists only in this copy.
+	if kept := w.dataFile(t, filepath.Join("backups", "pre-rollback.db")); kept != "newer schema" {
+		t.Errorf("the database from before the rollback was not kept, it holds %q", kept)
+	}
+	if wal := w.dataFile(t, filepath.Join("backups", "pre-rollback.db-wal")); wal != "newer wal" {
+		t.Errorf("the kept database lost its WAL, so commits that had not been checkpointed are gone: %q", wal)
+	}
+	if !strings.Contains(got.Detail, "pre-rollback.db") {
+		t.Errorf("detail = %q, does not say where the kept database is", got.Detail)
+	}
+}
+
+// Bad: the database as it is cannot be kept, so the snapshot is not restored over it. Her latest words are in the
+// live file; an older schema is a worse outcome than a database that needs the watcher's journal and a hand.
+func TestWatcherRefusesToRestoreWhenTheCurrentDatabaseCannotBeKept(t *testing.T) {
+	w := newWatcher(t)
+	// A directory under the kept copy's name is what a full or oddly owned backups directory looks like from here:
+	// every attempt to write the copy fails.
+	if err := os.MkdirAll(filepath.Join(w.root, "data", "backups", "pre-rollback.db"), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	w.request(t, "update", imageRepo+"@"+brokenDigest)
+	_, err := w.run(t, map[string]string{
+		"FAKE_HEALTH":         "by-env",
+		"FAKE_HEALTHY_DIGEST": oldDigest,
+		"FAKE_MIGRATE":        "1",
+		"FAKE_MIGRATE_NOT":    oldDigest,
+	})
+	if err == nil {
+		t.Fatal("a failed health check exited zero")
+	}
+	got := w.result(t)
+	if got.Status != "failed" || !strings.Contains(got.Detail, "could not be restored") {
+		t.Fatalf("result = %+v, want an honest refusal to restore", got)
+	}
+	// The migrated database is still the live one: the restore did not delete her words.
+	if database := w.database(t); database != "newer schema" {
+		t.Errorf("data/sepia.db holds %q, want the live database left alone", database)
+	}
+	if want := imageRepo + "@" + oldDigest; w.pinned() != want {
+		t.Errorf(".env pins %q, want the previous image %q", w.pinned(), want)
 	}
 }
 
@@ -650,8 +700,9 @@ case "$*" in
     [ "${FAKE_PULL_FAIL:-0}" = 1 ] && { echo 'pull access denied' >&2; exit 1; }
     exit 0 ;;
   'compose up'*)
-    # The new image runs its migrations against the database: the change a rollback has to undo.
-    if [ "${FAKE_MIGRATE:-0}" = 1 ] && grep -q "${FAKE_DIGEST:?}" "${SEPIA_INSTALL_DIR:?}/.env" 2>/dev/null; then
+    # The new image runs its migrations against the database: the change a rollback has to undo. Any pinned image
+    # other than the old one is "the new image", because a test can name the broken digest as the target.
+    if [ "${FAKE_MIGRATE:-0}" = 1 ] && ! grep -q "${FAKE_MIGRATE_NOT:-nothing}" "${SEPIA_INSTALL_DIR:?}/.env" 2>/dev/null; then
       printf 'newer schema' >"${SEPIA_INSTALL_DIR:?}/data/sepia.db"
     fi
     [ "${FAKE_UP_FAIL:-0}" = 1 ] && { echo 'port is already allocated' >&2; exit 1; }

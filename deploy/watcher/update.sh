@@ -36,6 +36,10 @@ HEALTH_URL="${SEPIA_HEALTH_URL:-http://127.0.0.1:8893/healthz}"
 # directory, so the container's /data/backups/pre-update.db and this path are the same file.
 DATA_DIR="$INSTALL_DIR/data"
 SNAPSHOT_FILE="$DATA_DIR/backups/pre-update.db"
+# Before the snapshot goes back, the database as it is at that moment is kept under this name. The app keeps serving
+# between the snapshot and the new container's start, so a review saved in that window is only in the live file; a
+# restore that threw it away would lose her words (docs/UPDATE.md, invariant 1).
+KEPT_DB="$DATA_DIR/backups/pre-rollback.db"
 # Bounded like every other outside step: a snapshot of a few megabytes takes seconds, and a stuck one must end as a
 # recorded failure rather than a lock held all night.
 SNAPSHOT_TIMEOUT="${SEPIA_SNAPSHOT_TIMEOUT:-120}"
@@ -47,6 +51,9 @@ SNAPSHOT_TAKEN=no
 # Set when a rollback brought the image back but could not put the database with it, which is a different sentence
 # from "the rollback failed".
 ROLLBACK_DB_FAILED=no
+
+# Set when a rollback kept the database it replaced, so the result can say where it is.
+ROLLBACK_DB_KEPT=no
 
 # Contract bounds (api/openapi.yaml): detail is at most 1000 characters and target at most 200.
 MAX_DETAIL=1000
@@ -234,6 +241,7 @@ wait_healthy() {
 rollback() {
 	local previous="$1"
 	ROLLBACK_DB_FAILED=no
+	ROLLBACK_DB_KEPT=no
 	if [ -z "$previous" ]; then
 		return 1
 	fi
@@ -282,8 +290,36 @@ snapshot_before_update() {
 	return 0
 }
 
+# keep_current_database copies the live database aside before a restore replaces it, so nothing written since the
+# snapshot is lost. The WAL is copied with it, because a commit that never reached the database file lives there and
+# a copy without it is older than the file it claims to be. The container must already be stopped: a copy of a
+# database another process is writing to is not a backup.
+keep_current_database() {
+	local tmp="$KEPT_DB.tmp.$$"
+	# A directory under the file's name is a broken backups directory, and a rename into it would move the copy inside
+	# rather than over it, which would look like success.
+	if [ -d "$KEPT_DB" ]; then
+		return 1
+	fi
+	if ! cp -p "$DATA_DIR/sepia.db" "$tmp" 2>>"$CMD_LOG"; then
+		rm -f "$tmp" 2>/dev/null || true
+		return 1
+	fi
+	if ! mv -f "$tmp" "$KEPT_DB" 2>>"$CMD_LOG"; then
+		rm -f "$tmp" 2>/dev/null || true
+		return 1
+	fi
+	if [ -f "$DATA_DIR/sepia.db-wal" ] && ! cp -p "$DATA_DIR/sepia.db-wal" "$KEPT_DB-wal" 2>>"$CMD_LOG"; then
+		return 1
+	fi
+	chmod 600 "$KEPT_DB" 2>/dev/null || true
+	return 0
+}
+
 # restore_snapshot puts the database back as it was before the update. The container is stopped first: a database
-# cannot be replaced under an open connection, and SQLite would replay a leftover WAL over the restored file.
+# cannot be replaced under an open connection, and SQLite would replay a leftover WAL over the restored file. The
+# snapshot is written to a temp file and renamed over the database, so a copy that fails part way cannot leave a half
+# database under the live name.
 restore_snapshot() {
 	[ "$SNAPSHOT_TAKEN" = "yes" ] || return 0
 	if [ ! -f "$SNAPSHOT_FILE" ]; then
@@ -291,13 +327,26 @@ restore_snapshot() {
 		return 1
 	fi
 	timeout 60 docker compose stop sepia >/dev/null 2>&1 || true
-	if ! cp "$SNAPSHOT_FILE" "$DATA_DIR/sepia.db" 2>>"$CMD_LOG"; then
+	if [ -f "$DATA_DIR/sepia.db" ]; then
+		if ! keep_current_database; then
+			log "the database as it is now could not be kept at $KEPT_DB, so the snapshot was not restored: the live database is still hers"
+			return 1
+		fi
+		ROLLBACK_DB_KEPT=yes
+	fi
+	local restored="$DATA_DIR/sepia.db.restoring"
+	if ! cp "$SNAPSHOT_FILE" "$restored" 2>>"$CMD_LOG"; then
+		rm -f "$restored" 2>/dev/null || true
 		log "the snapshot could not be copied back over $DATA_DIR/sepia.db"
+		return 1
+	fi
+	if ! mv -f "$restored" "$DATA_DIR/sepia.db"; then
+		rm -f "$restored" 2>/dev/null || true
 		return 1
 	fi
 	chmod 600 "$DATA_DIR/sepia.db" 2>/dev/null || true
 	rm -f "$DATA_DIR/sepia.db-wal" "$DATA_DIR/sepia.db-shm"
-	log "the database snapshot taken before this update is back in place"
+	log "the database snapshot taken before this update is back in place; the database it replaced is at $KEPT_DB"
 	return 0
 }
 
@@ -307,7 +356,9 @@ report_failure() {
 	local details="$1" target="$2" previous="$3"
 	if rollback "$previous"; then
 		if [ "$ROLLBACK_DB_FAILED" = "yes" ]; then
-			write_result failed "$details The previous version is running again, but its database snapshot could not be restored; the database may be newer than that version. Check the potato." "$target"
+			write_result failed "$details The previous version is running again, but its database could not be restored, so the database may be newer than that version. Check the potato." "$target"
+		elif [ "$ROLLBACK_DB_KEPT" = "yes" ]; then
+			write_result failed "$details The previous version is running again. The database from before the rollback is kept at data/backups/pre-rollback.db." "$target"
 		else
 			write_result failed "$details The previous version is running again." "$target"
 		fi

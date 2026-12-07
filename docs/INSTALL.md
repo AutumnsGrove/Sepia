@@ -322,7 +322,7 @@ docker image ls | grep sepia     # what is on the board
 ```
 
 The watcher's rollback is the normal path, and it puts the database snapshot from `data/backups/pre-update.db` back
-with the image. By hand: set `SEPIA_IMAGE` to the previous digest, `docker compose pull`, `docker compose up -d
+with the image, keeping the database it replaced at `data/backups/pre-rollback.db`. By hand: set `SEPIA_IMAGE` to the previous digest, `docker compose pull`, `docker compose up -d
 --force-recreate --no-deps sepia`, then check `/healthz`. A **by-hand** rollback does not restore the database, so if
 the release that was installed carried a migration, stop the container and copy `data/backups/pre-update.db` over
 `data/sepia.db` first, removing `data/sepia.db-wal` and `data/sepia.db-shm` beside it. Nothing else in `data/` is
