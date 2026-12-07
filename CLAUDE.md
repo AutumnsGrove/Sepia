@@ -90,11 +90,11 @@ A green pixel diff is not enough. Render it and look at it, on a phone viewport.
 
 ## Pull request reviews
 
-`claude-review` reviews every pull request. It checks out the head, installs, and runs the code, so it takes
-minutes rather than seconds. Its check is the **`claude-review`** row of `gh pr checks`. `pi-review` is
-installed but disabled; if it is turned back on, it becomes the reader again and this section applies to it too.
+`pi-review` reviews every pull request. It reads the diff line by line and has a shell, so it also runs what
+the change claims: its check is the **`review`** row of `gh pr checks`, and the guidance it reads is
+`.github/REVIEW.md` from the base commit. It cannot push or merge.
 
-**Do not push while a review is reading.** Both workflows cancel their own superseded run, so a push cancels
+**Do not push while a review is reading.** The workflow cancels its own superseded run, so a push cancels
 the review in flight, and a cancelled run has already read most of the pull request and spent most of what it
 was going to spend. Pushing to be fast is the expensive choice, not the cheap one.
 
@@ -106,6 +106,6 @@ Read the reviewer's row and act on the state it reports:
 | skipped | A draft, a fork, or a bot's pull request. A draft can be marked ready; a fork is never reviewed. |
 | pass, with a review for this head | Push **once**, with every finding from it, and read the review rather than trusting the tick. One push per finding restarts the cycle and pays for the read again. |
 | failed, or cancelled by a push that was not yours | It will not post for this head. Say so on the thread, then push. |
-| still pending, and it has no start time | The run is queued for a runner, not late. GitHub enforces the job timeout itself (`claude-review` 30 minutes, `pi-review` 33), so a job that is *running* cannot sit past it: it ends cancelled or failed, which is the row above. A run with no start (`gh run view <id> --json status,startedAt`) is waiting and will start, so wait. |
+| still pending, and it has no start time | The run is queued for a runner, not late. GitHub enforces the job timeout itself (`pi-review` 33 minutes), so a job that is *running* cannot sit past it: it ends cancelled or failed, which is the row above. A run with no start (`gh run view <id> --json status,startedAt`) is waiting and will start, so wait. |
 
 A red check from CI is the one exception to all of the above: fix it and push.

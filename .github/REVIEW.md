@@ -1,44 +1,25 @@
 # Notes for the reviewer
 
-Guidance for the reviewer with a shell: `claude-review` in CI. `pi-review` is installed but disabled, and
-reads this file too if it is turned back on. Read `CLAUDE.md` and `docs/BUILD.md` first; this file says only
-where your turns are worth spending.
+Guidance for `pi-review`, the reader on every pull request. Read `CLAUDE.md` and `docs/BUILD.md` first; this
+file says only where your turns are worth spending.
 
-Both copies of `CLAUDE.md` and this file are lifted from the **base** commit into the reviewer's
-runner, because a pull request that could rewrite its own reviewer's instructions would be reviewing
-itself. If the diff changes `docs/BUILD.md`, `docs/STANDARDS.md`, `docs/TESTING.md` or `docs/CI.md`,
-read `git show <base>:/<path>` before believing the changed copy.
+Both copies of `CLAUDE.md` and this file are lifted from the **base** commit into the reviewer's runner,
+because a pull request that could rewrite its own reviewer's instructions would be reviewing itself. If the
+diff changes `docs/BUILD.md`, `docs/STANDARDS.md`, `docs/TESTING.md` or `docs/CI.md`, read
+`git show <base>:/<path>` before believing the changed copy.
 
-## When both readers run
+## What the diff pass already covers
 
-`pi-review` reads the diff line by line in its own job. While `claude-review` reads this pull request
-alongside it, do not spend turns on any of this. It is the whole of what the other reader does, and it
-reads faster than you do.
-
-- `docs/BUILD-LOG.md` and docs prose, and whether the paperwork a change owes is present.
-- Whether a slice plan or spec row exists, and whether a test name cites it.
-- Test titles, and "this title claims more than its assertions check".
-- Workflow YAML: permissions, action versions, timeouts, concurrency groups.
-- Style, structure, "consider extracting", speculative performance.
-
-It has no shell. You do. That is the difference worth paying for, so spend your turns where it applies.
-
-## When you are the only reader
-
-While `pi-review` is disabled, `claude-review` is the only reader, so it does that list as well as
-this one. Nothing else is looking at the paperwork, the specs or the workflow YAML, and skipping them
-is a silent gap rather than a saved turn.
-
-One thing to know about this reader: passing `github_token` skips the action's default-branch validation,
-so a pull request that edits `.github/workflows/claude-code-review.yml` **does** run its own version of it
-(the stock app-token workflow skipped instead). A workflow change is a change to the reviewer, and a person
-or `pi-review` has to read it; the green check proves nothing about the reviewer's own steps.
+`pi-review` reads the diff line by line before you get a shell, and that pass is cheap: prose, test titles,
+workflow YAML, style and structure are all in it. There is no second reader waiting to do the paperwork, so
+this is not a reason to skip it when a change touches it. It is a reason not to spend the shell turns
+re-doing it.
 
 ## What this job can run
 
-The checkout is the pull request's head with full history, `persist-credentials: false`, and no fork
-code. Go is installed from `go.mod`; pnpm and Node are the versions `web/package.json` and `ci.yml`
-use. So these work here:
+The checkout is the pull request's head with full history, `persist-credentials: false`, and no fork code.
+Dependencies are installed from the lockfiles (`pnpm install --frozen-lockfile`, `go mod download`), and Go is
+the runner's. So these work here:
 
 - `make test` (`go test -race ./...`, cgo only for the race runtime) and `make coverage`.
 - `make nocgo`, `make fmt-check`, `make guard`, and `make fuzz-smoke` (10 s per target by default).
@@ -46,10 +27,10 @@ use. So these work here:
 - `cd web && pnpm install --frozen-lockfile`, then `make web-check` and `make web`.
 - `make e2e` after `cd web && pnpm exec playwright install chromium webkit`. It is slow; time-box it.
 
-`make lint` does **not** work here: this job does not install `staticcheck` or `golangci-lint`, which
-CI installs in its own step. Say a lint check was not run rather than claiming it passed.
+`make lint` does **not** work here: this job does not install `staticcheck` or `golangci-lint`, which CI
+installs in its own step. Say a lint check was not run rather than claiming it passed.
 
-CI reports as `go`, `web`, `guard`, `drift`, `deps`, `nocgo`, `e2e`, `coverage`, `codeql` and `claude-review`. A
+CI reports as `go`, `web`, `guard`, `drift`, `deps`, `nocgo`, `e2e`, `coverage`, `codeql` and `review`. A
 time-boxed fuzz run is local and nightly (`nightly.yml`), not one of the PR checks.
 
 ## Spend them on running the thing
@@ -75,6 +56,10 @@ time-boxed fuzz run is local and nightly (`nightly.yml`), not one of the PR chec
 6. **For anything that decides pass or fail, read the exit code and the report shape it reads.** A
    script that reports success on a failed run is the highest-severity finding in a repository whose
    gate is the definition of done.
+7. **A deploy-shaped change is not done until the installed board survives it.** `docs/INSTALL.md` and
+   `docs/UPDATE.md` describe a live potato whose systemd units, `.env` pins and `data/` directory outlive
+   the merge. Ask what the next fast-forward does to them; a unit whose `ExecStart` is missing writes no
+   result at all, and that failure is silent.
 
 ## Do not spend them on
 
