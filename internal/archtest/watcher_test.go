@@ -743,3 +743,33 @@ esac
 `,
 	}
 }
+
+// The one installed board predates the compose/ -> deploy/ rename, and its units still name compose/watcher/update.sh.
+// A unit whose ExecStart does not exist writes no result, so the board would stop updating and stop backing up with
+// nothing on the screen to say why. These shims are why that cannot happen; this test runs one of them for real.
+func TestComposeShimsForwardToTheDeployScripts(t *testing.T) {
+	signal := t.TempDir()
+	shim := filepath.Join("..", "..", "compose", "watcher", "update.sh")
+	cmd := exec.CommandContext(context.Background(), "bash", shim, "--heartbeat")
+	cmd.Env = []string{
+		"PATH=" + os.Getenv("PATH"),
+		"HOME=" + t.TempDir(),
+		"SEPIA_UPDATE_DIR=" + signal,
+	}
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("the watcher shim did not run: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(signal, "heartbeat")); err != nil {
+		t.Errorf("the shim forwarded nothing: the real watcher wrote no heartbeat (%v)", err)
+	}
+
+	// The backup shim is the same three lines, and running it would want sqlite3 and rclone, so it is checked by its
+	// target rather than by a receipt.
+	backup, err := os.ReadFile(filepath.Join("..", "..", "compose", "backup", "backup.sh"))
+	if err != nil {
+		t.Fatalf("read the backup shim: %v", err)
+	}
+	if !strings.Contains(string(backup), "deploy/backup/backup.sh") {
+		t.Error("compose/backup/backup.sh no longer forwards to deploy/backup/backup.sh")
+	}
+}

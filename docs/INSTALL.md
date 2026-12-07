@@ -71,6 +71,13 @@ The address is `https://lepotato.taild95077.ts.net:8893`. If 443 already proxies
 
 Eight unit files, two placeholders. `@INSTALL_DIR@` is `$HOME/Sepia`; `@USER@` is `autumn`.
 
+**If the board was installed before 2026-12-07, do this once.** The host side moved from `compose/` to `deploy/`, and
+the units in `/etc/systemd/system` were rendered from the old paths. Re-run the loop below and `daemon-reload` after
+the checkout moves, or the installed units point at files that no longer exist. Until then `compose/watcher/update.sh`
+and `compose/backup/backup.sh` are shims that forward to the real scripts, so nothing is lost if you take a day over
+it: a unit whose `ExecStart` is missing writes no result, and the board would stop updating and stop backing up with
+nothing on the screen to say why.
+
 ```bash
 cd "$HOME/Sepia"
 INSTALL_DIR="$HOME/Sepia"

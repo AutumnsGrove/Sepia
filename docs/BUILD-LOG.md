@@ -2157,5 +2157,13 @@ architecture tests updated in the same change.
   losing her words to a failed update is not something a paragraph answers. If the copy cannot be made the snapshot
   is not restored at all, and the result says so. Both routes are watched red against the old script.
 
-**Left for the operator.** The live proof on the potato: the scratch install's update and its deliberately failed
+- **The rename strands the units already installed.** The potato's units were rendered from `compose/` paths, and a
+  unit whose `ExecStart` is missing writes no result: after the first fast-forward the watcher and the nightly backup
+  would have stopped silently, with no failed result and no way to update from the app. claude-review found it.
+  `compose/watcher/update.sh` and `compose/backup/backup.sh` are now shims that `exec` the real scripts, so the
+  installed units keep working, and `docs/INSTALL.md` section 4 says to re-render the loop and `daemon-reload` once.
+  **Delete the shims once that is done**; nothing in the repository uses them, and a test runs one for real.
+
+**Left for the operator.** Re-render the units on the potato once (`docs/INSTALL.md` section 4), then the live proof:
+the scratch install's update and its deliberately failed the scratch install's update and its deliberately failed
 update both exercise the snapshot, and its journal should say `snapshot taken`.

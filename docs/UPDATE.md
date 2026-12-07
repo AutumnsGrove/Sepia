@@ -116,6 +116,10 @@ browser:
   the image pull, seconds on the board, and the panel already says the update takes a minute and reloads. The
   copy is what makes "my words are mine" true on this path: the alternative was losing a review to a failed
   update.
+- **The host side lives in `deploy/`.** The units installed before 2026-12-07 name `compose/`, and
+  `compose/watcher/update.sh` and `compose/backup/backup.sh` are now shims that forward to `deploy/`, so those
+  installed units keep working until they are re-rendered ([`INSTALL.md`](INSTALL.md) section 4). Re-render them
+  once, then the shims are dead weight to delete.
 - **The old image is what takes the snapshot.** `docker compose exec` runs the binary that is already running,
   so the first update after this landed ran an image without the subcommand. That one case is allowed to
   proceed without a snapshot and says so in the journal; every update after it is required to have one.

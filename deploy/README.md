@@ -58,6 +58,11 @@ involved.
 
 ## Installing the units
 
+A board installed before the `compose/` to `deploy/` rename has units in `/etc/systemd/system` that name the old
+paths; re-run this loop and `systemctl daemon-reload` once. The `compose/watcher/update.sh` and
+`compose/backup/backup.sh` shims forward to this folder's scripts in the meantime, so an un-re-rendered board keeps
+updating and backing up rather than failing silently. Delete the shims once the units point here.
+
 `@INSTALL_DIR@` and `@USER@` are placeholders. `docs/INSTALL.md` has the substitutions and the enable commands;
 briefly:
 
