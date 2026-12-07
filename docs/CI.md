@@ -62,13 +62,16 @@ lift it is either done or written down as a slice. No floor was lowered when the
 
 ### 1b. The reviewer with a shell
 
-`claude-review` (`.github/workflows/claude-code-review.yml`) also runs on every pull request. Since
-2026-11-26 it has a shell, and while `pi-review` is disabled it is the only reader: it reads the diff and
-runs the commands a review needs, with the guidance in `.github/REVIEW.md`. It cannot push or merge. Passing
-`github_token` skips the action's app-token exchange and, with it, the default-branch validation, so a pull
-request that edits its own workflow file **does** run its own version of it (the stock app-token workflow
-skipped instead). A workflow change is therefore a change to the reviewer, and a person or `pi-review` has
-to read it rather than the check.
+`pi-review` (`.github/workflows/pi-review.yml`, generated from `.github/pi-review.json`) runs on every pull
+request and is the only reader. It reads the diff line by line and has a shell, so it also runs the commands
+a review needs; its guidance is `.github/REVIEW.md`, lifted from the base commit. The job body lives in
+`AutumnsGrove/pi-extensions` and is called at `@main`, so a fix reaches this repository without a commit; the
+settings and the trigger stay local. It cannot push or merge.
+
+This replaced Anthropic's `claude-code-action` for a day on 2026-11-26 and was put back on 2026-12-07: the
+Claude reader was faster but shallower, and it validated itself on the default branch, so a pull request that
+edited its own workflow file ran its own version of it. A workflow change is a change to the reviewer, and a
+person reads it rather than the check.
 
 ## 2. On merge to main (`docker-publish.yml`)
 
@@ -106,15 +109,13 @@ pulls the image and compiles nothing. This is what the update flow ([`UPDATE.md`
    nobody can.
 4. **No self-hosted runners,** because a public repo plus a self-hosted runner lets any PR run code on that
    machine. GitHub-hosted runners only.
-5. **Secrets:** the reviewer is the one exception, and it is a narrow one. Four credentials sit at repository
-   level: `CLAUDE_CODE_OAUTH_TOKEN` (both Claude jobs) and `PI_REVIEW_APP_ID`,
-   `PI_REVIEW_APP_PRIVATE_KEY` and `PI_REVIEW_API_KEY` (`pi-review`). A reviewer that runs on `pull_request`
-   cannot wait on an Environment's required reviewer, and the two review jobs are the only readers of them.
-   Every other credential lives in a protected Environment, never in the repo, and a new repository-level
-   secret needs a line here saying why it cannot live in one. The two Claude workflows and `pi-review` are
-   their only readers, and revoking one is deleting the secret and disabling its workflow. (Corrected
-   2026-11-26: this rule used to say there were none, which had not been true since `pi-review` was
-   installed.)
+5. **Secrets:** the reviewer is the one exception, and it is a narrow one. Three credentials sit at
+   repository level: `PI_REVIEW_APP_ID`, `PI_REVIEW_APP_PRIVATE_KEY` and `PI_REVIEW_API_KEY` (`pi-review`). A
+   reviewer that runs on `pull_request` cannot wait on an Environment's required reviewer, and `pi-review` is
+   the only reader of them. Every other credential lives in a protected Environment, never in the repo, and a
+   new repository-level secret needs a line here saying why it cannot live in one. Revoking one is deleting
+   the secret and disabling its workflow. (Corrected 2026-12-07: `CLAUDE_CODE_OAUTH_TOKEN` was the fourth
+   while the Claude reader ran, and its work is gone.)
 6. **Repository settings:** secret scanning and push protection on, a `CODEOWNERS` file, and a `SECURITY.md`
    with a private reporting route. The branch ruleset on `main` was settled at S13 and does not change:
    - **Direct pushes allowed:** **force-push and deletion blocked**; required checks run on `push` as well as

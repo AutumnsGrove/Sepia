@@ -2167,3 +2167,25 @@ architecture tests updated in the same change.
 **Left for the operator.** Re-render the units on the potato once (`docs/INSTALL.md` section 4), then the live proof:
 the scratch install's update and its deliberately failed the scratch install's update and its deliberately failed
 update both exercise the snapshot, and its journal should say `snapshot taken`.
+
+## 2026-12-07, pi-review is the reader again
+
+**Swapped back.** Anthropic's `claude-code-action` read every pull request for a day, from 2026-11-26: it was
+faster and it had a shell, but it read shallower, and it validated itself on the default branch, so a pull request
+that edited its own workflow ran its own version of it. `pi-review` is now the only reader again:
+`.github/workflows/pi-review.yml` is regenerated from `.github/pi-review.json` (which the generator had moved on
+from since the parking commit: the caller gained a `workflow_dispatch` input so a review can be asked for by PR
+number), the workflow is enabled server-side, `claude-code-review.yml` and `claude.yml` are deleted, and
+`CLAUDE_CODE_OAUTH_TOKEN` is deleted from the repository secrets. `guard.sh` asserts the reviewer is pi-review
+again, in place of the check that read the Claude workflow's base-commit fetch.
+
+**Why the prose moved.** `CLAUDE.md`, `docs/CI.md` and `.github/REVIEW.md` all said Claude was the only reader.
+`REVIEW.md` keeps its shell half: pi-review has a shell too, and "reproduce the bug, then delete the changed lines"
+is the guidance that finds the defect this repository actually has. Its "when both readers run" section is gone,
+because there is one reader again, and it gained a rule from #89: a deploy-shaped change is not done until the
+installed board survives it.
+
+**Left for Autumn.** The Claude GitHub App is still installed on the repository; no `gh` command can remove it with
+a `gho_` token. It is the app whose token minted `CLAUDE_CODE_OAUTH_TOKEN`, so it is inert now, but it is removed in
+the UI at `https://github.com/settings/installations`. The first real evidence that pi-review posts is the `review`
+job on the next human pull request: it has no `workflow_dispatch` here, so nothing can be verified by running it.
