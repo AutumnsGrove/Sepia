@@ -17,7 +17,7 @@ set -euo pipefail
 umask 077
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# The checkout is two levels above this script (compose/backup/). SEPIA_INSTALL_DIR exists for the tests, which copy
+# The checkout is two levels above this script (deploy/backup/). SEPIA_INSTALL_DIR exists for the tests, which copy
 # this script into a temporary tree rather than run it against the repository.
 INSTALL_DIR="${SEPIA_INSTALL_DIR:-$(cd "$SCRIPT_DIR/../.." && pwd)}"
 DATA_DIR="${SEPIA_DATA_DIR:-$INSTALL_DIR/data}"

@@ -126,6 +126,8 @@ in the commit that introduces it, with its outcome above the limit.
 | Backup snapshot | found by name in `data/backups/db`, 7 dailies and 4 weeklies kept | Older files are pruned oldest first; the file just written is never pruned |
 | Snapshot and mirror deadlines | sqlite3 120 s, each rclone sync and read-back 600 s | Recorded as a failed receipt with what the command printed; the next target still runs |
 | rclone deletions per sync | 20 objects | The sync is refused with a failure receipt rather than obeyed: a bigger number means the local directory was lost, not that retention changed |
+| Pre-update snapshot | `VACUUM INTO`, 120 s, replaced atomically | Refused as a failure receipt: the watcher changes nothing, and the previous snapshot stays in place |
+| Snapshot temp files | swept after 1 h | A leftover from a killed run is removed by the next snapshot; a newer one is left alone, because it may be a copy still being written |
 | Restore snapshot size | 10 GiB | Refused as unusable before anything is written |
 | Restore target | must be empty or absent | Refused; a restore never overwrites a database that is there |
 

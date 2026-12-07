@@ -10,14 +10,28 @@ work, and a failed update rolls back on its own. The state machine below is mode
 1. **The container never controls Docker.** There is no socket mount. The panel calls Sepia's own REST API,
    and Sepia writes a signal file that a **host-side watcher** (a systemd path unit, `sepia-update.path`)
    picks up.
-2. **The watcher updates.** It resolves the latest published image digest from GHCR, fast-forwards the host
+2. **The watcher snapshots the database first.** It runs `sepia snapshot` inside the running container, which
+   copies `data/sepia.db` into `data/backups/pre-update.db` with SQLite's `VACUUM INTO`. Migrations only go
+   forward, so this is what makes an image rollback safe: without it, an older binary would read a newer
+   schema. A snapshot that fails (or writes no file) refuses the update before anything has moved, and says
+   "nothing was changed". The one exception is an image that predates the command, which is the update that
+   installs it.
+3. **The watcher updates.** It resolves the latest published image digest from GHCR, fast-forwards the host
    checkout so `docker-compose.yml` and the bind-mounted config land with the image, pins the new digest in
    `.env`, recreates the container, and checks `GET http://localhost:8893/healthz` (port 8893, loopback only —
    see `PLAN.md` section 8). Every external step is bounded, and systemd's start timeout is above their sum, so
    the script always gets to write its result.
-3. **A failed health check rolls back** to the previous digest and records a result of `failed`, in one of two
-   sentences: the previous version is running again, or it did not come back either and the board may be down.
-4. **The watcher keeps a heartbeat**, so the app can tell "no updater installed" from "the updater has gone
+4. **A failed health check rolls back** to the previous digest and puts the database snapshot back with it, in
+   one of three sentences: the previous version is running again; it is running again but the database could
+   not be restored, so the database may be newer than that version; or it did not come back either and the
+   board may be down. The container is stopped before the snapshot is copied back, and the `-wal` and `-shm`
+   beside the database are removed, because a database cannot be replaced under an open connection and SQLite
+   would replay a stale WAL over the restored file.
+5. **The checkout only moves forward.** A rollback restores the image and the database, not the working tree:
+   the pull is `--ff-only` from `main`, so the checkout is always a shipped state, and reverting it with a
+   `git reset --hard` would throw away the operator's own edits for a file the old image usually reads the
+   same way. What a rollback must protect is the database, and that is the snapshot's job.
+6. **The watcher keeps a heartbeat**, so the app can tell "no updater installed" from "the updater has gone
    quiet". Three missed minutes is quiet; a heartbeat from more than a minute in the future is treated the same
    way, because two clocks that disagree that much are not both telling the truth.
 
@@ -87,6 +101,16 @@ browser:
   already acknowledged, so the client has dropped it from its outbox; a restart would lose her words.
 - **Open sessions reconnect on their own.** The WebSocket drops, the client reconnects with its last
   sequence number ([`PROTOCOL.md`](PROTOCOL.md) section 6), and the update never loses a draft.
+- **A snapshot is taken for every update, not only when a migration is expected.** The image cannot tell the
+  watcher which of its releases carried a migration, and a few megabytes of copy is cheaper than a board that
+  cannot start.
+- **A rollback therefore restores the database, not just the image,** so anything written from the moment the
+  snapshot was taken to the moment the new container starts is not in the restored copy. That window is the
+  image pull, seconds on the board, and the panel already says the update takes a minute and reloads: this is
+  another reason not to write during one. The alternative is worse: an older binary reading a newer schema.
+- **The old image is what takes the snapshot.** `docker compose exec` runs the binary that is already running,
+  so the first update after this landed ran an image without the subcommand. That one case is allowed to
+  proceed without a snapshot and says so in the journal; every update after it is required to have one.
 - **The new server may carry a new embedded frontend.** `hello` includes the server's version, and a client
   that sees a different one than it was loaded with reloads itself, so an old UI never talks to a new server.
 - **"Rollback also failed" cannot always be shown,** because if no version is running there is no app to
@@ -105,6 +129,10 @@ address is loopback, the data directory is writable, `.env` is mode 0600 and own
 line is present (never its value), the database's protections are present and refuse a forbidden write, and whether
 the helper's heartbeat is fresh.
 
+The snapshot can be taken by hand, which is how a rollback is checked without breaking an update:
+`docker compose exec -T sepia /sepia snapshot`, then `ls -l data/backups/pre-update.db`. The file is replaced every
+time; a failed run leaves the previous one alone.
+
 ## Fixture cases to write
 
 - the page derives each view above from synthetic inputs, including a result older than the update that was
@@ -112,3 +140,5 @@ the helper's heartbeat is fresh.
 - an update requested while a reply is streaming is refused;
 - an update during which the socket drops and resumes loses no draft text;
 - a client loaded with an older frontend reloads after `hello` reports a newer server version.
+- a failed update reports whether the database snapshot came back with the image, because that is the
+  difference between the old version working and the old version reading a newer schema.

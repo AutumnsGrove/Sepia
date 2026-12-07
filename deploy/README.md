@@ -1,18 +1,36 @@
-# Host side
+# Host side (`deploy/`)
 
 Sepia's container never touches Docker. Everything in this folder runs on the potato, as the operator, outside the
 container.
 
 | File | What it is |
 |---|---|
-| `watcher/update.sh` | The update watcher. Checks GHCR, fast-forwards the checkout, pins the digest in `.env`, recreates the container, health-checks it, and rolls back on failure |
+| `watcher/update.sh` | The update watcher. Checks GHCR, asks the app for a database snapshot, fast-forwards the checkout, pins the digest in `.env`, recreates the container, health-checks it, and rolls the image and the database back on failure |
 | `systemd/sepia-update.path` | Fires the watcher when the app writes `update-signal/requested` |
-| `systemd/sepia-update.service` | One run of the watcher, as the operator, bounded at 900 s |
+| `systemd/sepia-update.service` | One run of the watcher, as the operator, bounded at 1800 s |
 | `systemd/sepia-update.timer` | Hourly backstop: retries a leftover request, otherwise refreshes `available.json` |
 | `systemd/sepia-heartbeat.timer` / `.service` | Writes the heartbeat every minute, so the app can tell "not installed" from "gone quiet" |
 | `backup/backup.sh` | The nightly backup: SQLite's online snapshot, its integrity check, rotation, `rclone sync` to `r2sepia:sepia-backups`, and one receipt per target in `data/backups/receipts.jsonl` |
 | `systemd/sepia-backup.timer` / `.service` | 03:30 daily, `Persistent=true` so a night the board was off is caught up, one bounded run as the operator |
 | `systemd/sepia-backup.path` | Fires the same script when the app writes `update-signal/backup-requested` (the Back up now button) |
+
+## The pre-update snapshot
+
+A rollback that restored only the image would hand the older binary a database the newer migrations have already
+moved, and the older binary cannot read it. So the watcher runs `docker compose exec -T sepia /sepia snapshot` first,
+which copies `data/sepia.db` into `data/backups/pre-update.db` with SQLite's `VACUUM INTO`: one consistent read while
+the app keeps serving, and one file, because a snapshot with a `-wal` beside it is two files to restore.
+
+| When | What happens |
+|---|---|
+| The app is running | `sepia snapshot` is required. If it fails, or writes no file, the update is refused and nothing at all has changed |
+| The app is stopped | There is no database to copy, and the update may be what fixes it, so the update runs without a snapshot |
+| The image predates the command | The first update after this landed ran such an image. Refusing would leave the board unable to update itself, so that one update proceeds and says so in the journal |
+
+A rollback stops the container, copies the snapshot back over `data/sepia.db`, removes `sepia.db-wal` and
+`sepia.db-shm`, then starts the previous image. A copy that fails is reported as its own sentence rather than
+pretending the rollback was clean. The **checkout** is not reverted: the pull is `--ff-only` from `main`, and a
+`git reset --hard` on the board would throw away the operator's own edits (docs/UPDATE.md step 5).
 
 ## The handshake
 
@@ -42,7 +60,7 @@ briefly:
 ```bash
 INSTALL_DIR="$HOME/Sepia"
 USER_NAME="$(id -un)"
-for f in compose/systemd/sepia-*.path compose/systemd/sepia-*.service compose/systemd/sepia-*.timer; do
+for f in deploy/systemd/sepia-*.path deploy/systemd/sepia-*.service deploy/systemd/sepia-*.timer; do
   sed -e "s|@INSTALL_DIR@|$INSTALL_DIR|g" -e "s|@USER@|$USER_NAME|g" "$f" |
     sudo tee "/etc/systemd/system/$(basename "$f")" >/dev/null
 done
@@ -65,7 +83,8 @@ cat ~/Sepia/update-signal/available
 journalctl -u sepia-update.service -n 50 --no-pager
 ```
 
-The script is tested against scripted fakes of Docker, git and the registry in `internal/archtest/watcher_test.go`,
-so a failure in the field can be reproduced without a board. The backup script is tested the same way, with fakes of
+The script is tested against scripted fakes of Docker, git and the registry in
+`internal/archtest/watcher_test.go`, including the snapshot, its refusal and the rollback that restores it, so a
+failure in the field can be reproduced without a board. `bash deploy/watcher/test.sh` runs those tests. The backup script is tested the same way, with fakes of
 `sqlite3` and `rclone`, in `internal/archtest/backup_test.go`; the backup directory itself is
 `~/.config/rclone/rclone.conf` on the host, never inside the container.

@@ -341,8 +341,8 @@ func pinnedAction(uses string) bool {
 // at the first tick with 203/EXEC and no backup ever runs. Git records the mode, so this is the deployed mode.
 func TestHostScriptsAreExecutable(t *testing.T) {
 	for _, path := range []string{
-		filepath.Join("..", "..", "compose", "backup", "backup.sh"),
-		filepath.Join("..", "..", "compose", "watcher", "update.sh"),
+		filepath.Join("..", "..", "deploy", "backup", "backup.sh"),
+		filepath.Join("..", "..", "deploy", "watcher", "update.sh"),
 	} {
 		info, err := os.Stat(path)
 		if err != nil {
@@ -358,15 +358,15 @@ func TestHostScriptsAreExecutable(t *testing.T) {
 // placeholders. A unit that runs as root, has no bound, or points at a service that no longer exists is a silent
 // outage on the board.
 func TestSystemdUnits(t *testing.T) {
-	dir := filepath.Join("..", "..", "compose", "systemd")
-	update := repoFile(t, filepath.Join("compose", "systemd", "sepia-update.service"))
-	path := repoFile(t, filepath.Join("compose", "systemd", "sepia-update.path"))
-	updateTimer := repoFile(t, filepath.Join("compose", "systemd", "sepia-update.timer"))
-	beatService := repoFile(t, filepath.Join("compose", "systemd", "sepia-heartbeat.service"))
-	beatTimer := repoFile(t, filepath.Join("compose", "systemd", "sepia-heartbeat.timer"))
-	backupService := repoFile(t, filepath.Join("compose", "systemd", "sepia-backup.service"))
-	backupPath := repoFile(t, filepath.Join("compose", "systemd", "sepia-backup.path"))
-	backupTimer := repoFile(t, filepath.Join("compose", "systemd", "sepia-backup.timer"))
+	dir := filepath.Join("..", "..", "deploy", "systemd")
+	update := repoFile(t, filepath.Join("deploy", "systemd", "sepia-update.service"))
+	path := repoFile(t, filepath.Join("deploy", "systemd", "sepia-update.path"))
+	updateTimer := repoFile(t, filepath.Join("deploy", "systemd", "sepia-update.timer"))
+	beatService := repoFile(t, filepath.Join("deploy", "systemd", "sepia-heartbeat.service"))
+	beatTimer := repoFile(t, filepath.Join("deploy", "systemd", "sepia-heartbeat.timer"))
+	backupService := repoFile(t, filepath.Join("deploy", "systemd", "sepia-backup.service"))
+	backupPath := repoFile(t, filepath.Join("deploy", "systemd", "sepia-backup.path"))
+	backupTimer := repoFile(t, filepath.Join("deploy", "systemd", "sepia-backup.timer"))
 
 	if !strings.Contains(update, "User=@USER@") {
 		t.Error("the update service does not name a user; systemd would run it as root")
@@ -426,7 +426,7 @@ func TestSystemdUnits(t *testing.T) {
 		"sepia-backup.path", "sepia-backup.service", "sepia-backup.timer",
 	} {
 		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
-			t.Errorf("compose/systemd is missing %s: %v", name, err)
+			t.Errorf("deploy/systemd is missing %s: %v", name, err)
 		}
 	}
 }

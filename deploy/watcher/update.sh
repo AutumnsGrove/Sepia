@@ -10,10 +10,14 @@
 #
 # Everything here is bounded. A stalled git remote, registry or Docker daemon must end as a recorded failure, not
 # as a lock held forever and a panel that says "Updating" for the rest of the week.
+#
+# Two rules are specific to this script. The app cannot name an image: the target must be a digest of the repository
+# .env already pins. And the database is snapshotted before anything moves, then restored with the image when the
+# update rolls back: the migrations only go forward, so an image without its database is a broken install (issue #88).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# The checkout is two levels above this script (compose/watcher/). SEPIA_INSTALL_DIR exists for the tests, which
+# The checkout is two levels above this script (deploy/watcher/). SEPIA_INSTALL_DIR exists for the tests, which
 # copy this script into a temporary tree rather than run it against the repository.
 INSTALL_DIR="${SEPIA_INSTALL_DIR:-$(cd "$SCRIPT_DIR/../.." && pwd)}"
 ENV_FILE="$INSTALL_DIR/.env"
@@ -27,6 +31,22 @@ RESULT_FILE="$SIGNAL_DIR/result"
 LOCK_FILE="$INSTALL_DIR/.update-watcher.lock"
 CMD_LOG="$SIGNAL_DIR/.last-command.log"
 HEALTH_URL="${SEPIA_HEALTH_URL:-http://127.0.0.1:8893/healthz}"
+
+# The database snapshot taken before an update, and the file it is restored from. Both live under the mounted data
+# directory, so the container's /data/backups/pre-update.db and this path are the same file.
+DATA_DIR="$INSTALL_DIR/data"
+SNAPSHOT_FILE="$DATA_DIR/backups/pre-update.db"
+# Bounded like every other outside step: a snapshot of a few megabytes takes seconds, and a stuck one must end as a
+# recorded failure rather than a lock held all night.
+SNAPSHOT_TIMEOUT="${SEPIA_SNAPSHOT_TIMEOUT:-120}"
+
+# Whether this run has a snapshot to restore. A board updating from an image older than the snapshot command, or with
+# the app stopped, has none, and a rollback then restores the image alone.
+SNAPSHOT_TAKEN=no
+
+# Set when a rollback brought the image back but could not put the database with it, which is a different sentence
+# from "the rollback failed".
+ROLLBACK_DB_FAILED=no
 
 # Contract bounds (api/openapi.yaml): detail is at most 1000 characters and target at most 200.
 MAX_DETAIL=1000
@@ -209,18 +229,91 @@ wait_healthy() {
 	return 1
 }
 
-# rollback re-pins the previous image and tries to bring it back. A false return means the board may be down, and
-# the result says so in its own words rather than pretending the old version returned.
+# rollback re-pins the previous image, restores its database and tries to bring it back. A false return means the
+# board may be down, and the result says so in its own words rather than pretending the old version returned.
 rollback() {
 	local previous="$1"
+	ROLLBACK_DB_FAILED=no
 	if [ -z "$previous" ]; then
 		return 1
 	fi
 	set_pinned_image "$previous"
+	if ! restore_snapshot; then
+		ROLLBACK_DB_FAILED=yes
+	fi
 	if ! timeout 60 docker compose up -d --force-recreate --no-deps sepia 2>&1 | tee "$CMD_LOG"; then
 		return 1
 	fi
 	wait_healthy
+}
+
+# service_running asks Docker whether the app is up. A container that exists but has stopped is not running: there is
+# no live database to snapshot, and the update may be what fixes it.
+service_running() {
+	local id
+	id="$(timeout 20 docker compose ps -q sepia 2>/dev/null | head -1 || true)"
+	[ -n "$id" ] && [ "$(timeout 20 docker inspect --format '{{.State.Running}}' "$id" 2>/dev/null || echo false)" = "true" ]
+}
+
+# snapshot_before_update asks the running app to copy its database for a rollback to restore. Every failure is a
+# refusal that changed nothing, with two exceptions where nothing could be copied in the first place.
+snapshot_before_update() {
+	SNAPSHOT_TAKEN=no
+	if ! service_running; then
+		log "sepia is not running, so there is no database to snapshot before the update"
+		return 0
+	fi
+	if ! timeout "$SNAPSHOT_TIMEOUT" docker compose exec -T sepia /sepia snapshot 2>&1 | tee "$CMD_LOG"; then
+		if grep -qi 'unknown command' "$CMD_LOG"; then
+			# The image running here predates the snapshot command, so refusing would mean the board could never
+			# update itself again. This one update installs the command; after it, the snapshot is a requirement.
+			log "the installed image has no snapshot command, so this update runs without a snapshot"
+			return 0
+		fi
+		return 1
+	fi
+	if [ ! -s "$SNAPSHOT_FILE" ]; then
+		log "the app reported a snapshot but $SNAPSHOT_FILE is missing or empty"
+		printf 'the snapshot command wrote no file at %s\n' "$SNAPSHOT_FILE" >>"$CMD_LOG"
+		return 1
+	fi
+	SNAPSHOT_TAKEN=yes
+	log "snapshot taken: $SNAPSHOT_FILE"
+	return 0
+}
+
+# restore_snapshot puts the database back as it was before the update. The container is stopped first: a database
+# cannot be replaced under an open connection, and SQLite would replay a leftover WAL over the restored file.
+restore_snapshot() {
+	[ "$SNAPSHOT_TAKEN" = "yes" ] || return 0
+	if [ ! -f "$SNAPSHOT_FILE" ]; then
+		log "the snapshot taken before this update is gone: $SNAPSHOT_FILE"
+		return 1
+	fi
+	timeout 60 docker compose stop sepia >/dev/null 2>&1 || true
+	if ! cp "$SNAPSHOT_FILE" "$DATA_DIR/sepia.db" 2>>"$CMD_LOG"; then
+		log "the snapshot could not be copied back over $DATA_DIR/sepia.db"
+		return 1
+	fi
+	chmod 600 "$DATA_DIR/sepia.db" 2>/dev/null || true
+	rm -f "$DATA_DIR/sepia.db-wal" "$DATA_DIR/sepia.db-shm"
+	log "the database snapshot taken before this update is back in place"
+	return 0
+}
+
+# report_failure writes the failed result, having first put the previous image and its database back. The caller's
+# sentence says what went wrong; this adds what the rollback managed.
+report_failure() {
+	local details="$1" target="$2" previous="$3"
+	if rollback "$previous"; then
+		if [ "$ROLLBACK_DB_FAILED" = "yes" ]; then
+			write_result failed "$details The previous version is running again, but its database snapshot could not be restored; the database may be newer than that version. Check the potato." "$target"
+		else
+			write_result failed "$details The previous version is running again." "$target"
+		fi
+	else
+		write_result failed "$details The previous version did not come back either; Sepia may be down." "$target"
+	fi
 }
 
 do_update() {
@@ -233,6 +326,14 @@ do_update() {
 	if [ "$previous" = "$target" ]; then
 		write_result skipped "That version is already installed." "$target"
 		return 0
+	fi
+
+	# The migrations only go forward, so a rollback that restores the image and not the database leaves the older binary
+	# reading a newer schema. The snapshot comes first, before the checkout, the pin or the container has moved: if it
+	# fails, this update changed nothing at all.
+	if ! snapshot_before_update; then
+		write_result failed "Could not take a database snapshot before updating, so nothing was changed: $(truncate_detail "$(cat "$CMD_LOG")")" "$target"
+		return 1
 	fi
 
 	# The image alone is not the deployment: the compose file, the config tree and this script all live in the
@@ -251,23 +352,14 @@ do_update() {
 	fi
 
 	if ! timeout 60 docker compose up -d --force-recreate --no-deps sepia 2>&1 | tee "$CMD_LOG"; then
-		details="Sepia did not start: $(truncate_detail "$(cat "$CMD_LOG")")"
-		if rollback "$previous"; then
-			write_result failed "$details The previous version is running again." "$target"
-		else
-			write_result failed "$details The previous version did not come back either; Sepia may be down." "$target"
-		fi
+		report_failure "Sepia did not start: $(truncate_detail "$(cat "$CMD_LOG")")" "$target" "$previous"
 		return 1
 	fi
 
 	if ! wait_healthy; then
 		details="$(timeout 20 docker compose logs --no-color --tail=30 sepia 2>&1 || true)"
 		details="The new version did not pass its health check: $(truncate_detail "$details" 500)"
-		if rollback "$previous"; then
-			write_result failed "$details The previous version is running again." "$target"
-		else
-			write_result failed "$details The previous version did not come back either; Sepia may be down." "$target"
-		fi
+		report_failure "$details" "$target" "$previous"
 		return 1
 	fi
 

@@ -32,7 +32,7 @@ The checkout must stay on `main` and be cloneable over HTTPS: the watcher fast-f
 
 ```bash
 cd "$HOME/Sepia"
-cp compose/sepia.env.example .env
+cp deploy/sepia.env.example .env
 $EDITOR .env            # paste SEPIA_IMAGE, SEPIA_UID, SEPIA_GID and the two keys
 chmod 600 .env
 ```
@@ -75,7 +75,7 @@ Eight unit files, two placeholders. `@INSTALL_DIR@` is `$HOME/Sepia`; `@USER@` i
 cd "$HOME/Sepia"
 INSTALL_DIR="$HOME/Sepia"
 USER_NAME="$(id -un)"
-for f in compose/systemd/sepia-*.path compose/systemd/sepia-*.service compose/systemd/sepia-*.timer; do
+for f in deploy/systemd/sepia-*.path deploy/systemd/sepia-*.service deploy/systemd/sepia-*.timer; do
   sed -e "s|@INSTALL_DIR@|$INSTALL_DIR|g" -e "s|@USER@|$USER_NAME|g" "$f" |
     sudo tee "/etc/systemd/system/$(basename "$f")" >/dev/null
 done
@@ -97,7 +97,7 @@ Settings → Updates should now say the helper is running, with the version it f
 
 ### The backup timer
 
-`sepia-backup.timer` runs `compose/backup/backup.sh` at 03:30 board time and catches up after a night the board was
+`sepia-backup.timer` runs `deploy/backup/backup.sh` at 03:30 board time and catches up after a night the board was
 off. The script snapshots the database with SQLite's own online backup API, checks the snapshot, keeps seven dailies
 and four weeklies, then mirrors `data/backups/` and `data/covers/` to R2 with `rclone`. Everything runs as you, on
 the host: the container has no rclone, no sqlite3 and no R2 token.
@@ -258,7 +258,7 @@ directory, and `SEPIA_HEALTH_URL=http://127.0.0.1:8897/healthz` added under `[Se
 ```bash
 INSTALL_DIR="$HOME/Sepia-scratch"
 USER_NAME="$(id -un)"
-for f in compose/systemd/*; do
+for f in deploy/systemd/*; do
   sed -e "s|@INSTALL_DIR@|$INSTALL_DIR|g" -e "s|@USER@|$USER_NAME|g" \
       -e 's|sepia-|sepia-scratch-|g' -e 's|8893|8897|g' "$f" |
     sudo tee "/etc/systemd/system/$(basename "$f" | sed 's/^sepia-/sepia-scratch-/')" >/dev/null
@@ -291,8 +291,10 @@ printf 'action=update\n' > update-signal/requested
 systemctl start sepia-scratch-update.service
 ```
 
-The new container exits immediately, the health poll fails, and the watcher re-pins the previous digest and recreates
-it. The old container also carries the override, so it also fails: that is the **rollback-also-failed** result, and
+Before anything moves the watcher asks the running app for a database snapshot, which lands at
+`data/backups/pre-update.db`. The new container exits immediately, the health poll fails, and the watcher re-pins the
+previous digest, stops the container, copies the snapshot back over `data/sepia.db` and recreates it. The old
+container also carries the override, so it also fails: that is the **rollback-also-failed** result, and
 Settings → Updates says "Sepia may not be running properly. Check the potato" with no retry button.
 
 To watch the **successful rollback** result instead, remove the `entrypoint` line while the watcher is polling (up to
@@ -304,7 +306,9 @@ sed -i '/entrypoint:/d' docker-compose.override.yml
 cat update-signal/result
 ```
 
-Either way, recover with `docker compose up -d` after removing the override.
+Either way, recover with `docker compose up -d` after removing the override. The snapshot is the file to check when
+the old version comes back: `ls -l data/backups/pre-update.db`, and `docker compose exec -T sepia /sepia snapshot
+--into /data/tmp-check.db` if you want to compare it with the live database without replacing the copy.
 
 The watcher's own routes are covered against scripted fakes in `internal/archtest/watcher_test.go`; this recipe is the
 live proof on the board, and its outcome goes in the G5 handoff.
@@ -317,6 +321,9 @@ grep '^SEPIA_IMAGE=' .env        # the pinned digest
 docker image ls | grep sepia     # what is on the board
 ```
 
-The watcher's rollback is the normal path. By hand: set `SEPIA_IMAGE` to the previous digest, `docker compose pull`,
-`docker compose up -d --force-recreate --no-deps sepia`, then check `/healthz`. Nothing in `data/` is affected by
-either path.
+The watcher's rollback is the normal path, and it puts the database snapshot from `data/backups/pre-update.db` back
+with the image. By hand: set `SEPIA_IMAGE` to the previous digest, `docker compose pull`, `docker compose up -d
+--force-recreate --no-deps sepia`, then check `/healthz`. A **by-hand** rollback does not restore the database, so if
+the release that was installed carried a migration, stop the container and copy `data/backups/pre-update.db` over
+`data/sepia.db` first, removing `data/sepia.db-wal` and `data/sepia.db-shm` beside it. Nothing else in `data/` is
+affected by either path.
