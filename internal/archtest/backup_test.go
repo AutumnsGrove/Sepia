@@ -27,7 +27,7 @@ type backupTree struct {
 	log    string
 }
 
-// newBackupTree builds a tree shaped like the potato's: the script under compose/backup, data/ holding the database
+// newBackupTree builds a tree shaped like the potato's: the script under deploy/backup, data/ holding the database
 // and covers, a signal directory, and a bin/ of fakes first on PATH.
 func newBackupTree(t *testing.T, fakes bool) *backupTree {
 	t.Helper()
@@ -40,18 +40,18 @@ func newBackupTree(t *testing.T, fakes bool) *backupTree {
 		log:    filepath.Join(root, "fake.log"),
 	}
 	for _, dir := range []string{
-		filepath.Join(root, "compose", "backup"), b.data, filepath.Join(b.data, "covers"),
+		filepath.Join(root, "deploy", "backup"), b.data, filepath.Join(b.data, "covers"),
 		filepath.Join(b.data, "backups", "db"), b.signal, b.bin,
 	} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatalf("mkdir %s: %v", dir, err)
 		}
 	}
-	script, err := os.ReadFile(filepath.Join("..", "..", "compose", "backup", "backup.sh"))
+	script, err := os.ReadFile(filepath.Join("..", "..", "deploy", "backup", "backup.sh"))
 	if err != nil {
 		t.Fatalf("read backup.sh: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "compose", "backup", "backup.sh"), script, 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "deploy", "backup", "backup.sh"), script, 0o755); err != nil {
 		t.Fatalf("copy backup.sh: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(b.data, "sepia.db"), []byte("not really a database"), 0o600); err != nil {
@@ -139,7 +139,7 @@ exit 0
 func (b *backupTree) run(t *testing.T, extra map[string]string) (string, error) {
 	t.Helper()
 	cmd := exec.CommandContext(context.Background(), "bash",
-		filepath.Join(b.root, "compose", "backup", "backup.sh"))
+		filepath.Join(b.root, "deploy", "backup", "backup.sh"))
 	env := []string{
 		"PATH=" + b.bin + ":" + os.Getenv("PATH"),
 		"HOME=" + b.root,

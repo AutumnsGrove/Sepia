@@ -2119,3 +2119,51 @@ provenance or the next step ("Ask Polaris", "TMDB timed out"), because that is w
 passed for behaviour and axe (246 tests). The new `ix-unknown` baseline was added and `reading-settings` was
 retaken; both were looked at on the 390x844 phone viewport. The unrated-row test was seen red against the old
 markup.
+
+## 2026-12-07, the pre-update snapshot and the deploy rename (issue #88)
+
+**Built.** `sepia snapshot` copies the live database into `data/backups/pre-update.db` with `VACUUM INTO`, in one
+consistent read while the app keeps serving, then proves the copy (integrity check, foreign keys, row counts) and
+renames it into place, so a failed run leaves the previous snapshot alone. It is one file: a `-wal` or `-shm`
+beside the copy is removed before the rename. The watcher runs it inside the running container before the checkout,
+the pin or the container moves, and refuses the update when it fails; on a rollback it stops the container, copies
+the snapshot back over `data/sepia.db`, removes the sidecars and starts the previous image. `compose/` is now
+`deploy/`, matching Warbler, Harbor, Pixelsort and Outpost, with the units, `install` recipes in the docs and the
+architecture tests updated in the same change.
+
+**Learned, for the next agent.**
+
+- **The old image is the one that snapshots.** `docker compose exec` runs the binary already running, so the first
+  update after this landed asks an image that has no `snapshot` command. Refusing there would leave the board unable
+  to update itself ever again, so an "unknown command" reply is the one failure that proceeds, logged. Every update
+  after it is required to have a snapshot.
+- **`VACUUM INTO` works from a read-only connection** (`mode=ro`) and writes the copy in rollback journal mode, one
+  file, no sidecars; that is what makes the restore a single `cp`. `restore`'s `inspect` is reused for the proof, so
+  the copy is judged by the same code the restore judges a snapshot with.
+- **The checkout stays forward on a rollback.** Reverting it would need `git reset --hard` on the board, which would
+  throw away the operator's own edits; the pull is `--ff-only` from `main`, so the tree is always a shipped state.
+  The database is what the rollback has to protect, and that is the snapshot's job (docs/UPDATE.md step 5).
+- **The Go archtest is where the watcher's routes live.** Sepia already drives the real script against scripted
+  fakes in `internal/archtest/watcher_test.go`, and that is wired into `make test`, so the new routes went there
+  and `deploy/watcher/test.sh` runs those tests rather than a second harness in shell. The changed-migration case
+  is a fake `compose up` that writes "newer schema" over `data/sepia.db` when the new digest is pinned, so the
+  rollback test asserts the file is back to "older schema" with no sidecars.
+- **Earlier entries here and the G5/G6 handoffs say `compose/`.** That is the same tree under its old name; the
+  install and update recipes in `docs/INSTALL.md` and `docs/UPDATE.md` are the current ones.
+
+- **The rollback keeps the database it replaces, WAL and all** (`data/backups/pre-rollback.db`), because the app
+  keeps serving between the snapshot and the new container's start and a review saved in that window exists only in
+  the live file. claude-review found the window; the first draft had written it down rather than fixed it, and
+  losing her words to a failed update is not something a paragraph answers. If the copy cannot be made the snapshot
+  is not restored at all, and the result says so. Both routes are watched red against the old script.
+
+- **The rename strands the units already installed.** The potato's units were rendered from `compose/` paths, and a
+  unit whose `ExecStart` is missing writes no result: after the first fast-forward the watcher and the nightly backup
+  would have stopped silently, with no failed result and no way to update from the app. claude-review found it.
+  `compose/watcher/update.sh` and `compose/backup/backup.sh` are now shims that `exec` the real scripts, so the
+  installed units keep working, and `docs/INSTALL.md` section 4 says to re-render the loop and `daemon-reload` once.
+  **Delete the shims once that is done**; nothing in the repository uses them, and a test runs one for real.
+
+**Left for the operator.** Re-render the units on the potato once (`docs/INSTALL.md` section 4), then the live proof:
+the scratch install's update and its deliberately failed the scratch install's update and its deliberately failed
+update both exercise the snapshot, and its journal should say `snapshot taken`.

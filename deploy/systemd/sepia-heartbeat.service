@@ -5,5 +5,5 @@ Description=Sepia update watcher heartbeat (one shot)
 Type=oneshot
 User=@USER@
 WorkingDirectory=@INSTALL_DIR@
-ExecStart=@INSTALL_DIR@/compose/watcher/update.sh --heartbeat
+ExecStart=@INSTALL_DIR@/deploy/watcher/update.sh --heartbeat
 TimeoutStartSec=30

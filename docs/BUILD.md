@@ -131,7 +131,7 @@ sepia/
   config/                shipped defaults: decisions/{wording,policy}.yaml, questions/*.yaml
   web/                   SvelteKit (Svelte 5), adapter-static, embedded into the binary
   docker-compose.yml      at the root, so `docker compose` in the project folder is the whole invocation
-  compose/                the host update watcher and its systemd units
+  deploy/                 the host watcher, the backup script and the systemd units
   tools/                  local check binaries, such as covercheck
   docs/  mockups/  scripts/  spikes/
 ```
