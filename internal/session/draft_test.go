@@ -776,3 +776,62 @@ func TestReplaceTagAnswersChecksTheOfferedCard(t *testing.T) {
 		t.Error("a category the card never offered was accepted")
 	}
 }
+
+// AnswersWaiting is what the server asks before it applies a tap whose turn is gone. It has to say yes only where an
+// answer could land: an active card with her answer still off it, and no on a skip, on a general session with no card,
+// and on a closed one, where writing an answer would be a write to a saved entry (issue #65).
+func TestAnswersWaitingOnlyWhereAnAnswerCouldLand(t *testing.T) {
+	e, db, sess := draftSession(t)
+	ctx := context.Background()
+	question, err := e.Ask(ctx, sess.ID, "describe", map[string]any{
+		"categories": []any{map[string]any{"id": "feel", "label": "Feel", "tags": []any{}}},
+	})
+	if err != nil {
+		t.Fatalf("Ask: %v", err)
+	}
+	if _, answerErr := e.Answer(ctx, sess.ID, question.ID,
+		json.RawMessage(`{"selected":{"feel":["moving"]},"skip_all":false}`), "a1"); answerErr != nil {
+		t.Fatalf("Answer: %v", answerErr)
+	}
+	waiting, err := e.AnswersWaiting(ctx, sess.ID)
+	if err != nil || !waiting {
+		t.Fatalf("AnswersWaiting = %v, %v; want her unapplied tap", waiting, err)
+	}
+
+	// Once the answer is on the card nothing is waiting, and applying it again is not a second write.
+	draft, err := e.Draft(ctx, sess.ID)
+	if err != nil {
+		t.Fatalf("Draft: %v", err)
+	}
+	if addErr := db.AddAnswers(ctx, draft.Entry.ID, []domain.Answer{
+		{QuestionID: "feel", Category: "feel", Type: domain.AnswerTags, Values: []string{"moving"}},
+	}); addErr != nil {
+		t.Fatalf("AddAnswers: %v", addErr)
+	}
+	if waiting, err = e.AnswersWaiting(ctx, sess.ID); err != nil || waiting {
+		t.Fatalf("AnswersWaiting after the card was written = %v, %v", waiting, err)
+	}
+
+	// A closed session has no card to apply an answer to.
+	edited, err := e.EditDraft(ctx, sess.ID, Edit{BaseVersion: draft.Version, Set: patch(map[string]any{
+		"rating": 18, "body": "A quiet book about light and memory.",
+	})})
+	if err != nil {
+		t.Fatalf("EditDraft: %v", err)
+	}
+	if _, _, _, confirmErr := e.Confirm(ctx, sess.ID, ConfirmRequest{BaseVersion: edited.Version}); confirmErr != nil {
+		t.Fatalf("Confirm: %v", confirmErr)
+	}
+	if waiting, err = e.AnswersWaiting(ctx, sess.ID); err != nil || waiting {
+		t.Errorf("AnswersWaiting on a saved session = %v, %v; want nothing to apply", waiting, err)
+	}
+
+	// Neither does a session whose work has not been picked.
+	general, err := e.CreateGeneral(ctx, "what should i read next")
+	if err != nil {
+		t.Fatalf("CreateGeneral: %v", err)
+	}
+	if waiting, err = e.AnswersWaiting(ctx, general.ID); err != nil || waiting {
+		t.Errorf("AnswersWaiting on a session with no card = %v, %v", waiting, err)
+	}
+}

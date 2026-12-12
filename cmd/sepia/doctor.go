@@ -104,7 +104,7 @@ func runDoctor(ctx context.Context, cfg config.Config, envFile string, stdout io
 	case update.StateStale:
 		warn("updater: gone quiet (last heartbeat %s ago); journalctl -u sepia-update.service", roundAge(time.Since(*updater.HeartbeatAt)))
 	default:
-		warn("updater: not installed; this is a bare deployment, or ../compose/systemd was not installed")
+		warn("updater: not installed; this is a bare deployment, or ../deploy/systemd was not installed")
 	}
 
 	if failed {

@@ -2119,3 +2119,126 @@ provenance or the next step ("Ask Polaris", "TMDB timed out"), because that is w
 passed for behaviour and axe (246 tests). The new `ix-unknown` baseline was added and `reading-settings` was
 retaken; both were looked at on the 390x844 phone viewport. The unrated-row test was seen red against the old
 markup.
+
+## 2026-12-07, the pre-update snapshot and the deploy rename (issue #88)
+
+**Built.** `sepia snapshot` copies the live database into `data/backups/pre-update.db` with `VACUUM INTO`, in one
+consistent read while the app keeps serving, then proves the copy (integrity check, foreign keys, row counts) and
+renames it into place, so a failed run leaves the previous snapshot alone. It is one file: a `-wal` or `-shm`
+beside the copy is removed before the rename. The watcher runs it inside the running container before the checkout,
+the pin or the container moves, and refuses the update when it fails; on a rollback it stops the container, copies
+the snapshot back over `data/sepia.db`, removes the sidecars and starts the previous image. `compose/` is now
+`deploy/`, matching Warbler, Harbor, Pixelsort and Outpost, with the units, `install` recipes in the docs and the
+architecture tests updated in the same change.
+
+**Learned, for the next agent.**
+
+- **The old image is the one that snapshots.** `docker compose exec` runs the binary already running, so the first
+  update after this landed asks an image that has no `snapshot` command. Refusing there would leave the board unable
+  to update itself ever again, so an "unknown command" reply is the one failure that proceeds, logged. Every update
+  after it is required to have a snapshot.
+- **`VACUUM INTO` works from a read-only connection** (`mode=ro`) and writes the copy in rollback journal mode, one
+  file, no sidecars; that is what makes the restore a single `cp`. `restore`'s `inspect` is reused for the proof, so
+  the copy is judged by the same code the restore judges a snapshot with.
+- **The checkout stays forward on a rollback.** Reverting it would need `git reset --hard` on the board, which would
+  throw away the operator's own edits; the pull is `--ff-only` from `main`, so the tree is always a shipped state.
+  The database is what the rollback has to protect, and that is the snapshot's job (docs/UPDATE.md step 5).
+- **The Go archtest is where the watcher's routes live.** Sepia already drives the real script against scripted
+  fakes in `internal/archtest/watcher_test.go`, and that is wired into `make test`, so the new routes went there
+  and `deploy/watcher/test.sh` runs those tests rather than a second harness in shell. The changed-migration case
+  is a fake `compose up` that writes "newer schema" over `data/sepia.db` when the new digest is pinned, so the
+  rollback test asserts the file is back to "older schema" with no sidecars.
+- **Earlier entries here and the G5/G6 handoffs say `compose/`.** That is the same tree under its old name; the
+  install and update recipes in `docs/INSTALL.md` and `docs/UPDATE.md` are the current ones.
+
+- **The rollback keeps the database it replaces, WAL and all** (`data/backups/pre-rollback.db`), because the app
+  keeps serving between the snapshot and the new container's start and a review saved in that window exists only in
+  the live file. claude-review found the window; the first draft had written it down rather than fixed it, and
+  losing her words to a failed update is not something a paragraph answers. If the copy cannot be made the snapshot
+  is not restored at all, and the result says so. Both routes are watched red against the old script.
+
+- **The rename strands the units already installed.** The potato's units were rendered from `compose/` paths, and a
+  unit whose `ExecStart` is missing writes no result: after the first fast-forward the watcher and the nightly backup
+  would have stopped silently, with no failed result and no way to update from the app. claude-review found it.
+  `compose/watcher/update.sh` and `compose/backup/backup.sh` are now shims that `exec` the real scripts, so the
+  installed units keep working, and `docs/INSTALL.md` section 4 says to re-render the loop and `daemon-reload` once.
+  **Delete the shims once that is done**; nothing in the repository uses them, and a test runs one for real.
+
+**Left for the operator.** Re-render the units on the potato once (`docs/INSTALL.md` section 4), then the live proof:
+the scratch install's update and its deliberately failed the scratch install's update and its deliberately failed
+update both exercise the snapshot, and its journal should say `snapshot taken`.
+
+## 2026-12-07, pi-review is the reader again
+
+**Swapped back.** Anthropic's `claude-code-action` read every pull request for a day, from 2026-11-26: it was
+faster and it had a shell, but it read shallower, and it validated itself on the default branch, so a pull request
+that edited its own workflow ran its own version of it. `pi-review` is now the only reader again:
+`.github/workflows/pi-review.yml` is regenerated from `.github/pi-review.json` (which the generator had moved on
+from since the parking commit: the caller gained a `workflow_dispatch` input so a review can be asked for by PR
+number), the workflow is enabled server-side, `claude-code-review.yml` and `claude.yml` are deleted, and
+`CLAUDE_CODE_OAUTH_TOKEN` is deleted from the repository secrets. `guard.sh` asserts the reviewer is pi-review
+again, in place of the check that read the Claude workflow's base-commit fetch.
+
+**Why the prose moved.** `CLAUDE.md`, `docs/CI.md` and `.github/REVIEW.md` all said Claude was the only reader.
+`REVIEW.md` keeps its shell half: pi-review has a shell too, and "reproduce the bug, then delete the changed lines"
+is the guidance that finds the defect this repository actually has. Its "when both readers run" section is gone,
+because there is one reader again, and it gained a rule from #89: a deploy-shaped change is not done until the
+installed board survives it.
+
+**Left for Autumn.** The Claude GitHub App is still installed on the repository; no `gh` command can remove it with
+a `gho_` token. It is the app whose token minted `CLAUDE_CODE_OAUTH_TOKEN`, so it is inert now, but it is removed in
+the UI at `https://github.com/settings/installations`. The first real evidence that pi-review posts is the `review`
+job on the next human pull request: it has no `workflow_dispatch` here, so nothing can be verified by running it.
+
+## 2026-12-12, a tap whose turn is gone lands on the card
+
+**The bug, from a live session.** She went back to a draft from 15 November and answered its Describe card on 12
+December. The turn that had asked was parked on that question on 23 November and died in a restart since; the answer
+was stored as resolved with `answers_pending: true` and nothing ever applied it. The card was complete and
+`can_confirm: true`, and Save stayed refused with `answer_pending` forever: the only writer of an answer was the turn
+that had asked. The transcript's `Asking you` row also still had no `tool_end`, so that tab believed a turn was
+running.
+
+**Fixed.** The server no longer depends on a live turn for her tap. `Responder.deliver` now reports whether anything
+took the answer; when nothing did, the socket applies the answers itself with `Agent.ApplyAnswers` (the same bank
+mapping a live turn uses, no model, no cost) and the `draft_snapshot` it publishes clears `answers_pending`. The same
+repair runs when a session is opened with an answer still waiting and no turn in flight, before `hello` is built, so an
+already-stuck draft unfreezes on the next open. `Engine.AnswersWaiting` is the gate: an active card, an answer of hers
+off it, and nothing on a skip or a closed session, so nothing is written to a saved entry.
+
+**Tests.** A socket answer with no waiter reaches the card and the confirm goes through; opening a stuck session applies
+the answer it left; a general session opens with nothing to apply; `ApplyAnswers` maps a label to the bank's value,
+writes nothing twice, and writes nothing for a skip; `AnswersWaiting` is false on a skip, a saved session and a session
+with no card; `deliver` reports a missing waiter; `hub.running` follows the turn map.
+
+**The vocabulary is the card she was shown, not a fresh selection.** pi-review caught that the first cut reselected the
+bank with no pre-read and no format, so a `question_form` question the second selection dropped (`ft_big_screen` is
+cinema-only) kept her label `Essential` where a live turn stored `essential`. `rememberAnswers` now maps a Describe
+answer through the chips in the stored payload, which is exactly the tab she tapped on, and a form answer through the
+bank's own question by id, because the payload holds option labels only and an option's value does not depend on which
+questions were selected. The regression test answers `ft_big_screen` as `Essential` on a card with no format and
+asserts `essential`, and it fails on the old code. That also makes the live path stricter than it was: a question
+asked in an earlier turn with a different format now maps the same way a fresh turn would.
+
+**Left alone, deliberately.** A tab that survives a restart still shows Stop, because a reconnect that resumes with
+`last_seq` keeps the activity rows it has. It clears on a full reload and says nothing false about the card; it is not
+part of this fix.
+
+## 2026-12-12, the Go patch is 1.27.5
+
+`govulncheck` began failing the `go` job on a pull request that touched none of it: four standard-library advisories
+(GO-2026-7038 in `encoding/json`, GO-2026-7049, 7051 and 7052 in `net/http`, all reachable from this code) are fixed
+only from 1.27.5. `go.mod`, the Dockerfile's build stage and `STACK.md` now say 1.27.5, so the checked build and the
+shipped image are the same patch and neither can pick the findings back up. Nothing else changed: no dependency moved
+and no code was touched for it.
+
+## 2026-12-12, the nightly advisories gate is clear again
+
+The nightly `advisories` job had failed every night since 9 December, and both of the things it checks were red. The
+first is the Go patch from the entry above. The second was only visible once the first stopped hiding it: `pnpm audit
+--audit-level high` fails on `cross-spawn@7.0.6` (one critical, two high: command and argument injection on Windows)
+and `minimatch@11.0.9` (low), both reached through `eslint`. Both are dev-only and neither is in the shipped image,
+but the gate is the gate. The lockfile now resolves `cross-spawn@7.1.2` and `minimatch@11.0.12` inside eslint's own
+ranges, with no `package.json` change and no other package moving. `pnpm audit --audit-level high` is clean, and
+`govulncheck@latest` (v1.11.0) reports no vulnerabilities on the 1.27.5 tree, so both steps of that job pass locally.
+What is left for the operator is the nightly run itself, which is the only thing that proves it in CI.

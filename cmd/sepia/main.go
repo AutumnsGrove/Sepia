@@ -3,7 +3,7 @@
 //	sepia serve     listen on 127.0.0.1:8893 and serve the health check and the embedded frontend
 //	sepia version   print the version the health check reports
 //
-// restore arrived with S14; export and import arrive in S19.
+// restore arrived with S14; snapshot with the pre-update copy in issue #88; export and import arrive in S19.
 package main
 
 import (
@@ -27,6 +27,7 @@ const usage = `sepia: a private review journal.
   sepia reindex                          rebuild the library's search index from the database
   sepia restore --snapshot path --into dir [--compare db]
                                          restore a snapshot into an empty directory and prove the copy
+  sepia snapshot [--into path]           copy the live database for an update to roll back to
   sepia version                          print the version
   sepia help                             this text
 `
@@ -84,6 +85,9 @@ func run(ctx context.Context, args []string, environ []string, stdout, stderr io
 
 	case "restore":
 		return runRestore(ctx, args[1:], stdout, stderr)
+
+	case "snapshot":
+		return runSnapshot(ctx, args[1:], environ, stdout, stderr)
 
 	case "version":
 		fmt.Fprintln(stdout, version.Version)

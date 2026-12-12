@@ -1,6 +1,6 @@
 // Package update is the app's half of the update handshake. The container never touches Docker: it writes a small
 // request into a directory the host watcher also sees, and reads back the watcher's heartbeat, availability and
-// result (docs/UPDATE.md, compose/README.md).
+// result (docs/UPDATE.md, deploy/README.md).
 //
 // The package owns the judgement as well as the files: what a heartbeat older than three minutes means, when a
 // result belongs to the request that is on screen, and which digest may be installed. Those rules are pure over an

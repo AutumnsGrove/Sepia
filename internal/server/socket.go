@@ -99,6 +99,12 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal", "Something went wrong.")
 		return
 	}
+	// Her answer reaches the card when she taps, with or without the turn that asked it. One whose turn is gone is
+	// applied before the hello is built, so the card she opens is never blocked by an answer nobody is carrying
+	// (issue #65). A turn in flight owns its own question, and is left alone.
+	if !s.hub.running(sessionID) {
+		s.applyWaitingAnswers(r.Context(), sessionID)
+	}
 	first, err := s.hello(r.Context(), hello)
 	if err != nil {
 		s.log.Error("hello build failed", "session", sessionID, "err", err.Error())
@@ -129,6 +135,18 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 	_ = ws.close()
 	s.hub.unregister(sock)
 	cancel()
+}
+
+// applyWaitingAnswers carries a stored answer onto the card when no turn is left to do it. Nothing waiting is the
+// ordinary case and costs one read. A failure is logged rather than refused: the transcript is still readable, and
+// the next tap or open tries again.
+func (s *Server) applyWaitingAnswers(ctx context.Context, sessionID string) {
+	if s.model == nil {
+		return
+	}
+	if err := s.model.ApplyAnswers(ctx, sessionID); err != nil {
+		s.log.Warn("her answers could not be applied to the card", "session", sessionID, "err", err.Error())
+	}
 }
 
 // start writes hello and the replay before anything else can be sent, then starts the three loops.
@@ -531,8 +549,13 @@ func (sock *socket) handleInteraction(ctx context.Context, msg clientMessage) {
 		sock.ackRejection(msg.ClientMsgID, err)
 		return
 	}
-	// The answer is stored; the agent waiting on it may now continue.
-	sock.hub.responder.deliver(data.InteractionID, data.Value)
+	// The answer is stored; the agent waiting on it may now continue. When no turn is waiting — it ended, or the
+	// service restarted while it was parked on this question — nothing would ever carry her tap onto the card, so it
+	// is applied here, with no model and no cost, rather than leaving Save waiting on an answer that is not coming
+	// (issue #65).
+	if !sock.hub.responder.deliver(data.InteractionID, data.Value) {
+		sock.server.applyWaitingAnswers(ctx, sock.sessionID)
+	}
 	sock.ack(msg.ClientMsgID, "accepted", "")
 }
 

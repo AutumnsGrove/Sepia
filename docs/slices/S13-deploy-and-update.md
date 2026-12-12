@@ -15,7 +15,7 @@ S09 (a working service) and S12 (the Settings shell). S00 supplies the CI that b
 ## Where we start
 
 [`../UPDATE.md`](../UPDATE.md) specifies the flow, modelled on Warbler, Polaris and Ivy. Polaris's
-`compose/watcher/update.sh`, Warbler's `update/view.ts` and Ivy's `updateFlow.ts` are the references. The
+`deploy/watcher/update.sh`, Warbler's `update/view.ts` and Ivy's `updateFlow.ts` are the references. The
 mockups are page 05.
 
 **The board, checked 2026-11-14** (`ssh potato-remote`): Armbian 26.2.1 trixie, aarch64, Docker 29.6.1,
@@ -52,14 +52,19 @@ implies for this slice is in Decisions.
     rule true in the code rather than in a YAML file, and is the only shape that makes the Polaris call work
     with no alias. The cost: Meridian and the health-check script see no published ports, so both reach Sepia
     with a plain `curl http://localhost:8893/healthz`, as they already do for every other app.
-- **The compose file sits at the repository root** (`docker-compose.yml`), not in `compose/`, because every
+- **The compose file sits at the repository root** (`docker-compose.yml`), not in `deploy/`, because every
   sibling does it that way and because `docker compose` resolves the project directory from the file's folder:
-  anywhere else turns a mount of `./data` into `./compose/data`, and Meridian's compose targets run
-  `docker compose` in the project folder. `compose/` keeps the watcher and the systemd units, which is what
+  anywhere else turns a mount of `./data` into `./deploy/data`, and Meridian's compose targets run
+  `docker compose` in the project folder. `deploy/` keeps the watcher and the systemd units, which is what
   `BUILD.md` 4 means by "docker-compose.yml, the host watcher, systemd units"; that layout line is amended in
   this commit.
-- **The watcher fast-forwards the checkout** in the same run as the image swap, as Polaris does, so `compose/`
-  and any config the new image needs land with it rather than a release later.
+- **The watcher fast-forwards the checkout** in the same run as the image swap, as Polaris does, so `deploy/`
+  and any config the new image needs land with it rather than a release later. A rollback restores the image and,
+  since issue #88, the database snapshot taken before the update; the checkout stays forward, because a
+  `git reset --hard` on the board would discard the operator's own edits and the pull is `--ff-only` from `main`
+  ([`../UPDATE.md`](../UPDATE.md) step 5).
+- **The host side lives in `deploy/`**, not `compose/`: renamed at issue #88 to match Warbler, Harbor, Pixelsort
+  and Outpost. `docker-compose.yml` stays at the repository root for the reason above.
 - **The ruleset stays on direct pushes.** The PR-required phase S00 planned for this slice is **declined**:
   Autumn pushes to `main` occasionally and mostly works through pull requests by preference, so forcing a
   review on a single-operator repository buys ceremony and no reviewer. The guards that matter (no force-push,

@@ -15,7 +15,7 @@ name: sepia
 services:
   sepia:
     # Pinned by digest in .env by the watcher. Never :latest: an update must install the image the page named.
-    image: ${SEPIA_IMAGE:?SEPIA_IMAGE is not set; run compose/doctor.sh}
+    image: ${SEPIA_IMAGE:?SEPIA_IMAGE is not set; see docs/INSTALL.md}
     container_name: sepia
     network_mode: host
     # The distroless nonroot user is 65532; the board's autumn is 1000, and the data directory is hers. The ids
