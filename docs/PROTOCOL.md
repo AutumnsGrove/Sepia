@@ -170,6 +170,13 @@ the current `draft_snapshot`.
   after it. The answer is stored either way, and the next turn for that session reads the answers already given
   instead of offering the same question again. A question is never answered twice into the card: the first answer
   stands, because answers are never deleted.
+- **A tap with no turn is applied on the spot.** The write above normally happens in the turn that asked, so a tap
+  whose turn is gone (it ended, or the service restarted while parked on the question) has nobody left to carry it.
+  The server fills that gap itself: if no turn is waiting when an `interaction_response` resolves, the answers are
+  mapped and stored immediately, with no model and no cost, and a `draft_snapshot` without `answers_pending` follows.
+  The same repair runs when a session is opened with an answer still waiting and no turn in flight, before `hello` is
+  built, so a draft picked up again cannot be blocked by an answer that is never coming. A turn in flight owns its
+  own question and is left alone (issue #65).
 - **A turn that stops at the step cap offers the next one.** `step_limit` is a warning with Try again, like a model
   failure (issue #68): her words are kept, the card is as far as the turn got, and a fresh turn reads the card as it is
   now. The cap is one notice and no failed tool row: the call it refused ran nothing, so it is not a step in the

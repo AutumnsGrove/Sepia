@@ -2189,3 +2189,45 @@ installed board survives it.
 a `gho_` token. It is the app whose token minted `CLAUDE_CODE_OAUTH_TOKEN`, so it is inert now, but it is removed in
 the UI at `https://github.com/settings/installations`. The first real evidence that pi-review posts is the `review`
 job on the next human pull request: it has no `workflow_dispatch` here, so nothing can be verified by running it.
+
+## 2026-12-12, a tap whose turn is gone lands on the card
+
+**The bug, from a live session.** She went back to a draft from 15 November and answered its Describe card on 12
+December. The turn that had asked was parked on that question on 23 November and died in a restart since; the answer
+was stored as resolved with `answers_pending: true` and nothing ever applied it. The card was complete and
+`can_confirm: true`, and Save stayed refused with `answer_pending` forever: the only writer of an answer was the turn
+that had asked. The transcript's `Asking you` row also still had no `tool_end`, so that tab believed a turn was
+running.
+
+**Fixed.** The server no longer depends on a live turn for her tap. `Responder.deliver` now reports whether anything
+took the answer; when nothing did, the socket applies the answers itself with `Agent.ApplyAnswers` (the same bank
+mapping a live turn uses, no model, no cost) and the `draft_snapshot` it publishes clears `answers_pending`. The same
+repair runs when a session is opened with an answer still waiting and no turn in flight, before `hello` is built, so an
+already-stuck draft unfreezes on the next open. `Engine.AnswersWaiting` is the gate: an active card, an answer of hers
+off it, and nothing on a skip or a closed session, so nothing is written to a saved entry.
+
+**Tests.** A socket answer with no waiter reaches the card and the confirm goes through; opening a stuck session applies
+the answer it left; a general session opens with nothing to apply; `ApplyAnswers` maps a label to the bank's value,
+writes nothing twice, and writes nothing for a skip; `AnswersWaiting` is false on a skip, a saved session and a session
+with no card; `deliver` reports a missing waiter; `hub.running` follows the turn map.
+
+**The vocabulary is the card she was shown, not a fresh selection.** pi-review caught that the first cut reselected the
+bank with no pre-read and no format, so a `question_form` question the second selection dropped (`ft_big_screen` is
+cinema-only) kept her label `Essential` where a live turn stored `essential`. `rememberAnswers` now maps a Describe
+answer through the chips in the stored payload, which is exactly the tab she tapped on, and a form answer through the
+bank's own question by id, because the payload holds option labels only and an option's value does not depend on which
+questions were selected. The regression test answers `ft_big_screen` as `Essential` on a card with no format and
+asserts `essential`, and it fails on the old code. That also makes the live path stricter than it was: a question
+asked in an earlier turn with a different format now maps the same way a fresh turn would.
+
+**Left alone, deliberately.** A tab that survives a restart still shows Stop, because a reconnect that resumes with
+`last_seq` keeps the activity rows it has. It clears on a full reload and says nothing false about the card; it is not
+part of this fix.
+
+## 2026-12-12, the Go patch is 1.27.5
+
+`govulncheck` began failing the `go` job on a pull request that touched none of it: four standard-library advisories
+(GO-2026-7038 in `encoding/json`, GO-2026-7049, 7051 and 7052 in `net/http`, all reachable from this code) are fixed
+only from 1.27.5. `go.mod`, the Dockerfile's build stage and `STACK.md` now say 1.27.5, so the checked build and the
+shipped image are the same patch and neither can pick the findings back up. Nothing else changed: no dependency moved
+and no code was touched for it.
