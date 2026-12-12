@@ -149,6 +149,15 @@ func (h *hub) closeAll(code int, reason string) {
 // ErrReplyInProgress means a turn is already running, so a retry has nothing to retry yet.
 var ErrReplyInProgress = errors.New("server: a reply is already in progress")
 
+// running reports whether a turn is in flight for the session. A tap that arrives while one is in flight is her
+// answer to a question that turn asked, so it is left for the turn to carry.
+func (h *hub) running(sessionID string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	_, running := h.turns[sessionID]
+	return running
+}
+
 // startRetry runs a failed turn again. It is refused while another turn is in flight: a retry is not a queued
 // message, and running it behind the one in flight would answer the same message twice.
 func (h *hub) startRetry(ctx context.Context, sessionID, text, clientMsgID string) error {
@@ -477,9 +486,11 @@ func (r *Responder) Wait(ctx context.Context, sessionID, interactionID string) (
 	}
 }
 
-// deliver hands an answer to a waiting agent. If the answer arrived before the agent got to Wait (a very fast
-// client), it is kept for a moment; the number of such answers is bounded by the open interactions.
-func (r *Responder) deliver(interactionID string, value json.RawMessage) {
+// deliver hands an answer to a waiting agent, and reports whether one was there to take it. A false return is the gap
+// the server has to fill: no turn is parked on this question, so nothing would ever carry her tap onto the card
+// (issue #65). If the answer arrived before the agent got to Wait (a very fast client), it is kept for a moment; the
+// number of such answers is bounded by the open interactions.
+func (r *Responder) deliver(interactionID string, value json.RawMessage) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if ch, ok := r.waiters[interactionID]; ok {
@@ -487,7 +498,7 @@ func (r *Responder) deliver(interactionID string, value json.RawMessage) {
 		case ch <- value:
 		default:
 		}
-		return
+		return true
 	}
 	if len(r.early) >= 64 {
 		for id := range r.early {
@@ -496,4 +507,5 @@ func (r *Responder) deliver(interactionID string, value json.RawMessage) {
 		}
 	}
 	r.early[interactionID] = value
+	return false
 }

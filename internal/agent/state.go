@@ -271,9 +271,13 @@ func (s *RunState) ask(ctx context.Context, kind string, payload any) (json.RawM
 // still waiting: a timeout, a restart, a retry. The answer is stored either way, but the turn that asked is gone, so
 // the next turn reads it from the log instead of asking again and dropping what she already tapped (issue #39).
 //
-// The answers go through the same bank the live path uses. A choice option's label is what the client sends and what
-// she reads on the button; the stable value is what the card stores, so a hydrated answer is mapped exactly as
-// askQuestions maps one. A question the bank no longer offers keeps what it was given rather than being dropped.
+// A choice option's label is what the client sends and what she reads on the button; the stable value is what the
+// card stores, so a hydrated answer is mapped exactly as askQuestions maps one. The vocabulary comes from the card
+// she was shown, not from a fresh selection: the pre-read's format and covered topics are gone by the time an answer
+// is applied, and reselecting offers a different set of questions, which would leave a label she tapped stored as a
+// label. A payload's own chips are that card; a form's options are read from the bank by id, because the payload
+// carries the labels only and an option's value does not depend on which questions were selected. A question the
+// bank no longer offers keeps what it was given rather than being dropped.
 //
 // The categories and questions are walked in the payload's order, not the answer map's, so the card's answers come out
 // in the order they were offered. A question answered twice keeps the newer answer: the older one is what she
@@ -284,7 +288,7 @@ func (s *RunState) rememberAnswers(ctx context.Context) {
 		s.Agent.log.Warn("answered questions could not be read", "session", s.SessionID, "err", err.Error())
 		return
 	}
-	chips, offeredQuestions := s.offeredVocabulary(ctx)
+	matchable := s.matchableQuestions(ctx)
 	at := make(map[string]int, len(s.Answers))
 	for i, answer := range s.Answers {
 		at[answer.QuestionID] = i
@@ -314,7 +318,13 @@ func (s *RunState) rememberAnswers(ctx context.Context) {
 				if len(values) == 0 {
 					continue
 				}
-				if offered := chips[category.ID]; offered != nil {
+				// The payload is the tab she was shown, so its chips are the vocabulary she tapped from.
+				if len(category.Tags) > 0 {
+					offered := make(map[string]string, len(category.Tags))
+					for _, tag := range category.Tags {
+						offered[tag.Value] = tag.Value
+						offered[tag.Label] = tag.Value
+					}
 					values = mapThrough(values, offered)
 				}
 				if len(values) == 0 {
@@ -343,7 +353,7 @@ func (s *RunState) rememberAnswers(ctx context.Context) {
 				if len(values) == 0 && got.Value != "" {
 					values = []string{got.Value}
 				}
-				if question, known := offeredQuestions[item.ID]; known {
+				if question, known := matchable[item.ID]; known {
 					values = matchOptions(question, values)
 				}
 				put(domain.Answer{
@@ -355,36 +365,22 @@ func (s *RunState) rememberAnswers(ctx context.Context) {
 	}
 }
 
-// offeredVocabulary is the bank's chips and questions for this turn's medium, keyed the way askDescribe and
-// askQuestions key them: a category's chip label or value onto its value, and a question by its id.
-func (s *RunState) offeredVocabulary(ctx context.Context) (map[string]map[string]string, map[string]banks.Question) {
-	medium := s.reviewMedium(ctx)
-	if medium == "" || s.Agent.banks == nil {
-		return nil, nil
+// matchableQuestions is every question the card's medium can offer, by id. The selection that asked a question is
+// not available when the answer is applied later, and reselecting it gives a different form; the bank's own
+// questions are the stable way to turn the label she tapped into the option's value.
+func (s *RunState) matchableQuestions(ctx context.Context) map[string]banks.Question {
+	out := map[string]banks.Question{}
+	if s.Agent.banks == nil {
+		return out
 	}
-	// The same request askReviewer makes, covered topics included: a covered topic changes which questions are
-	// offered, and a question missing here would keep the label she tapped instead of its value.
-	selection, err := banks.Select(s.Agent.banks, banks.Request{
-		Medium: medium, Format: s.MediumFormat(), CoveredTopics: s.PreRead.Topics,
-	})
-	if err != nil {
-		s.Agent.log.Warn("the question bank could not be read for her earlier answers", "err", err.Error())
-		return nil, nil
+	bank, ok := s.Agent.banks.Bank(s.reviewMedium(ctx))
+	if !ok {
+		return out
 	}
-	chips := make(map[string]map[string]string, len(selection.Categories))
-	for _, category := range selection.Categories {
-		values := make(map[string]string, len(category.Chips))
-		for _, chip := range category.Chips {
-			values[chip.Value] = chip.Value
-			values[chip.Label] = chip.Value
-		}
-		chips[category.Name] = values
+	for _, question := range bank.Questions {
+		out[question.ID] = question
 	}
-	questions := make(map[string]banks.Question, len(selection.Questions))
-	for _, question := range selection.Questions {
-		questions[question.ID] = question
-	}
-	return chips, questions
+	return out
 }
 
 // mapThrough keeps the values the offered set knows, in the order they were given. Anything else is not a chip she

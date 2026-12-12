@@ -1419,6 +1419,21 @@ func (e *Engine) PublishAnswers(ctx context.Context, sessionID string) error {
 	return err
 }
 
+// AnswersWaiting reports whether she has answered a question whose answer is not on the card yet. Only a live turn
+// carries a tap onto the card, so one given when its turn was gone (a restart while it was parked, or a draft opened
+// days later) waits here with nothing left to write it; the server applies it when the session is opened or saved
+// (issue #65). A closed session or one with no card has nothing waiting, because nothing can be applied to it.
+func (e *Engine) AnswersWaiting(ctx context.Context, sessionID string) (bool, error) {
+	sess, err := e.store.Session(ctx, sessionID)
+	if err != nil {
+		return false, err
+	}
+	if sess.State != domain.SessionActive || sess.EntryID == "" {
+		return false, nil
+	}
+	return e.answersPending(ctx, sessionID, sess.EntryID)
+}
+
 // answersPending reports whether she has answered a question whose answer is not on the card yet. The agent applies
 // answers when it writes the card (AddAnswers), so a resolved interaction with no matching row is exactly the gap
 // between her tap and the card that carries it.
