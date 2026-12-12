@@ -164,6 +164,30 @@ func (s *RunState) storeAnswers(ctx context.Context) error {
 	return nil
 }
 
+// ApplyAnswers carries the answers she has already given onto the card, with no model and no turn: the same mapping
+// a live turn uses, so a label she tapped becomes the option's stable value and a question the bank no longer offers
+// keeps what it was given. A tap normally reaches the card while the turn that asked is still waiting on it; when
+// there is no such turn (it ended, the service restarted while it was parked, or she came back to the draft days
+// later) nothing is left to write it and Save waits on an answer that is never coming (issue #65). The server calls
+// this when a tap finds nobody waiting, and when a session is opened with one still pending. Nothing waiting is a
+// no-op, so it is safe to call on every connection.
+func (a *Agent) ApplyAnswers(ctx context.Context, sessionID string) error {
+	waiting, err := a.session.AnswersWaiting(ctx, sessionID)
+	if err != nil || !waiting {
+		return err
+	}
+	draft, err := a.session.Draft(ctx, sessionID)
+	if errors.Is(err, session.ErrNoDraft) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	state := &RunState{Agent: a, SessionID: sessionID, Draft: &draft}
+	state.rememberAnswers(ctx)
+	return state.storeAnswers(ctx)
+}
+
 // flushAnswers writes what she tapped onto the card as the turn ends, whatever the turn managed to do. An answer that
 // outlives the turn that asked leaves Save off with no way back (issue #65), so this runs on every ending, including a
 // failure and a step cap. The turn's context may already be cancelled, and her words are not the turn's to lose.

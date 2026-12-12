@@ -293,7 +293,9 @@ func TestResponderKeepsAnEarlyAnswerAndHandsBackOne(t *testing.T) {
 
 	// Early answers are bounded: a client that taps and walks away cannot make the service hold them all.
 	for i := 0; i < 80; i++ {
-		r.deliver(fmt.Sprintf("q%d", 100+i), json.RawMessage(`null`))
+		if r.deliver(fmt.Sprintf("q%d", 100+i), json.RawMessage(`null`)) {
+			t.Fatal("an answer with no turn waiting said it was taken")
+		}
 	}
 	if len(r.early) > 64 {
 		t.Errorf("early answers = %d, want them bounded", len(r.early))
@@ -333,6 +335,14 @@ func TestHubHoldsOneTurnAndOneQueuedMessage(t *testing.T) {
 		t.Fatalf("queue two messages = %v, want ErrQueueFull", err)
 	}
 
+	// A tap is only left for a turn that is really in flight, so the hub has to say so.
+	if !h.running("s1") {
+		t.Error("a session with a turn in flight does not report one")
+	}
+	if h.running("no-session") {
+		t.Error("a session with no turn reports one")
+	}
+
 	h.setRevises("s1", "entry-1")
 	if got := h.getRevises("s1"); got != "entry-1" {
 		t.Fatalf("revises = %q, want entry-1", got)
@@ -364,6 +374,9 @@ func TestHubHoldsOneTurnAndOneQueuedMessage(t *testing.T) {
 	h.mu.Unlock()
 	if still {
 		t.Error("finishTurn left the turn behind")
+	}
+	if h.running("s1") {
+		t.Error("finishTurn still reports a turn in flight")
 	}
 	// The revision target belongs to the session, so it survives the turn that set it ending and is only
 	// forgotten when the session is finished.

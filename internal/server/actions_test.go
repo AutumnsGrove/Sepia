@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/AutumnsGrove/sepia/internal/domain"
+	"github.com/AutumnsGrove/sepia/internal/session"
 )
 
 // The socket's smaller actions: accepting what came from the web, putting a left-out passage back, closing a card,
@@ -449,4 +450,145 @@ func TestSocketRefusesAConfirmWhileAQuestionIsOpen(t *testing.T) {
 	if draft.Entry.Status != domain.StatusDraft {
 		t.Errorf("the card was saved: %+v", draft.Entry)
 	}
+}
+
+// An answer given while no turn is waiting still reaches the card. The turn that asked can end, or the service can
+// restart while it is parked on her answer, and then nothing is left to write her tap; Save must not wait forever on
+// an answer that is never coming (issue #65).
+func TestSocketAppliesAnAnswerNoTurnIsWaitingFor(t *testing.T) {
+	rig := newSocketRig(t)
+	defer rig.close()
+	ctx := context.Background()
+	sess := rig.newDraft()
+	edited := rig.confirmableCard(t, sess.ID)
+	question, askErr := rig.engine.Ask(ctx, sess.ID, "describe", map[string]any{
+		"categories": []any{map[string]any{
+			"id": "feel", "label": "Feel",
+			"tags": []any{map[string]any{"value": "moving", "label": "Moving"}},
+		}},
+	})
+	if askErr != nil {
+		t.Fatalf("Ask: %v", askErr)
+	}
+	client := dialFresh(t, rig, sess.ID)
+	client.expect("hello")
+	// Nothing is parked on this question: the turn that asked it is not running in this process.
+	client.sendJSON(map[string]any{
+		"type": "interaction_response", "client_msg_id": "a1",
+		"data": map[string]any{
+			"interaction_id": question.ID,
+			"value":          map[string]any{"selected": map[string][]string{"feel": {"moving"}}, "skip_all": false},
+		},
+	})
+	if got := client.expect("ack").field(t, "status"); got != "accepted" {
+		t.Fatalf("answer ack = %v", got)
+	}
+	card, err := rig.engine.Card(ctx, sess.ID)
+	if err != nil {
+		t.Fatalf("Card: %v", err)
+	}
+	if card.AnswersPending {
+		t.Error("Save still waits for an answer no turn is going to carry")
+	}
+	var found bool
+	for _, answer := range card.Answers {
+		if answer.QuestionID == "feel" && len(answer.Values) == 1 && answer.Values[0] == "moving" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("her tap is not on the card: %+v", card.Answers)
+	}
+	// And the save goes through: the whole point is that she can finish the entry.
+	client.sendJSON(map[string]any{
+		"type": "confirm", "client_msg_id": "c1", "data": map[string]any{"base_version": edited.Version},
+	})
+	both := client.expectBoth("ack", "saved")
+	if got := both["ack"].field(t, "status"); got != "accepted" {
+		t.Fatalf("confirm ack = %v, want the entry saved", got)
+	}
+}
+
+// The same gap seen from the other end: the tap was stored while her turn was gone, and the session is opened later
+// with the answer still pending. Opening it applies the answer, so the card she comes back to is not blocked.
+func TestOpeningASessionAppliesTheAnswerItsTurnLeft(t *testing.T) {
+	rig := newSocketRig(t)
+	defer rig.close()
+	ctx := context.Background()
+	sess := rig.newDraft()
+	if edited := rig.confirmableCard(t, sess.ID); edited.Version == 0 {
+		t.Fatal("the card has no version")
+	}
+	question, askErr := rig.engine.Ask(ctx, sess.ID, "describe", map[string]any{
+		"categories": []any{map[string]any{
+			"id": "feel", "label": "Feel",
+			"tags": []any{map[string]any{"value": "moving", "label": "Moving"}},
+		}},
+	})
+	if askErr != nil {
+		t.Fatalf("Ask: %v", askErr)
+	}
+	// Her tap arrives through the engine, which is what the socket does, and no turn is there to take it.
+	if _, answerErr := rig.engine.Answer(ctx, sess.ID, question.ID, map[string]any{
+		"selected": map[string][]string{"feel": {"moving"}}, "skip_all": false,
+	}, "a1"); answerErr != nil {
+		t.Fatalf("Answer: %v", answerErr)
+	}
+	stuck, err := rig.engine.Card(ctx, sess.ID)
+	if err != nil {
+		t.Fatalf("Card: %v", err)
+	}
+	if !stuck.AnswersPending {
+		t.Fatal("the gap this tests has not been set up")
+	}
+
+	client := dialFresh(t, rig, sess.ID)
+	client.expect("hello")
+	card, err := rig.engine.Card(ctx, sess.ID)
+	if err != nil {
+		t.Fatalf("Card: %v", err)
+	}
+	if card.AnswersPending {
+		t.Error("opening the session left her answer waiting for a turn that is not coming")
+	}
+	if len(card.Answers) == 0 {
+		t.Fatal("her tap was not applied when the session was opened")
+	}
+}
+
+// A general session has no card, so there is nothing for a waiting answer to land on: opening it must be ordinary,
+// not an error and not a repair it cannot do.
+func TestOpeningASessionWithNoCardHasNothingToApply(t *testing.T) {
+	rig := newSocketRig(t)
+	defer rig.close()
+	ctx := context.Background()
+	sess, err := rig.engine.CreateGeneral(ctx, "what should i read next")
+	if err != nil {
+		t.Fatalf("CreateGeneral: %v", err)
+	}
+	client := dialFresh(t, rig, sess.ID)
+	hello := client.expect("hello")
+	if got := hello.field(t, "state"); got != string(domain.SessionActive) {
+		t.Fatalf("hello state = %v, want the session as it is", got)
+	}
+}
+
+// confirmableCard fills the two fields a save needs, so a test about an answer is a test about an answer.
+func (r *socketRig) confirmableCard(t *testing.T, sessionID string) session.Draft {
+	t.Helper()
+	draft, err := r.engine.Draft(context.Background(), sessionID)
+	if err != nil {
+		t.Fatalf("Draft: %v", err)
+	}
+	edited, err := r.engine.EditDraft(context.Background(), sessionID, session.Edit{
+		BaseVersion: draft.Version,
+		Set: map[string]json.RawMessage{
+			"rating": json.RawMessage("18"),
+			"body":   json.RawMessage(`"the lantern keeper was slow to start"`),
+		},
+	})
+	if err != nil {
+		t.Fatalf("EditDraft: %v", err)
+	}
+	return edited
 }
