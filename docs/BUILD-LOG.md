@@ -2231,3 +2231,14 @@ part of this fix.
 only from 1.27.5. `go.mod`, the Dockerfile's build stage and `STACK.md` now say 1.27.5, so the checked build and the
 shipped image are the same patch and neither can pick the findings back up. Nothing else changed: no dependency moved
 and no code was touched for it.
+
+## 2026-12-12, the nightly advisories gate is clear again
+
+The nightly `advisories` job had failed every night since 9 December, and both of the things it checks were red. The
+first is the Go patch from the entry above. The second was only visible once the first stopped hiding it: `pnpm audit
+--audit-level high` fails on `cross-spawn@7.0.6` (one critical, two high: command and argument injection on Windows)
+and `minimatch@11.0.9` (low), both reached through `eslint`. Both are dev-only and neither is in the shipped image,
+but the gate is the gate. The lockfile now resolves `cross-spawn@7.1.2` and `minimatch@11.0.12` inside eslint's own
+ranges, with no `package.json` change and no other package moving. `pnpm audit --audit-level high` is clean, and
+`govulncheck@latest` (v1.11.0) reports no vulnerabilities on the 1.27.5 tree, so both steps of that job pass locally.
+What is left for the operator is the nightly run itself, which is the only thing that proves it in CI.
