@@ -568,6 +568,54 @@ func TestApplyAnswersCarriesHerTapOntoTheCardWithNoTurn(t *testing.T) {
 	}
 }
 
+// The same tap must land on the card the same way whether a turn was there to carry it or not. This is the
+// reviewer's probe: the card has no format, so a fresh selection would not offer the cinema-only question, and the
+// option's label ("Essential") must still become the value the bank stores ("essential") (issue #65).
+func TestApplyAnswersMapsAChoiceLabelThroughTheBank(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	ctx := context.Background()
+	if err := r.store.SaveWork(ctx, domain.Work{ID: "w2", Medium: "film", Title: "The Lantern Keeper", Verified: true}); err != nil {
+		t.Fatalf("SaveWork: %v", err)
+	}
+	sess, _ := r.session.CreateEntry(ctx)
+	if _, err := r.session.StartDraft(ctx, sess.ID, domain.Entry{WorkID: "w2"}); err != nil {
+		t.Fatalf("StartDraft: %v", err)
+	}
+	// A cinema turn asked this question, so the payload is the form she was shown.
+	question, err := r.session.Ask(ctx, sess.ID, "question_form", map[string]any{
+		"questions": []map[string]any{{
+			"id": "ft_big_screen", "prompt": "Was the big screen worth it?", "type": "choice",
+			"options": []string{"Not needed", "Nice to have", "Essential", "I would have preferred home"},
+		}},
+	})
+	if err != nil {
+		t.Fatalf("Ask: %v", err)
+	}
+	if _, answered := r.session.Answer(ctx, sess.ID, question.ID,
+		map[string]any{"answers": []map[string]any{{"id": "ft_big_screen", "value": "Essential"}}}, "a1"); answered != nil {
+		t.Fatalf("Answer: %v", answered)
+	}
+	if applyErr := r.agent.ApplyAnswers(ctx, sess.ID); applyErr != nil {
+		t.Fatalf("ApplyAnswers: %v", applyErr)
+	}
+	card, err := r.session.Card(ctx, sess.ID)
+	if err != nil {
+		t.Fatalf("Card: %v", err)
+	}
+	if card.AnswersPending {
+		t.Error("the answer is still waiting after it was applied")
+	}
+	var got []string
+	for _, answer := range card.Answers {
+		if answer.QuestionID == "ft_big_screen" {
+			got = answer.Values
+		}
+	}
+	if len(got) != 1 || got[0] != "essential" {
+		t.Fatalf("stored value = %v, want the bank's [essential]", got)
+	}
+}
+
 // Sad: a skip carries no answer of hers, so nothing is pending and nothing is written. A skipped question must not
 // turn into an empty answer row just because the session was opened.
 func TestApplyAnswersWritesNothingForASkip(t *testing.T) {

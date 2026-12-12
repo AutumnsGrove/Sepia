@@ -12,7 +12,7 @@ RUN pnpm install --frozen-lockfile
 COPY web/ ./
 RUN pnpm run build
 
-FROM --platform=$BUILDPLATFORM golang:1.27.4-trixie AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-trixie AS build
 WORKDIR /src
 # The module files first, so a source-only change reuses the downloaded modules.
 COPY go.mod go.sum ./
