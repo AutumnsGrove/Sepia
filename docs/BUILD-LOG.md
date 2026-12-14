@@ -2282,8 +2282,10 @@ no longer disagree at the edge of the screen. `README.md` carries the icon at th
 
 **Tests.** `web/src/lib/manifest.test.ts` pins the set: every listed file exists, every declared size is the PNG's
 real IHDR size, no entry combines purposes, both purposes ship 192 and 512, the touch icon is 180, the master is
-square and full bleed and declared at 512 or more, and the shell links the manifest, the svg and the touch icon
-with the same theme colour as the master's field. Each of those was watched failing before the fix, by breaking
+square and full bleed and declared at 512 or more, the shipped `favicon.svg` is byte-identical to the master, and
+the shell links the manifest, the svg and the touch icon with the same theme colour as the master's field. The
+favicon comparison is there because the generator copies the master rather than rendering it, so the two files can
+drift and no size check would notice; the reviewer proved that by editing one and watching the suite stay green. Each of those was watched failing before the fix, by breaking
 the manifest, the head and the master in turn. `make web-check` is green: svelte-check, ESLint, Prettier and 230
 Vitest tests.
 

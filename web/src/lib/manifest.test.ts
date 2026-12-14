@@ -15,6 +15,7 @@ const manifestURL = new URL('../../static/manifest.webmanifest', import.meta.url
 const staticDir = new URL('../../static/', import.meta.url);
 const shellURL = new URL('../app.html', import.meta.url);
 const masterURL = new URL('../../static/app-icon.svg', import.meta.url);
+const faviconURL = new URL('../../static/favicon.svg', import.meta.url);
 
 interface Icon {
   src: string;
@@ -39,6 +40,7 @@ interface Manifest {
 const manifest = JSON.parse(readFileSync(manifestURL, 'utf8')) as Manifest;
 const shell = readFileSync(shellURL, 'utf8');
 const master = readFileSync(masterURL, 'utf8');
+const favicon = readFileSync(faviconURL, 'utf8');
 
 /** Every file the generator commits, whatever the manifest lists. */
 const standardSet = [
@@ -127,6 +129,13 @@ describe('the files the generator commits', () => {
 
   it('keeps the browser favicon at 32', () => {
     expect(pngSize('favicon-32.png')).toEqual({ width: 32, height: 32 });
+  });
+
+  it('ships the master itself as the browser favicon', () => {
+    // make_icons.sh copies the master to favicon.svg so there is one copy of the shapes. Nothing else keeps the
+    // two files the same, and a stale favicon is invisible until it is in a tab: the PNGs cannot be re-rendered
+    // here, but the vector can be compared.
+    expect(favicon).toBe(master);
   });
 });
 
