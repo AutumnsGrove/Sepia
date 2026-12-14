@@ -2285,9 +2285,10 @@ real IHDR size, no entry combines purposes, both purposes ship 192 and 512, the 
 square and full bleed and declared at 512 or more, the shipped `favicon.svg` is byte-identical to the master, and
 the shell links the manifest, the svg and the touch icon with the same theme colour as the master's field. The
 favicon comparison is there because the generator copies the master rather than rendering it, so the two files can
-drift and no size check would notice; the reviewer proved that by editing one and watching the suite stay green. Each of those was watched failing before the fix, by breaking
-the manifest, the head and the master in turn. `make web-check` is green: svelte-check, ESLint, Prettier and 230
-Vitest tests.
+drift and no size check would notice; the reviewer proved that by editing one and watching the suite stay green.
+
+Each of those was watched failing before the fix, by breaking the manifest, the head and the master in turn.
+`make web-check` is green: svelte-check, ESLint, Prettier and 231 Vitest tests.
 
 **Left for Autumn.** The install itself: delete the Home Screen app and add it again, because a phone keeps the
 tile it first drew. The icon in a browser tab is hers to judge at 16 px.
