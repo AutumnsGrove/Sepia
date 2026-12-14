@@ -2242,3 +2242,53 @@ but the gate is the gate. The lockfile now resolves `cross-spawn@7.1.2` and `min
 ranges, with no `package.json` change and no other package moving. `pnpm audit --audit-level high` is clean, and
 `govulncheck@latest` (v1.11.0) reports no vulnerabilities on the 1.27.5 tree, so both steps of that job pass locally.
 What is left for the operator is the nightly run itself, which is the only thing that proves it in CI.
+
+## 2026-12-13, issue 95, the Home Screen icon
+
+Sepia had one icon file, `favicon.svg`, 32 px of art with rounded corners: no PNGs, no touch icon, so iOS put a
+letter tile on the Home Screen. The house rule (`homelab/docs/project-start.md` 2.16) asks for a master SVG and a
+rendered set, so the work was as much a mark as a mechanism.
+
+**The mark.** Three ruled lines with the middle one set in from each side, closed by a full stop centred on the
+last line. The stop is r 2.8 on a 32 unit grid, big enough to survive a 16 px tab, and it is what keeps three
+stacked rules from reading as a menu. The inset is what makes the block a page rather than a list. The mockups
+page `08-icon.html` holds the alternatives that lost (a splat, a bleed, a drawn stroke, a diamond) and the two
+alternatives that mattered (middle line flush, stop on the baseline), so the next person does not re-open them.
+
+`web/static/app-icon.svg` is the master and the only source of the art. `homelab/scripts/make_icons.sh` renders
+`favicon.svg`, `favicon-32.png`, `apple-touch-icon.png` (180, opaque), `icon-192.png`, `icon-512.png` and both
+maskable sizes from it, and the output is committed; nothing regenerates icons at build time.
+
+**The shell.** The manifest now lists the vector and both PNG sizes as `purpose: any` and the two maskable files as
+separate `purpose: maskable` entries, never one file declared `any maskable`. `app.html` links
+`apple-touch-icon.png`, which is the only thing iOS reads for the Home Screen. `theme_color` moves from the
+pre-refresh `#2a2723` to `#0e0a07`, which is what Chrome paints for the page tone, so the status bar and the tile
+no longer disagree at the edge of the screen. `README.md` carries the icon at the top.
+
+**Learned, for the next agent.**
+
+- **`sips` rasterises a master at the size it declares, not at its viewBox.** The first master said `width="32"`
+  with a 32 unit viewBox, so every committed PNG was an upscaled 32 px bitmap: soft at 512, and the 32 px line
+  measured five units thick instead of 3.4 because of the resample. The master now declares 512 and keeps the
+  32 unit grid. The test fails on a master declared below 512 for that reason.
+- **An XML comment cannot contain `--`.** The first master documented the colour tokens by name and CoreSVG
+  refused the file outright, with only `Cannot extract image from file` to say why. Comments name the tokens in
+  words instead.
+- **A mark centred by its rules is not centred by its stop.** The stop is the tallest thing in the block, so
+  centring the block on 16 puts the rules 0.55 above the mark's own centre. The master carries the numbers,
+  because the obvious "fix" is to move the rules back to 7.3 and hang the icon low.
+- **`pnpm install` was needed before any Vitest run**: `web/node_modules` is not committed, and `make web-check`
+  fails at the first step without it.
+
+**Tests.** `web/src/lib/manifest.test.ts` pins the set: every listed file exists, every declared size is the PNG's
+real IHDR size, no entry combines purposes, both purposes ship 192 and 512, the touch icon is 180, the master is
+square and full bleed and declared at 512 or more, the shipped `favicon.svg` is byte-identical to the master, and
+the shell links the manifest, the svg and the touch icon with the same theme colour as the master's field. The
+favicon comparison is there because the generator copies the master rather than rendering it, so the two files can
+drift and no size check would notice; the reviewer proved that by editing one and watching the suite stay green.
+
+Each of those was watched failing before the fix, by breaking the manifest, the head and the master in turn.
+`make web-check` is green: svelte-check, ESLint, Prettier and 231 Vitest tests.
+
+**Left for Autumn.** The install itself: delete the Home Screen app and add it again, because a phone keeps the
+tile it first drew. The icon in a browser tab is hers to judge at 16 px.

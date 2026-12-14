@@ -1,5 +1,7 @@
 # Sepia
 
+<img align="right" width="96" height="96" src="web/static/icon-512.png" alt="Sepia's icon: three ruled lines, the middle one set in, closed by a full stop">
+
 Sepia is the ink a cuttlefish keeps, and the warm tone a print was once given so it would outlast the
 paper. This is that, for everything I finish: one private place to review any medium.
 

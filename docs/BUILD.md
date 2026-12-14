@@ -102,6 +102,11 @@ All of `PLAN.md` section 2 is settled. The ones builders most often want to reop
 - **Do not trust a green suite for UI.** Render it, look at it, on a phone viewport.
 - **Re-verify a claim before relying on it.** OpenRouter's model listing says the pinned model reads images;
   that is metadata, not a test.
+- **`sips` rasterises an SVG master at the size it declares, not at its viewBox.** A master declared at 32 with a
+  32 unit grid makes every committed PNG an upscaled bitmap, soft at 512 and measurably thick at 32. Declare the
+  master at 512 and keep the grid: `web/static/app-icon.svg`, and `manifest.test.ts` fails below 512.
+- **An XML comment cannot contain `--`.** CoreSVG refuses the whole file and says only "Cannot extract image from
+  file", so name tokens in words rather than by `--name` inside an SVG comment.
 
 ## 4. Repository layout and the dependency rule
 

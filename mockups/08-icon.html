@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sepia: the app icon (issue 95)</title>
+<link rel="stylesheet" href="sepia.css">
+<style>
+  .intro { max-width: 68ch; }
+  .intro h1 { font: 500 2rem/1.1 "Fraunces", serif; font-variation-settings: "opsz" 72; letter-spacing: -.01em; margin: 0 0 .35rem; }
+  .intro p { margin: 0 0 .75rem; color: var(--text-2); }
+  .shared { margin: 0 0 2.5rem; padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); max-width: 68ch; }
+  .shared h2 { font: 500 .75rem/1 "Lexend"; letter-spacing: .09em; text-transform: uppercase; color: var(--text-3); margin: 0 0 .6rem; }
+  .shared ul { margin: 0; padding-left: 1.1rem; color: var(--text-2); font-size: .9375rem; line-height: 1.6; }
+  .dir { margin: 0 0 3rem; max-width: 78ch; }
+  .dir > h2 { font: 500 1.5rem/1.1 "Fraunces", serif; font-variation-settings: "opsz" 48; margin: 0 0 .25rem; }
+  .dir > .tag { margin: 0 0 .75rem; font-size: .8125rem; color: var(--text-3); letter-spacing: .04em; }
+  .dir > p { margin: 0 0 .4rem; color: var(--text-2); font-size: .9375rem; }
+  .dir .cost { color: var(--text-3); font-size: .875rem; }
+
+  .pair { display: flex; flex-wrap: wrap; gap: 1.4rem 2rem; align-items: flex-start; padding: 1.25rem 0 .5rem; }
+  .pair figure { margin: 0; }
+  .pair > figure.wide { flex: 1 0 100%; }
+  .pair > figure > figcaption { font: 500 .75rem/1 "Lexend"; letter-spacing: .09em; text-transform: uppercase; color: var(--text-3); margin: 0 0 .5rem; }
+  .masks { display: flex; flex-wrap: wrap; gap: 1rem; }
+  .art { position: relative; width: clamp(120px, 38vw, 160px); aspect-ratio: 1; }
+  .art.small { width: clamp(96px, 30vw, 128px); }
+  .art svg { display: block; width: 100%; height: 100%; }
+  .art.squircle svg { border-radius: 22%; }
+  .art.circle { border-radius: 50%; overflow: hidden; }
+  .safe { position: absolute; inset: 10%; border-radius: 50%; border: 1px dashed oklch(0.74 0.115 138 / .55); }
+  .sizes { display: flex; gap: 1.1rem; align-items: flex-end; }
+  .sizes figure { margin: 0; }
+  .sizes figcaption { margin-top: .4rem; font: 400 .6875rem "Lexend"; color: var(--text-3); }
+  .sizes svg { display: block; border-radius: 22%; }
+  .strip { display: flex; gap: 1.1rem; align-items: flex-end; flex-wrap: wrap; padding: .5rem 0 0; }
+  .strip figure { margin: 0; }
+  .strip figcaption { margin-top: .4rem; font: 400 .6875rem "Lexend"; color: var(--text-3); }
+  .strip svg { display: block; border-radius: 22%; }
+  .ph { width: 60px; height: 60px; border-radius: 22%; background: var(--panel); border: 1px solid var(--line); }
+</style>
+</head>
+<body>
+
+<!-- Field is the page tone and the glyph is the accent, both in sRGB because sips has to rasterise the master:
+     #0e0a07 is the page tone and #86bc74 is the accent. The master that ships is web/static/app-icon.svg and
+     this page draws the same numbers.
+
+     Shipped geometry, 32 unit grid: lines 3.4 thick with 3.6 of air, tops at 6.75, 13.75 and 20.75. Line 1
+     7.6 to 24.4; line 2 set in 2 each side, 9.6 to 22.4; line 3 the ragged last line, 7.6 to 17.6. The stop
+     is r 2.8 at (21.6, 22.45): flush at 24.4 and centred on the last line's axis. Because the stop is taller
+     than a line the block runs 6.75 to 25.25, which is centred on 16 both ways. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="ic-final" viewBox="0 0 32 32">
+    <rect width="32" height="32" fill="#0e0a07"/>
+    <rect x="7.6" y="6.75" width="16.8" height="3.4" rx="1.7" fill="#86bc74"/>
+    <rect x="9.6" y="13.75" width="12.8" height="3.4" rx="1.7" fill="#86bc74"/>
+    <rect x="7.6" y="20.75" width="10" height="3.4" rx="1.7" fill="#86bc74"/>
+    <circle cx="21.6" cy="22.45" r="2.8" fill="#86bc74"/>
+  </symbol>
+
+  <!-- The two rejected variants of the same geometry, one variable each. -->
+  <symbol id="ic-noinset" viewBox="0 0 32 32">
+    <rect width="32" height="32" fill="#0e0a07"/>
+    <rect x="7.6" y="6.75" width="16.8" height="3.4" rx="1.7" fill="#86bc74"/>
+    <rect x="7.6" y="13.75" width="16.8" height="3.4" rx="1.7" fill="#86bc74"/>
+    <rect x="7.6" y="20.75" width="10" height="3.4" rx="1.7" fill="#86bc74"/>
+    <circle cx="21.6" cy="22.45" r="2.8" fill="#86bc74"/>
+  </symbol>
+  <symbol id="ic-baseline" viewBox="0 0 32 32">
+    <rect width="32" height="32" fill="#0e0a07"/>
+    <rect x="7.6" y="6.75" width="16.8" height="3.4" rx="1.7" fill="#86bc74"/>
+    <rect x="9.6" y="13.75" width="12.8" height="3.4" rx="1.7" fill="#86bc74"/>
+    <rect x="7.6" y="20.75" width="10" height="3.4" rx="1.7" fill="#86bc74"/>
+    <circle cx="21.6" cy="21.35" r="2.8" fill="#86bc74"/>
+  </symbol>
+
+  <!-- What was not chosen, kept so the reasons are not re-litigated. -->
+  <symbol id="ic-lastline" viewBox="0 0 32 32">
+    <rect width="32" height="32" fill="#0e0a07"/>
+    <rect x="6" y="19" width="12.4" height="3.2" rx="1.6" fill="#86bc74"/>
+    <circle cx="23.6" cy="20.2" r="3.6" fill="#86bc74"/>
+  </symbol>
+  <symbol id="ic-splat" viewBox="0 0 32 32">
+    <rect width="32" height="32" fill="#0e0a07"/>
+    <rect x="5.6" y="14.7" width="12.6" height="2.8" rx="1.4" fill="#86bc74"/>
+    <circle cx="22.4" cy="15.4" r="4.1" fill="#86bc74"/>
+    <path d="M23.6 17.9C25.4 18.3 26.6 19.6 26.4 21C26.2 22.2 24.8 22.2 23.8 21.2C23 20.4 22.8 19.2 23.2 18.4Z" fill="#86bc74"/>
+  </symbol>
+  <symbol id="ic-bleed" viewBox="0 0 32 32">
+    <rect width="32" height="32" fill="#0e0a07"/>
+    <rect x="0" y="14.4" width="17.6" height="3.2" fill="#86bc74"/>
+    <circle cx="23" cy="16" r="4" fill="#86bc74"/>
+  </symbol>
+  <symbol id="ic-diamond" viewBox="0 0 32 32">
+    <rect width="32" height="32" fill="#0e0a07"/>
+    <rect x="6.4" y="14.2" width="11.2" height="3.6" rx="1.8" fill="#86bc74"/>
+    <path d="M22.8 11.2 27.4 16 22.8 20.8 18.2 16Z" fill="#86bc74"/>
+  </symbol>
+  <symbol id="ic-drawn" viewBox="0 0 32 32">
+    <rect width="32" height="32" fill="#0e0a07"/>
+    <path d="M7 16.2C9.8 15.1 12.6 16.6 15.9 15.6" fill="none" stroke="#86bc74" stroke-width="3" stroke-linecap="round"/>
+    <path d="M21.2 12.1C23.6 11.8 25.9 13.7 25.9 16.1C25.9 18.6 23.9 20.8 21.3 20.5C18.9 20.2 17.4 18.1 17.6 15.7C17.8 13.6 19.4 12.3 21.2 12.1Z" fill="#86bc74"/>
+  </symbol>
+  <symbol id="ic-old" viewBox="0 0 32 32">
+    <rect width="32" height="32" fill="#0e0a07"/>
+    <rect x="8" y="21" width="16" height="3" rx="1.5" fill="#86bc74"/>
+    <rect x="11" y="16" width="10" height="3" rx="1.5" fill="#86bc74" opacity=".8"/>
+    <rect x="14" y="11" width="4" height="3" rx="1.5" fill="#86bc74" opacity=".6"/>
+  </symbol>
+</defs></svg>
+
+<main class="board">
+  <div class="intro">
+    <h1>The app icon</h1>
+    <p>Issue 95, chosen and built. Sepia's mark is the last paragraph of a page: three ruled lines, the middle
+      one set in from each side, and a full stop closing the last line, centred on it rather than hung low.</p>
+    <p>The master is <code>web/static/app-icon.svg</code> and this page draws the same numbers. Everything below
+      that is not the master is either a rejected variant, kept so the reasons survive, or the sizes the set has
+      to survive.</p>
+  </div>
+
+  <section class="shared" aria-labelledby="shared-h">
+    <h2 id="shared-h">What the master holds to</h2>
+    <ul>
+      <li><b>Square and opaque full-bleed,</b> because iOS masks the corners itself and ignores alpha, and an Android launcher crops.</li>
+      <li><b>Inside the central 80% circle</b> (the dashed ring), so the one master serves both the <code>any</code> and the <code>maskable</code> manifest entries.</li>
+      <li><b>Two flat colours:</b> the field is the page tone, the glyph is the accent. No gradient, no shadow, no photograph.</li>
+      <li><b>Declared at 512</b> with a 32 unit grid, because the generator rasterises a master at the size it declares.</li>
+    </ul>
+  </section>
+
+  <div class="dir">
+    <h2>The mark</h2>
+    <p class="tag">Lines 3.4 thick, 3.6 of air, block 6.75 to 25.25, centre 16 both ways.</p>
+    <p>The stop is the tallest thing in the block, which is why the rules sit 0.55 above the mark's own centre:
+      line 1 and the stop both finish at 24.4, and the block is centred once the circle is counted.</p>
+    <div class="pair">
+      <figure><figcaption>The master, with the safe zone</figcaption><div class="art"><svg><use href="#ic-final"/></svg><div class="safe"></div></div></figure>
+      <figure><figcaption>On iOS, and in the worst circle</figcaption><div class="masks">
+        <div class="art small squircle"><svg><use href="#ic-final"/></svg></div>
+        <div class="art small circle"><svg><use href="#ic-final"/></svg></div>
+      </div></figure>
+      <figure class="wide"><figcaption>At size: 60, 32, 16</figcaption><div class="sizes">
+        <figure><svg width="60" height="60"><use href="#ic-final"/></svg><figcaption>60</figcaption></figure>
+        <figure><svg width="32" height="32"><use href="#ic-final"/></svg><figcaption>32</figcaption></figure>
+        <figure><svg width="16" height="16"><use href="#ic-final"/></svg><figcaption>16</figcaption></figure>
+      </div></figure>
+    </div>
+  </div>
+
+  <section class="shared" aria-labelledby="pick-h">
+    <h2 id="pick-h">The two decisions, each with the alternative beside it</h2>
+    <div class="strip">
+      <figure><svg width="120" height="120"><use href="#ic-noinset"/></svg><figcaption>middle line flush: reads as a menu</figcaption></figure>
+      <figure><svg width="120" height="120"><use href="#ic-final"/></svg><figcaption>middle line in by 2: the choice</figcaption></figure>
+    </div>
+    <div class="strip" style="margin-top:1rem">
+      <figure><svg width="120" height="120"><use href="#ic-baseline"/></svg><figcaption>stop on the baseline: hangs low</figcaption></figure>
+      <figure><svg width="120" height="120"><use href="#ic-final"/></svg><figcaption>stop centred on the line: the choice</figcaption></figure>
+    </div>
+    <div class="strip" style="margin-top:1rem">
+      <figure><svg width="60" height="60"><use href="#ic-noinset"/></svg><figcaption>flush</figcaption></figure>
+      <figure><svg width="60" height="60"><use href="#ic-baseline"/></svg><figcaption>baseline</figcaption></figure>
+      <figure><svg width="60" height="60"><use href="#ic-final"/></svg><figcaption>shipped</figcaption></figure>
+      <figure><svg width="32" height="32"><use href="#ic-noinset"/></svg><figcaption>flush</figcaption></figure>
+      <figure><svg width="32" height="32"><use href="#ic-baseline"/></svg><figcaption>baseline</figcaption></figure>
+      <figure><svg width="32" height="32"><use href="#ic-final"/></svg><figcaption>shipped</figcaption></figure>
+      <figure><svg width="16" height="16"><use href="#ic-noinset"/></svg><figcaption>flush</figcaption></figure>
+      <figure><svg width="16" height="16"><use href="#ic-baseline"/></svg><figcaption>baseline</figcaption></figure>
+      <figure><svg width="16" height="16"><use href="#ic-final"/></svg><figcaption>shipped</figcaption></figure>
+    </div>
+    <ul style="margin-top:1.1rem">
+      <li><b>The waist.</b> Three equal rules read as a menu. Setting the middle one in by 2 each side gives the
+        block a bow, keeps the mark symmetric, and survives to 32 px. It is gone at 16, where the silhouette
+        carries the mark on its own.</li>
+      <li><b>The stop's axis.</b> On the baseline it is typographically right and visually low, and it leaves the
+        block bottom-heavy. Centred on the last line it reads as a stop that belongs to the mark, which is what
+        the icon needs at 60 px.</li>
+    </ul>
+    <h2 id="ctx-h" style="margin-top:1.4rem">On a Home Screen, at 60 px</h2>
+    <div class="strip">
+      <figure><div class="ph"></div><figcaption>another app</figcaption></figure>
+      <figure><svg width="60" height="60"><use href="#ic-final"/></svg><figcaption>Sepia</figcaption></figure>
+      <figure><div class="ph"></div><figcaption>another app</figcaption></figure>
+      <figure><svg width="60" height="60"><use href="#ic-old"/></svg><figcaption>before</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="shared" aria-labelledby="rest-h">
+    <h2 id="rest-h">What was not chosen</h2>
+    <div class="strip">
+      <figure><svg width="60" height="60"><use href="#ic-lastline"/></svg><figcaption>last line</figcaption></figure>
+      <figure><svg width="60" height="60"><use href="#ic-splat"/></svg><figcaption>splat</figcaption></figure>
+      <figure><svg width="60" height="60"><use href="#ic-bleed"/></svg><figcaption>bleed</figcaption></figure>
+      <figure><svg width="60" height="60"><use href="#ic-diamond"/></svg><figcaption>diamond</figcaption></figure>
+      <figure><svg width="60" height="60"><use href="#ic-drawn"/></svg><figcaption>drawn</figcaption></figure>
+      <figure><svg width="60" height="60"><use href="#ic-old"/></svg><figcaption>today</figcaption></figure>
+    </div>
+    <ul style="margin-top:1.1rem">
+      <li><b>Last line</b> put the pair low with air above. Good weight, but it is two shapes and no page.</li>
+      <li><b>Splat</b> made the stop ink with a lobe. The warmest of them, and the only one that could not come out of a shape tool.</li>
+      <li><b>Bleed</b> let the stroke run off the tile. The most designed, and the left end is cropped by the maskable circle.</li>
+      <li><b>Diamond</b> was print, not a diary.</li>
+      <li><b>Drawn</b> made both shapes by hand. It would look like nobody else's app, and like a mistake at 16.</li>
+    </ul>
+  </section>
+
+  <p class="foot" style="font-size:.8125rem;color:var(--text-3);max-width:68ch">Generated from the master by
+    <code>homelab/scripts/make_icons.sh web/static/app-icon.svg web/static</code>, which writes
+    <code>favicon.svg</code>, <code>favicon-32.png</code>, <code>apple-touch-icon.png</code>,
+    <code>icon-192.png</code>, <code>icon-512.png</code> and the two maskable sizes. The files are committed, and
+    nothing regenerates them at build time.</p>
+</main>
+</body>
+</html>

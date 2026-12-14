@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="512" height="512" role="img" aria-label="Sepia">
+  <!--
+    Sepia's master icon, and the only source of the art. Every other file in this directory is generated from
+    it by homelab/scripts/make_icons.sh, which also copies this file to favicon.svg so there is one copy of the
+    shapes. Do not edit the copies.
+
+      ~/Documents/Projects/homelab/scripts/make_icons.sh web/static/app-icon.svg web/static
+
+    The mark is the last paragraph of a page: three ruled lines, the middle one set in from each side, and the
+    full stop that closes the last line. The stop is heavy enough to survive a 16 px tab, and it is what keeps
+    three stacked rules from reading as a menu.
+
+    Geometry, on a 32 unit grid. The colours are the app's own tokens in sRGB, because the field has to be the
+    page tone and the glyph has to be the accent:
+      field   the page tone, #0e0a07, full bleed
+      glyph   the accent, #86bc74
+      lines   3.4 thick with 3.6 of air, tops at 6.75, 13.75 and 20.75, so the rules run to 24.15
+      line 1  7.6 to 24.4, square to the measure
+      line 2  9.6 to 22.4, set in 2 on each side, so the block has a waist instead of a hard edge
+      line 3  7.6 to 17.6, the ragged last line
+      stop    r 2.8 at (21.6, 22.45), so it ends flush at 24.4 and is centred on the last line rather than
+              sitting on its baseline
+
+    The stop is the tallest thing in the block, so it runs 19.65 to 25.25 and the block as a whole runs 6.75 to
+    25.25: its centre is 16 both ways only because the rules sit 0.55 above the mark's own centre. Move the
+    lines to 7.3, 14.3 and 21.3 and the icon hangs half a unit low. mockups/08-icon.html has the baseline stop
+    beside this one.
+
+    The declared size is 512 and the viewBox is 32: make_icons.sh rasterises a master at the size it declares
+    and then resamples, so a master declared at 32 would make every committed PNG an upscaled 32 px bitmap.
+
+    Nothing reaches past the central 80% circle, radius 12.8, so this one file is both the any and the maskable
+    art and no second master is needed. The field must stay opaque and full bleed: iOS masks the corners itself
+    and ignores alpha.
+  -->
+  <rect width="32" height="32" fill="#0e0a07"/>
+  <rect x="7.6" y="6.75" width="16.8" height="3.4" rx="1.7" fill="#86bc74"/>
+  <rect x="9.6" y="13.75" width="12.8" height="3.4" rx="1.7" fill="#86bc74"/>
+  <rect x="7.6" y="20.75" width="10" height="3.4" rx="1.7" fill="#86bc74"/>
+  <circle cx="21.6" cy="22.45" r="2.8" fill="#86bc74"/>
+</svg>
