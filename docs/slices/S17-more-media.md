@@ -12,8 +12,9 @@ S06 (the provider interface), S05 (banks), S15 (the web fallback covers the gaps
 
 ## Where we start
 
-Books and film and TV exist. Podcasts, theatre and other are logged today through the web fallback or as a manual
-work, with no provider and no tailored questions. (Albums and games were added by S17a and S17b.)
+Books and film and TV exist. Theatre and other are logged today through the web fallback or as a manual work,
+with no provider and no tailored questions. (Albums, games and podcasts were added by S17a, S17b and S17c;
+theatre is parked — Autumn doubts she will use it.)
 
 ## Settled
 
@@ -102,6 +103,29 @@ on the potato.
 
 **S17b is built (2026-12-15): games go through the web fallback, with the games bank.** Its live check is one real
 game logged on the potato, with Polaris answering and her Accept tap keeping the fields.
+
+## S17c: Podcasts (Apple Podcasts Search API)
+
+**Decided 2026-12-15 (Autumn).** The show is the work (episodes live in her own words; episode-level reviews
+would be a later parked idea like TV seasons), and the provider is **Apple's Podcasts Search API** (the iTunes
+Search API) rather than Polaris or Podcast Index:
+
+- **No key at all**: a plain JSON GET at `itunes.apple.com`, so nothing to register or store on the potato. It
+  paces at one call every three seconds (Apple documents about twenty calls a minute per address and throttles
+  with a 403, which this client reads as `rate_limited`).
+- **Verified metadata with a picker**: candidate search returns 3–5 shows with their artwork, fetch returns the
+  show's publisher, primary genre, genre list, country, feed URL, episode count and latest-episode date, all in
+  `details_json`. A show Apple has never heard of falls through the existing lookup_failed card to Polaris.
+- **Year stays unset**: Apple's `releaseDate` on a podcast is the latest episode's date, not the show's start.
+- **Artwork** comes from Apple's CDN (`is<N>-ssl.mzstatic.com`), whose node varies. The configured artwork base
+  plus that host shape are allowed origins and redirect hosts; any other origin is still refused.
+- `config/questions/podcasts.yaml`: Hosts and guests, Topics and research, Sound and production, Pacing and
+  length, plus shared Feel and Content warnings (added to that category's media), with four questions. The
+  length question is tied to pacing so the short-text question has a slot.
+- `applepodcasts` joins `ServiceStatus` and the Services screen, approved before the change.
+- **Theatre stays parked** ([`S20-parked.md`](S20-parked.md)): she does not expect to use it.
+
+**S17c is built (2026-12-15).** Its live check is one real podcast logged on the potato with its artwork stored.
 
 ## S17a: Albums (MusicBrainz)
 

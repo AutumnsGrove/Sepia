@@ -4,7 +4,7 @@ Read this **after** `CLAUDE.md` and **before** writing any code. It is the stand
 building Sepia, written the way Ivy's chunk briefs are: the invariants that must hold, the decisions
 already made, the traps earlier work found, and the points where you must stop and hand the work back.
 **Most of it is built.** S00 and S02 to S16, plus S21 and S22, are shipped, and S13 and S14 are live on the
-potato; S17a (albums, MusicBrainz) and S17b (games, web fallback) are built, and S18 is dropped (imported by hand). This file exists so that any agent, starting cold, can pick up a slice and
+potato; S17a (albums, MusicBrainz), S17b (games, web fallback) and S17c (podcasts, Apple Podcasts) are built, and S18 is dropped (imported by hand). This file exists so that any agent, starting cold, can pick up a slice and
 finish it without asking what the project is.
 
 If this file and another doc disagree, stop (trigger T11) and ask. `PLAN.md` is the source of truth for
