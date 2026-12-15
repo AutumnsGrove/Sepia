@@ -2389,7 +2389,8 @@ questions).
 its two cover sizes; `sepia-dev` starts a fake service for it and the lookup fault covers it; the agent rig has the
 same fake; the corpus gains four album cases (clean 4.5, no rating, on vinyl, provider down) for 34 in total.
 `scripts/guard.sh` now names `musicbrainz.org` and `coverartarchive.org` beside the other live endpoints a test
-must not dial.
+must not dial, and both name tables (`providerLabel` in Go, `providerText` in the app) say MusicBrainz rather than
+the raw id.
 
 **Tests.** Provider happy, bad (empty title, wrong medium, hostile id, quote in a title, huge and malformed
 bodies) and sad (404, 429 with and without Retry-After, 503 as its rate limit, a dropped connection, a stall,

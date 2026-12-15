@@ -46,6 +46,8 @@ func providerLabel(provider string) string {
 		return "TMDB"
 	case "openlibrary":
 		return "Open Library"
+	case "musicbrainz":
+		return "MusicBrainz"
 	case "polaris":
 		return "Polaris"
 	case "manual":
