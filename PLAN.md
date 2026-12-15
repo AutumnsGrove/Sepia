@@ -424,6 +424,9 @@ Field-level merge rules:
   There is no parent "series" work in v1.
 - **Film and TV.** TMDB's movie and TV ids are distinct, a miniseries is TV, and a remake or adaptation is
   its own work. TV is series-level in v1 (see [§2](#2-decisions-already-made)).
+- **Games.** A work is the game, not a platform or a port: the console or store she played it on is the
+  entry's `format` or a detail, not a new work. A remake or a remaster is its own work, and a DLC or expansion
+  is part of the base game unless it stands alone (decided 2026-12-15).
 - **Albums.** A work is the MusicBrainz *release group*: an album, EP or single is one work, and a remaster, a
   deluxe edition, a regional pressing or a reissue is the same work with a different release (decided
   2026-12-15). The artist is the creator with role `artist`; the year is the release group's first release

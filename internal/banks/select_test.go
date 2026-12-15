@@ -247,8 +247,8 @@ func TestSelectSuggestions(t *testing.T) {
 
 func TestSelectErrors(t *testing.T) {
 	set := mustLoad(t)
-	if _, err := Select(set, Request{Medium: "game"}); err == nil {
-		t.Error("Select(game) succeeded, want a missing-bank error")
+	if _, err := Select(set, Request{Medium: "podcast"}); err == nil {
+		t.Error("Select(podcast) succeeded, want a missing-bank error")
 	} else if !strings.Contains(err.Error(), "no bank") {
 		t.Errorf("error = %q", err)
 	}

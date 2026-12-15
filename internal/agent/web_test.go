@@ -317,3 +317,136 @@ func TestFreeformAskReturnsQuotedText(t *testing.T) {
 		t.Fatalf("asks = %+v, want her question as the whole prompt", asks)
 	}
 }
+
+// --- games, which no metadata API serves ------------------------------------------------
+
+const gameMessage = "played the lantern keeper on my switch last night, 4/5, the puzzles were clever but the ending dragged"
+
+// Autumn's decision (2026-12-15): a medium no metadata service covers goes straight to the web when Polaris is set
+// up, rather than showing a failure card for an API that was never asked.
+func TestGameLookupGoesStraightToTheWeb(t *testing.T) {
+	r := newRig(t, rigOptions{script: []world.ChatTurn{
+		{ToolCalls: []world.ChatToolCall{toolCall("c1", "media_lookup", `{"title":"The Lantern Keeper","medium":"game"}`)}},
+		{ToolCalls: []world.ChatToolCall{toolCall("c2", "save_entry", `{"body_quotes":["the puzzles were clever but the ending dragged"]}`)}},
+		{Text: "The web had it."},
+	}})
+	scriptGame(r.fake)
+	ctx := context.Background()
+	sess, _ := r.session.CreateEntry(ctx)
+	out, err := r.agent.HandleMessage(ctx, TurnInput{SessionID: sess.ID, Text: gameMessage, ClientMsgID: "m1"})
+	if err != nil {
+		t.Fatalf("HandleMessage: %v", err)
+	}
+	if out.Draft == nil {
+		t.Fatal("no card: a game lookup through the web must build one")
+	}
+	// No failure card was raised on the way: the medium having no provider is not an outage.
+	for _, interaction := range r.responder.seenInteractions() {
+		if interaction.Kind == "lookup_failed" {
+			t.Fatalf("a game lookup raised the failed-lookup card: %s", interaction.Payload)
+		}
+	}
+	prompts := r.web.Prompts()
+	if len(prompts) != 1 {
+		t.Fatalf("Polaris got %d prompts, want the one the lookup ran on its own", len(prompts))
+	}
+	if !strings.Contains(prompts[0], "The Lantern Keeper") || !strings.Contains(strings.ToLower(prompts[0]), "game") {
+		t.Errorf("the prompt does not name the work and the medium: %q", prompts[0])
+	}
+	if strings.Contains(prompts[0], "switch") || strings.Contains(prompts[0], "dragged") {
+		t.Errorf("the prompt carries her words: %q", prompts[0])
+	}
+	work, err := r.store.Work(ctx, out.Draft.Entry.WorkID)
+	if err != nil {
+		t.Fatalf("Work: %v", err)
+	}
+	if work.Medium != "game" || work.Title != "The Lantern Keeper" {
+		t.Errorf("work = %+v, want the web's answer as a game", work)
+	}
+	if work.Verified {
+		t.Error("the work is marked verified; nothing from the web is verified")
+	}
+	sources, err := r.store.Sources(ctx, work.ID)
+	if err != nil || len(sources) != 1 || sources[0].Provider != providers.ProviderPolaris ||
+		sources[0].Trust != domain.TrustUnverified {
+		t.Errorf("sources = %+v, %v, want one unverified web source", sources, err)
+	}
+	// The model only called media_lookup: the web lookup ran inside it, not as a second tool call.
+	if got := toolNames(t, r, sess.ID); !strings.Contains(strings.Join(got, ","), "media_lookup") ||
+		strings.Contains(strings.Join(got, ","), "lookup_web") {
+		t.Errorf("tools = %v, want media_lookup alone for the lookup", got)
+	}
+}
+
+// Sad: no Polaris means no web fallback, so the card says honestly that no metadata service covers this kind of
+// work, and does not claim an API failed to answer.
+func TestGameLookupWithNoPolarisSaysNoServiceCoversIt(t *testing.T) {
+	r := newRig(t, rigOptions{webOff: true, script: []world.ChatTurn{
+		{ToolCalls: []world.ChatToolCall{toolCall("c1", "media_lookup", `{"title":"The Lantern Keeper","medium":"game"}`)}},
+		{Text: "No service for that."},
+	}})
+	scriptGame(r.fake)
+	ctx := context.Background()
+	sess, _ := r.session.CreateEntry(ctx)
+	if _, err := r.agent.HandleMessage(ctx, TurnInput{SessionID: sess.ID, Text: gameMessage, ClientMsgID: "m1"}); err != nil {
+		t.Fatalf("HandleMessage: %v", err)
+	}
+	if len(r.web.Prompts()) != 0 {
+		t.Error("a call reached Polaris with no Polaris configured")
+	}
+	seen := r.responder.seenInteractions()
+	if len(seen) != 1 {
+		t.Fatalf("the turn asked %d questions, want the one failed-lookup card", len(seen))
+	}
+	interaction := seen[0]
+	if interaction.Kind != "lookup_failed" {
+		t.Fatalf("kind = %q, want lookup_failed", interaction.Kind)
+	}
+	var payload struct {
+		CanAskPolaris bool   `json:"can_ask_polaris"`
+		Reason        string `json:"reason"`
+	}
+	if err := json.Unmarshal(interaction.Payload, &payload); err != nil {
+		t.Fatalf("payload is not JSON: %v", err)
+	}
+	if payload.CanAskPolaris {
+		t.Error("the card offered Ask Polaris with no Polaris configured")
+	}
+	if payload.Reason != "No metadata service covers this kind of work yet." {
+		t.Errorf("reason = %q, want the honest unsupported sentence", payload.Reason)
+	}
+}
+
+// When the web is the work's only provider, Retry on the failure card asks the web again rather than the metadata
+// API that never served it.
+func TestRetryAfterAWebFailureAsksTheWebAgain(t *testing.T) {
+	r := newRig(t, rigOptions{script: []world.ChatTurn{
+		{ToolCalls: []world.ChatToolCall{toolCall("c1", "media_lookup", `{"title":"The Lantern Keeper","medium":"game"}`)}},
+		{ToolCalls: []world.ChatToolCall{toolCall("c2", "save_entry", `{"body_quotes":["the puzzles were clever but the ending dragged"]}`)}},
+		{Text: "Logged it without details."},
+	}})
+	scriptGame(r.fake)
+	r.web.SetFault("/api/ask", world.FaultError)
+	r.responder.script("lookup_failed", "retry")
+	r.responder.script("lookup_failed", "log_without_details")
+
+	ctx := context.Background()
+	sess, _ := r.session.CreateEntry(ctx)
+	out, err := r.agent.HandleMessage(ctx, TurnInput{SessionID: sess.ID, Text: gameMessage, ClientMsgID: "m1"})
+	if err != nil {
+		t.Fatalf("HandleMessage: %v", err)
+	}
+	if asks := len(r.web.Asks()); asks != 2 {
+		t.Errorf("Polaris was asked %d times, want the first ask and the retry", asks)
+	}
+	if out.Draft == nil {
+		t.Fatal("no card after logging without details")
+	}
+	work, err := r.store.Work(ctx, out.Draft.Entry.WorkID)
+	if err != nil {
+		t.Fatalf("Work: %v", err)
+	}
+	if work.Verified || work.Title != "The Lantern Keeper" {
+		t.Errorf("manual work = %+v, want her title and no verification", work)
+	}
+}

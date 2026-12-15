@@ -25,15 +25,15 @@ func TestCorpusAgainstTheFakeModel(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadCorpus: %v", err)
 	}
-	if len(cases) != 34 {
-		t.Fatalf("corpus = %d cases, want 34", len(cases))
+	if len(cases) != 35 {
+		t.Fatalf("corpus = %d cases, want 35", len(cases))
 	}
 	counts := map[string]int{}
 	for _, c := range cases {
 		counts[c.Group]++
 	}
-	if counts["book"] != 10 || counts["film_tv"] != 10 || counts["cross"] != 10 || counts["album"] != 4 {
-		t.Errorf("corpus groups = %v, want 10 book, 10 film_tv, 10 cross, 4 album", counts)
+	if counts["book"] != 10 || counts["film_tv"] != 10 || counts["cross"] != 10 || counts["album"] != 4 || counts["game"] != 1 {
+		t.Errorf("corpus groups = %v, want 10 book, 10 film_tv, 10 cross, 4 album, 1 game", counts)
 	}
 
 	report := RunCorpus(context.Background(), cases, func(ctx context.Context, c Case) CaseResult {

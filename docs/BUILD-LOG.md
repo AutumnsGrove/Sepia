@@ -2402,3 +2402,31 @@ of 85%).
 
 **Left for Autumn.** The live check on the potato after the next deploy: log one real album end to end, see its
 artist, year and cover, and glance at Settings -> Services to see MusicBrainz listed.
+
+## 2026-12-15, S17b, games through the web fallback
+
+The fifth medium, and the first without a metadata provider. Autumn asked whether Polaris alone could carry games;
+the answer was yes, so IGDB is not built and the Twitch keys are not needed.
+
+**What changed in the flow.** `media_lookup` for a medium no provider serves (games, podcasts, theatre) used to come
+back as `unsupported_medium`, which opened the failed-lookup card and told her "It is not answering." for an API
+that was never asked. Now, when Polaris is configured, the lookup runs the web ask on its own in the same tool
+call: the answer's fields come back proposed behind her Accept tap, like any `lookup_web` call, and the card is
+built for the work. If Polaris is off, the card says "No metadata service covers this kind of work yet." Retry on a
+failed web lookup now re-asks the web (it used to retry the metadata API, which never served the medium — a bug
+that also affected plays).
+
+**The bank.** `config/questions/games.yaml`, shipped as drafted: Gameplay and controls, Story and characters, Art
+and visuals, Sound and music, Performance and bugs, plus shared Feel and Content warnings, and four questions
+(difficulty, recommend, length, what stayed with you). The parked "games vocabulary and bank" row is gone from S20.
+
+**Where a game is a work.** `PLAN.md` 7 now says: a game is the game, not a platform or a port; a remake or remaster
+is its own work; a DLC or expansion belongs to the base game unless it stands alone.
+
+**Tests.** Three agent tests over the Polaris fake: a game lookup goes straight to the web with no failure card and
+one unverified Polaris source; with Polaris off the card gives the honest unsupported reason; Retry after a web
+failure asks Polaris again (two asks). A `game-web-answer` corpus case (35 total) drives a game review through the
+fallback and the card. `make check` is green.
+
+**Left for Autumn.** The live check on the potato: log one real game and let Polaris answer, then keep its fields
+with the Accept tap. And the S17b live checks for albums are still hers too.

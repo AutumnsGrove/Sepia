@@ -12,16 +12,16 @@ S06 (the provider interface), S05 (banks), S15 (the web fallback covers the gaps
 
 ## Where we start
 
-Books and film and TV exist. Everything else (games, albums, podcasts, theatre, other) is logged today through the
-web fallback or as a manual work, with no provider and no tailored questions.
+Books and film and TV exist. Podcasts, theatre and other are logged today through the web fallback or as a manual
+work, with no provider and no tailored questions. (Albums and games were added by S17a and S17b.)
 
 ## Settled
 
 - The schema is already media-agnostic: a medium is a value plus medium-specific `details_json`, validated per
   medium in code.
 - Candidates and their constraints are known: MusicBrainz (albums; needs a user agent and one request per
-  second), IGDB (games; needs Twitch OAuth), podcasts and theatre (no obvious single source, so Polaris covers
-  them until one is chosen).
+  second), IGDB (games; needs Twitch OAuth, and was declined in favour of the web fallback on 2026-12-15),
+  podcasts and theatre (no obvious single source, so Polaris covers them until one is chosen).
 - A new medium may add a Describe vocabulary; content warnings already apply to games.
 
 ## The checklist for one medium
@@ -79,9 +79,29 @@ An open-question batch with the operator per medium, and **G4** for any new thre
 7. **The album bank ships as drafted** (asked 2026-12-15): four categories of its own plus the shared `feel`
    and `content_warnings`, and four questions. The operator can still cut it in `config/questions/albums.yaml`.
 
+## S17b: Games (through Polaris, no provider)
+
+**Decided 2026-12-15 (Autumn).** Games do **not** get a metadata provider. A Twitch app (2FA, a client secret and
+a token to refresh) is more setup than the medium earns, so games stay on the web fallback:
+
+- `media_lookup` for a medium no provider serves (games, podcasts, theatre) now runs the web lookup on its own
+  when Polaris is configured, instead of opening a failure card for an API that was never asked. The answer's
+  fields stay proposed, behind her Accept tap, exactly as a `lookup_web` call's do. If Polaris is off, the card
+  says in plain words that no metadata service covers this kind of work.
+- Retry on the failure card re-asks the web when the web was the work's only provider, rather than the metadata
+  API that never served it.
+- `config/questions/games.yaml`: Gameplay and controls, Story and characters, Art and visuals, Sound and music,
+  Performance and bugs, plus shared Feel and Content warnings, with four questions (difficulty, recommend,
+  length, what stayed with you).
+- IGDB stays unbuilt; if games become a regular thing it can be added later as a normal S17c without touching
+  anything this slice changes.
+
 **S17a is built (2026-12-15).** The client, the world fake, `sepia-dev` wiring, the bank, the square album cover
 and the four album corpus cases are in; the operator's live check is a real album looked up and its cover stored
 on the potato.
+
+**S17b is built (2026-12-15): games go through the web fallback, with the games bank.** Its live check is one real
+game logged on the potato, with Polaris answering and her Accept tap keeping the fields.
 
 ## S17a: Albums (MusicBrainz)
 

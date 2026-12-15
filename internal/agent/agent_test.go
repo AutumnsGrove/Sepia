@@ -542,3 +542,14 @@ func TestHandleMessageModelOffKeepsTheMessage(t *testing.T) {
 		t.Error("no notice explained that the model is off")
 	}
 }
+
+// scriptGame is a confident game pre-read: log a game, with pacing and story already mentioned.
+func scriptGame(fake *world.Decisions) {
+	fake.Set("intent", map[string]float64{"log_review": 0.94, "chitchat": 0.02})
+	fake.Set("medium", map[string]float64{"game": 0.90, "film": 0.03, "unknown": 0.02})
+	fake.Set("format", map[string]float64{"not_stated": 0.85, "physical_media": 0.08})
+	fake.Set("revisit", map[string]float64{"no": 0.92, "yes": 0.04})
+	fake.Set("mentions_pacing", map[string]float64{"yes": 0.86, "no": 0.14})
+	fake.Set("mentions_story", map[string]float64{"yes": 0.82, "no": 0.18})
+	fake.Set("extract_fidelity", map[string]float64{"faithful": 0.92, "drops_opinion": 0.05})
+}

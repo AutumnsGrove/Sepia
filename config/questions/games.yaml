@@ -1,0 +1,97 @@
+# Question bank: games. For Autumn to cut, reword and add to.
+#
+# Same structure and rules as books.yaml: a "Describe it" step of multi-select chip tabs (these
+# `categories` plus the shared ones), then at most three single questions by `weight`. Chips are a
+# closed list: confident suggestions are circled and picked, weaker hints are dashed and not selected, and
+# values are stable keys.
+#
+# Written 2026-12-15 for S17b. Games have no metadata provider: lookups go through the Polaris web fallback.
+
+medium: [game]
+include: [feel, content_warnings]
+
+categories:
+
+  - name: gameplay
+    label: Gameplay and controls
+    topic: pacing
+    positive: [responsive controls, tight mechanics, satisfying loop, great sense of progression, clever puzzles, varied encounters, rewarding exploration, fun to master, well balanced]
+    negative: [clunky controls, repetitive, grindy, fiddly menus, unfair spikes, shallow mechanics, bad camera, padded, frustrating difficulty]
+    mixed: [slow start, punishing but fair, overcomplicated, simple but effective]
+    neutral: [linear, open-ended, sandbox, short and sweet]
+
+  - name: story
+    label: Story and characters
+    topic: story
+    positive: [gripping story, memorable characters, great writing, strong worldbuilding, meaningful choices, emotional beats, surprising twists]
+    negative: [predictable plot, weak writing, forgettable cast, thin story, confusing lore, padded dialogue, unsatisfying ending]
+    mixed: [slow burn, ambitious but uneven, environmental storytelling, ambiguous ending]
+    neutral: [minimal story, lore-heavy, atmospheric]
+
+  - name: visuals
+    label: Art and visuals
+    topic: visuals
+    positive: [stunning art direction, beautiful environments, distinctive style, expressive animation, great character design, readable interface]
+    negative: [generic art, muddy textures, ugly interface, cluttered screen, dated visuals, hard to read]
+    mixed: [stylised, retro, rough around the edges]
+    neutral: [minimalist, photorealistic, pixel art]
+
+  - name: sound
+    label: Sound and music
+    topic: sound
+    positive: [great soundtrack, memorable score, immersive sound design, strong voice acting, satisfying sound effects]
+    negative: [forgettable music, repetitive soundtrack, annoying sound effects, weak voice acting, buggy audio]
+    mixed: [ambient score, sparse music]
+    neutral: [orchestral, chiptune, licensed songs]
+
+  - name: technical
+    label: Performance and bugs
+    topic: null
+    positive: [runs well, fast loading, polished, good accessibility options, saves well]
+    negative: [buggy, crashes, long load times, poor performance, microtransactions, bad save system]
+    mixed: [rough launch, patched up, mods help]
+    neutral: [moddable, cross-platform, online only]
+
+questions:
+
+  - id: game_difficulty
+    topic: null
+    weight: 70
+    prompt: "How was the difficulty?"
+    type: choice
+    options:
+      - { value: too_easy, label: "Too easy" }
+      - { value: fair, label: "Fair" }
+      - { value: tough_but_fair, label: "Tough but fair" }
+      - { value: frustrating, label: "Frustrating" }
+      - { value: uneven, label: "Inconsistent" }
+
+  - id: game_recommend
+    topic: null
+    weight: 70
+    prompt: "Would you recommend it?"
+    type: choice
+    options:
+      - { value: no, label: "No" }
+      - { value: caveats, label: "With caveats" }
+      - { value: yes, label: "Yes" }
+      - { value: everyone, label: "To everyone" }
+      - { value: only_some, label: "Only to the right person" }
+
+  - id: game_length
+    topic: null
+    weight: 60
+    prompt: "Was it the right length?"
+    type: choice
+    options:
+      - { value: far_too_short, label: "Far too short" }
+      - { value: too_short, label: "A bit short" }
+      - { value: right, label: "About right" }
+      - { value: too_long, label: "A bit long" }
+      - { value: far_too_long, label: "Far too long" }
+
+  - id: game_standout
+    topic: null
+    weight: 55
+    prompt: "What stayed with you?"
+    type: short_text
