@@ -214,14 +214,14 @@ func mbClassify(err error) error {
 
 // mbReleaseID is the release the details come from: the earliest official release, or the earliest release of
 // any kind when none is official. Bootlegs and unofficial pressings are listed by MusicBrainz first sometimes,
-// and the work's facts should come from the record.
+// and the work's facts should come from the record. Within the same status the full date decides, not the order
+// MusicBrainz listed the releases in, so a deluxe edition later in the same year cannot win by arriving first.
 func mbReleaseID(releases []mbRelease) (mbRelease, bool) {
 	best := mbRelease{}
 	found := false
 	bestOfficial := false
 	for _, release := range releases {
 		official := strings.EqualFold(strings.TrimSpace(release.Status), "Official")
-		year := yearFromDate(release.Date)
 		if !found {
 			best, found, bestOfficial = release, true, official
 			continue
@@ -229,13 +229,48 @@ func mbReleaseID(releases []mbRelease) (mbRelease, bool) {
 		switch {
 		case official && !bestOfficial:
 			best, bestOfficial = release, true
-		case official == bestOfficial:
-			if bestYear := yearFromDate(best.Date); year > 0 && (bestYear == 0 || year < bestYear) {
-				best = release
-			}
+		case official == bestOfficial && mbEarlier(release.Date, best.Date):
+			best = release
 		}
 	}
 	return best, found
+}
+
+// mbEarlier reports whether date a comes before date b. A date is YYYY, YYYY-MM or YYYY-MM-DD and may be missing
+// or partial: a missing year sorts after every dated release (so an undated pressing never wins over a dated
+// one), and a missing month or day sorts before the same year's dated releases, which keeps the choice stable
+// whatever order the provider sent.
+func mbEarlier(a, b string) bool {
+	ay, am, ad := mbDate(a)
+	by, bm, bd := mbDate(b)
+	if ay != by {
+		return ay < by
+	}
+	if am != bm {
+		return am < bm
+	}
+	return ad < bd
+}
+
+// mbDate splits a MusicBrainz date into a comparable triple. An unreadable year becomes the largest value so an
+// undated release loses to every dated one.
+func mbDate(date string) (year, month, day int) {
+	parts := strings.Split(strings.TrimSpace(date), "-")
+	num := func(i int) int {
+		if i >= len(parts) {
+			return 0
+		}
+		n, err := strconv.Atoi(strings.TrimSpace(parts[i]))
+		if err != nil || n < 0 {
+			return 0
+		}
+		return n
+	}
+	year, month, day = num(0), num(1), num(2)
+	if year < 1000 {
+		year = 9999
+	}
+	return year, month, day
 }
 
 // Fetch reads one release group: its title, its artist credit and its releases.

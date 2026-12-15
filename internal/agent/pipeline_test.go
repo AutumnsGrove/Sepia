@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -609,5 +610,63 @@ func TestPreReadReadsTheOpenQuestionAsAReasonForTheReply(t *testing.T) {
 	}
 	if state.PreRead.Intent != "answer_pending" {
 		t.Errorf("intent = %q, want the session's answer_pending", state.PreRead.Intent)
+	}
+}
+
+// The outage card names the service in words a person reads, not the id the database stores, for every medium
+// that has a provider.
+func TestTheOutageCardNamesTheServiceInPlainWords(t *testing.T) {
+	cases := []struct {
+		medium   string
+		provider string
+		want     string
+		fault    func(*rig)
+	}{
+		{"book", "openlibrary", "Open Library", func(r *rig) { r.ol.SetFault("/search.json", world.FaultError) }},
+		{"album", "musicbrainz", "MusicBrainz", func(r *rig) {
+			r.mb.SetFault("/ws/2/release-group", world.FaultError)
+		}},
+		{"film", "tmdb", "TMDB", func(r *rig) { r.tmdb.SetFault("/search/movie", world.FaultError) }},
+	}
+	for _, c := range cases {
+		t.Run(c.medium, func(t *testing.T) {
+			r := newRig(t, rigOptions{script: []world.ChatTurn{
+				{ToolCalls: []world.ChatToolCall{toolCall("c1", "media_lookup",
+					fmt.Sprintf(`{"title":"Night Signal","medium":%q}`, c.medium))}},
+				{Text: "Done."},
+			}})
+			c.fault(r)
+			r.responder.script("lookup_failed", "log_without_details")
+
+			ctx := context.Background()
+			sess, _ := r.session.CreateEntry(ctx)
+			out, err := r.agent.HandleMessage(ctx, TurnInput{SessionID: sess.ID, Text: "the night signal, 4/5", ClientMsgID: "m1"})
+			if err != nil {
+				t.Fatalf("HandleMessage: %v", err)
+			}
+			if out.Draft == nil {
+				t.Fatal("no card after logging without details")
+			}
+			seen := r.responder.seenInteractions()
+			found := false
+			for _, interaction := range seen {
+				if interaction.Kind != "lookup_failed" {
+					continue
+				}
+				found = true
+				var payload struct {
+					Service string `json:"service"`
+				}
+				if decodeErr := json.Unmarshal(interaction.Payload, &payload); decodeErr != nil {
+					t.Fatalf("payload is not JSON: %v", decodeErr)
+				}
+				if payload.Service != c.want {
+					t.Errorf("service = %q, want %q", payload.Service, c.want)
+				}
+			}
+			if !found {
+				t.Fatal("no lookup_failed card")
+			}
+		})
 	}
 }

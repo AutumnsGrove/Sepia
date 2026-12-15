@@ -12,6 +12,7 @@ const info = {
     { name: 'decisions' as const, state: 'ok' as const, detail: 'Quick pre-read and routing' },
     { name: 'tmdb' as const, state: 'not_configured' as const, detail: 'Films and TV' },
     { name: 'open_library' as const, state: 'ok' as const, detail: 'Books' },
+    { name: 'musicbrainz' as const, state: 'ok' as const, detail: 'Albums' },
     { name: 'polaris' as const, state: 'not_configured' as const, detail: 'Web lookups' },
     { name: 'database' as const, state: 'ok' as const, detail: 'Your entries and drafts' },
     { name: 'r2' as const, state: 'not_configured' as const, detail: 'Backups' },
@@ -26,6 +27,7 @@ describe('the services screen', () => {
       'Decisions',
       'TMDB',
       'Open Library',
+      'MusicBrainz',
       'Polaris',
       'Database',
       'Backups',
@@ -38,6 +40,9 @@ describe('the services screen', () => {
     const rows = serviceRows(info);
     for (const row of rows) expect(row.cost).not.toBe('');
     expect(rows.find((row) => row.name === 'polaris')?.cost).toContain('Web lookups are off');
+    expect(rows.find((row) => row.name === 'musicbrainz')?.cost).toContain(
+      'Albums are found by hand',
+    );
   });
 
   it('summarises the settings row without hiding a missing service', () => {

@@ -381,3 +381,56 @@ func TestMusicBrainzPeriodAlbumStillFetches(t *testing.T) {
 		t.Errorf("work = %+v", result.Work)
 	}
 }
+
+// Two official releases in the same year must be decided by their dates, not by the order MusicBrainz sent
+// them: a deluxe edition listed first would otherwise name the work.
+func TestMusicBrainzReleaseChoiceIsByDate(t *testing.T) {
+	deluxe := mbRelease{Title: "Night Signal (Deluxe)", Status: "Official", Date: "2025-09-01"}
+	original := mbRelease{Title: "Night Signal", Status: "Official", Date: "2025-03-14"}
+	for name, releases := range map[string][]mbRelease{
+		"original first": {original, deluxe},
+		"deluxe first":   {deluxe, original},
+	} {
+		got, ok := mbReleaseID(releases)
+		if !ok || got.Title != "Night Signal" || got.Date != "2025-03-14" {
+			t.Errorf("%s: picked %q (%s), want the original (2025-03-14)", name, got.Title, got.Date)
+		}
+	}
+	// A bootleg dated earlier never wins while an official release exists, and an undated release loses to a
+	// dated one.
+	bootleg := mbRelease{Title: "Night Signal (Bootleg)", Status: "Bootleg", Date: "2024-01-01"}
+	undated := mbRelease{Title: "Night Signal (Undated)", Status: "Official"}
+	if got, _ := mbReleaseID([]mbRelease{undated, bootleg, original}); got.Title != "Night Signal" {
+		t.Errorf("picked %q, want the dated official release", got.Title)
+	}
+	// A year-only date sorts before the same year's dated release, and a missing date loses to a dated one.
+	yearOnly := mbRelease{Title: "Night Signal (Year only)", Status: "Official", Date: "2025"}
+	if got, _ := mbReleaseID([]mbRelease{original, yearOnly}); got.Title != "Night Signal (Year only)" {
+		t.Errorf("picked %q, want the year-only release as the same year's earliest", got.Title)
+	}
+	if got, _ := mbReleaseID([]mbRelease{undated, yearOnly}); got.Title != "Night Signal (Year only)" {
+		t.Errorf("picked %q, want the dated release over the undated one", got.Title)
+	}
+	if !mbEarlier("2025-03-14", "2025-09-01") || mbEarlier("2025-09-01", "2025-03-14") || mbEarlier("", "2025") {
+		t.Error("mbEarlier ordered dates wrongly")
+	}
+}
+
+// The details are the ones the docs name: types, first release date and the chosen release's facts.
+func TestMusicBrainzDetailsAreTheDocumentedFacts(t *testing.T) {
+	rig := newMBRig(t, nil)
+	result, err := rig.client.Fetch(context.Background(), mbGroupID)
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	for _, key := range []string{"primary_type", "secondary_types", "first_released", "release", "release_status", "release_date", "release_country", "releases"} {
+		if result.Source.Details[key] == "" {
+			t.Errorf("details[%q] is empty", key)
+		}
+	}
+	for _, key := range []string{"label", "track_count", "format"} {
+		if _, present := result.Source.Details[key]; present {
+			t.Errorf("details[%q] is present, but the docs say it is not fetched", key)
+		}
+	}
+}

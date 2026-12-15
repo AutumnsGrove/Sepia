@@ -427,7 +427,9 @@ Field-level merge rules:
 - **Albums.** A work is the MusicBrainz *release group*: an album, EP or single is one work, and a remaster, a
   deluxe edition, a regional pressing or a reissue is the same work with a different release (decided
   2026-12-15). The artist is the creator with role `artist`; the year is the release group's first release
-  year; the chosen release's facts (label, date, track count, format) live in `details_json`.
+  year; `details_json` carries the primary and secondary types, the first release date, and the earliest
+  official release's title, status, date and country plus the release count. Labels and track counts would
+  need a second per-release call, so they are not fetched.
 
 A merge never deletes a snapshot. `work_sources` is the audit trail, and re-merging is a command, not a
 migration.

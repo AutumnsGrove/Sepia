@@ -339,7 +339,9 @@ func (s *RunState) lookupFailed(ctx context.Context, args lookupArgs, err error)
 	service := "the metadata service"
 	var providerErr *providers.Error
 	if errors.As(err, &providerErr) && providerErr.Provider != "" {
-		service = providerErr.Provider
+		// The card reads this sentence aloud to her, so it names the service the way a person would ("Open
+		// Library", "MusicBrainz"), not by the id the database stores.
+		service = providerLabel(providerErr.Provider)
 	}
 	if s.Agent.responder == nil {
 		return failure("%s could not be looked up (%s); ask her whether to log it without details", service, reason), nil
