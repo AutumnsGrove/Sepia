@@ -72,6 +72,14 @@ An open-question batch with the operator per medium, and **G4** for any new thre
 5. **The card needs no new shape for an album.** The artist is the creator with role `artist`, and the cover is
    square (S17 checklist 5). Any medium-specific facts that are not on the card today stay in `details_json`
    rather than adding a new card layout in this slice.
+6. **MusicBrainz joins the Services screen** (asked 2026-12-15): `musicbrainz` is added to `ServiceStatus` in
+   `api/openapi.yaml` and the contract is regenerated, so the screen lists it as Ready like Open Library.
+7. **The album bank ships as drafted** (asked 2026-12-15): four categories of its own plus the shared `feel`
+   and `content_warnings`, and four questions. The operator can still cut it in `config/questions/albums.yaml`.
+
+**S17a is built (2026-12-15).** The client, the world fake, `sepia-dev` wiring, the bank, the square album cover
+and the four album corpus cases are in; the operator's live check is a real album looked up and its cover stored
+on the potato.
 
 ## S17a: Albums (MusicBrainz)
 

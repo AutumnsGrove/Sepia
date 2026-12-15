@@ -2353,3 +2353,51 @@ constant. `make web-check` is green: svelte-check, ESLint, Prettier and 256 Vite
 launch it cold with the phone in airplane mode and see that the shell paints (the screens that need data will
 say what they could not read; that is the design). Nothing needs deleting and re-adding: the installed app had
 no worker, and a Home Screen install registers one on its first launch.
+
+## 2026-12-15, S17a, albums through MusicBrainz
+
+The fourth medium: albums are looked up in MusicBrainz, confirmed like any other work, and stored with the artist
+as the creator and the cover from the Cover Art Archive. Autumn picked albums first in the S17 open-question batch
+and dropped S18 in the same turn (the Fable works were imported by hand).
+
+**What counts as one work.** A release group, written into `PLAN.md` 7: an album, EP or single is one work, and a
+remaster, a deluxe edition or a regional pressing is another release of it. The details come from the earliest
+official release, because MusicBrainz lists bootlegs with dates that are not the record's.
+
+**The client.** `internal/providers/musicbrainz.go`: search `/ws/2/release-group` with a Lucene query built from
+the title and, when she named one, the artist (quotes, backslashes and colons are dropped so no title can add
+syntax), fetch a group with `inc=artist-credits+releases`, and build a `front-250`/`front-500` Cover Art Archive
+URL. No key; a one request a second limiter; the shared user agent and body, timeout and failure rules. MusicBrainz
+answers `503` with no header when outpaced, so a `503` from this client is read as `rate_limited` with a
+one-second floor, and a `429` with no `Retry-After` gets the same floor.
+
+**Covers.** The Cover Art Archive redirects to `archive.org` for the image. Its origin is added to the configured
+cover origins and its host to the redirect allow-list; both are pinned in `TestMusicBrainzCoverOrigin`, and a
+missing cover is a 404 that leaves the work without one rather than failing the fetch.
+
+**What the rest of the app needed.** `media_lookup`'s schema and its medium check were hard-coded to book, film
+and TV: the enum is now `domain.Mediums()` and the check is `domain.ParseMedium`, so any known medium is attempted
+and an unserved one (games, podcasts, theatre) comes back as the same `lookup_failed` card with the Polaris offer.
+An album's cover is square (`.cover.square` on the `Cover` component; candidates now pass their medium), and the
+description card's tabs have short names for the album categories (Songs, Lyrics, Production, Voice) because a tab
+is a shelf-width word. Autumn was asked before touching the contract and before shipping the bank: `musicbrainz`
+joined `ServiceStatus` and the Services screen, and `config/questions/albums.yaml` ships as drafted (Songs and
+tracklist, Lyrics and writing, Production and sound, Voice and playing, shared Feel and Content warnings; four
+questions).
+
+**The world.** `world.SampleMusicBrainz` carries the invented album "Night Signal" by Loam through both routes and
+its two cover sizes; `sepia-dev` starts a fake service for it and the lookup fault covers it; the agent rig has the
+same fake; the corpus gains four album cases (clean 4.5, no rating, on vinyl, provider down) for 34 in total.
+`scripts/guard.sh` now names `musicbrainz.org` and `coverartarchive.org` beside the other live endpoints a test
+must not dial.
+
+**Tests.** Provider happy, bad (empty title, wrong medium, hostile id, quote in a title, huge and malformed
+bodies) and sad (404, 429 with and without Retry-After, 503 as its rate limit, a dropped connection, a stall,
+cancelled caller) routes; a fuzz target over both decoders; the request-carries-only-metadata assertion; the cover
+origin and redirect pins; a full pipeline album flow (verified work, artist role, year 2025, stored cover, source
+row, album bank tabs); the services row; the gallery rendered and looked at on a phone viewport for the square
+cover and the six-tab describe card. `make check` and `make coverage` are green (providers 91.5% against a floor
+of 85%).
+
+**Left for Autumn.** The live check on the potato after the next deploy: log one real album end to end, see its
+artist, year and cover, and glance at Settings -> Services to see MusicBrainz listed.
