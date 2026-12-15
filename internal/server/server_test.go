@@ -42,6 +42,7 @@ func assets() fstest.MapFS {
 	return fstest.MapFS{
 		"index.html":                {Data: []byte("<!doctype html><html lang=\"en\"><title>Sepia</title><p>placeholder</p></html>")},
 		"index.html.gz":             {Data: gz.Bytes()},
+		"service-worker.js":         {Data: []byte("self.addEventListener('fetch', () => {});")},
 		"_app/immutable/app.css":    {Data: []byte(":root{--bg:black}")},
 		"_app/immutable/app.css.gz": {Data: gz.Bytes()},
 		"_app/immutable/app.css.br": {Data: []byte("BROTLI-BYTES")},
@@ -620,6 +621,47 @@ func TestConditionalGet(t *testing.T) {
 	}
 	if rec.Body.Len() != 0 {
 		t.Errorf("304 carried a body of %d bytes", rec.Body.Len())
+	}
+}
+
+// The shell and the worker are unhashed names whose bytes change with a release, so neither may be stored without
+// revalidation: a shell served with no Cache-Control at all is how an installed app keeps painting a build from
+// before the last release, and it cost an hour of the wrong theory on 2026-12-13 (homelab trap 23, Sepia issue 96).
+// Both carry a validator so the revalidation is a cheap 304, and the hashed build assets beside them are immutable.
+func TestShellAndWorkerRevalidate(t *testing.T) {
+	h := newTestServer(t, testConfig(), assets())
+	for _, target := range []string{"/", "/index.html", "/service-worker.js"} {
+		t.Run(target, func(t *testing.T) {
+			first := do(t, h, http.MethodGet, target, "localhost:8893", "", nil)
+			if first.Code != http.StatusOK {
+				t.Fatalf("status = %d, want 200", first.Code)
+			}
+			if cc := first.Header().Get("Cache-Control"); cc != "no-cache" {
+				t.Errorf("Cache-Control = %q, want no-cache", cc)
+			}
+			etag := first.Header().Get("ETag")
+			if etag == "" {
+				t.Fatal("no ETag: a no-cache reply without a validator re-downloads the whole file")
+			}
+
+			req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, target, nil)
+			req.Host = "localhost:8893"
+			req.Header.Set("If-None-Match", etag)
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if rec.Code != http.StatusNotModified {
+				t.Fatalf("revalidation status = %d, want 304", rec.Code)
+			}
+			if rec.Body.Len() != 0 {
+				t.Errorf("304 carried a body of %d bytes", rec.Body.Len())
+			}
+		})
+	}
+
+	// The other half of the rule: a content-hashed asset is immutable for a year.
+	asset := do(t, h, http.MethodGet, "/_app/immutable/app.css", "localhost:8893", "", nil)
+	if cc := asset.Header().Get("Cache-Control"); cc != "public, max-age=31536000, immutable" {
+		t.Errorf("hashed asset Cache-Control = %q, want a year and immutable", cc)
 	}
 }
 

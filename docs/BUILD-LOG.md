@@ -2292,3 +2292,64 @@ Each of those was watched failing before the fix, by breaking the manifest, the 
 
 **Left for Autumn.** The install itself: delete the Home Screen app and add it again, because a phone keeps the
 tile it first drew. The icon in a browser tab is hers to judge at 16 px.
+
+## 2026-12-15, issue 96, the shell worker
+
+Sepia had a manifest and no service worker, so a Home Screen launch went to the tailnet for the shell before it
+could paint a pixel. The house rule (`homelab/docs/project-start.md` 2.16) asks for the build's own output to be
+precached and the shell served cache-first, never a data request cached, versioned with the build, and both
+halves pinned by a test. This issue was also the pair of the cache-header half: `internal/server/static.go`
+already served the shell `no-cache` with an `ETag` and `_app/immutable/*` a year and `immutable`, and that is now
+pinned by a test rather than only by its pure function.
+
+**The worker.** `web/src/service-worker/index.ts` is thin: the Cache API and the event listeners. Everything it
+decides is pure and lives in `web/src/lib/pwa/policy.ts`, so the happy route (a navigation gets the shell, a file
+the build wrote gets its cached copy), the bad route (`/api`, `/healthz`, `/ws`, `/covers`, `/media`, a non-GET,
+another origin and `_app/version.json` are all `network`: no `respondWith`, nothing stored) and the sad route (a
+path it has never heard of, and the cache miss inside the worker) are Vitest cases.
+
+- The precache list is `immutable` and `assets` from `$app/manifest` plus the shell (`/`) under one URL: the
+  build's own files and nothing else. Install uses `addAll`, which is atomic, so one failed file keeps the old
+  build in charge rather than painting a patchwork of two releases.
+- The cache is `sepia-shell-<version>`, the build's version from `$app/env`. Activate deletes every other
+  `sepia-shell-` cache, so a release replaces its predecessor instead of filling the phone.
+- Fetch matches with `{ ignoreVary: true }`: the server sets `Vary: Accept-Encoding` on every static reply and a
+  string-keyed `cache.match('/')` carries no headers to compare, so the match would miss and the shell would
+  never come from the cache at all.
+- `skipWaiting` and `clients.claim` take over at once, and `web/src/lib/pwa/update.ts` reloads the page once when
+  the worker changes on a page that already had one (never on the first install, and never twice). Without it the
+  reload from the socket's `hello` version check is answered from the previous build's shell and the new build
+  stays invisible until the app is closed.
+- `web/src/service-worker/tsconfig.json` extends `$app/tsconfig/service-worker`, and `pnpm run check` runs a
+  second `tsc` for it because the app's own tsconfig excludes `src/service-worker` (SvelteKit's layout).
+
+**The headers, pinned.** `TestShellAndWorkerRevalidate` in `internal/server/server_test.go` asserts `/`,
+`/index.html` and `/service-worker.js` are `no-cache`, carry an `ETag`, and answer a matching `If-None-Match`
+with a 304 and no body, and that a hashed asset is exactly `public, max-age=31536000, immutable`.
+
+**Learned, for the next agent.**
+
+- **SvelteKit 3 removed `$service-worker`.** The worker imports `immutable`, `assets` and `prerendered` from
+  `$app/manifest` and `version` from `$app/env`. Kit builds and auto-registers the worker itself once
+  `src/service-worker/index.ts` exists, and its registration script goes into the shell's CSP hash.
+- **`index.html` is in none of the manifest lists.** With `ssr = false` and `prerender = false` the fallback
+  shell is written by the adapter after the Vite manifest is collected, so the worker has to know its own URL.
+- **`$app/paths`' `resolve` is overloaded on route ids and will not take a `string` in the worker's TypeScript.**
+  The manifest paths are relative to the base, and the base is unset because the Go server owns the origin, so
+  a leading slash is the URL.
+- **The worker is built as its own TypeScript project**, so `svelte-check` never looks at it; without the
+  second `tsc` in `pnpm run check`, a type error there would ship.
+
+**Tests.** `web/src/lib/pwa/policy.test.ts` (15 cases), `update.test.ts` (5), `worker.test.ts` (5 source pins:
+the precache comes from `$app/manifest`, the cache is named for the build version, the only cache write is the
+install's `addAll` and there is no `put`), `web/e2e/pwa.spec.ts` (4 runs across chromium and webkit: the cache
+holds the shell and the immutable files, nothing of hers is in any cache, a reload with the network off paints
+the shell and shows the library error rather than stale data, an offline request to `/api/version` fails, and an
+offline deep route paints the shell), and `TestShellAndWorkerRevalidate` for the headers. The policy tests were
+seen failing by making `planRequest` answer `shell` for everything and the worker pin by naming the cache with a
+constant. `make web-check` is green: svelte-check, ESLint, Prettier and 256 Vitest tests.
+
+**Left for Autumn.** The phone: after the next deploy, open the installed app once so the worker installs, then
+launch it cold with the phone in airplane mode and see that the shell paints (the screens that need data will
+say what they could not read; that is the design). Nothing needs deleting and re-adding: the installed app had
+no worker, and a Home Screen install registers one on its first launch.

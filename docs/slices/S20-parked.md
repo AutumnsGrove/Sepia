@@ -13,7 +13,7 @@ a real slice.
 | **Static public site** (Phase 6) | Private by default; entries carry a `status` field so this needs no migration | The operator decides to publish something |
 | **Per-category star ratings** | Decided against: one overall rating only | The operator changes her mind |
 | **A spend view** | Spend is recorded per call, not yet shown | The numbers are wanted |
-| **A service worker for offline reading** | Caching interacts badly with the update flow | A real need appears, and the interaction with `hello` version checks is designed |
+| **Offline reads of her data** (a cache of entries and covers) | The shell worker (issue 96) caches only the build's own files; her words, covers and media are never stored, and caching them needs its own decision and its own line in the privacy rules (`homelab/docs/project-start.md` 2.16) | A real need appears, and the interaction with `hello` version checks and the shell worker's cache is designed |
 | **A games vocabulary and bank** | Needs a game provider first | S17 picks games |
 
 When one wakes up it gets a numbered slice with the full plan structure, and the status table in
