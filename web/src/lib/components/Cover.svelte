@@ -37,9 +37,18 @@
   // The stand-in is a tiny printed spine, the way the mockups draw one: the title at the foot of the block. Initials
   // read as a missing image; the title reads as a cover that has not arrived yet.
   const label = $derived(title.trim());
+  // Album art is square; a poster or a book cover is tall. The stand-in and a real cover share the shape, so a
+  // row does not reflow when the image arrives.
+  const square = $derived(medium === 'album');
 </script>
 
-<span class="cover {tone}" class:lg={size === 'lg'} class:xl={size === 'xl'} aria-hidden="true">
+<span
+  class="cover {tone}"
+  class:square
+  class:lg={size === 'lg'}
+  class:xl={size === 'xl'}
+  aria-hidden="true"
+>
   {#if showImage}
     <img src={url} alt="" loading="lazy" decoding="async" onerror={() => (failedUrl = url)} />
   {:else}
@@ -77,6 +86,9 @@
     text-transform: none;
     overflow-wrap: break-word;
     word-break: normal;
+  }
+  .cover.square {
+    aspect-ratio: 1 / 1;
   }
   .cover img {
     width: 100%;
