@@ -34,7 +34,7 @@ S00 walking skeleton ─┬─► S01 spikes (operator keys, gates G1 G2) ──
                                            └─► S06 providers ───────────────────────┘
 S09 + S12 ─► S13 deploy and update ─► S14 backups ─► [Phase 1 gate G6, live on the potato]
 Phase 2:  S15 web fallback (done) ─┐
-          S16 search and chat ├─► S17 more media (repeatable; S17a albums done)
+          S16 search and chat ├─► S17 more media (repeatable; S17a albums and S17b games done)
           S21 wishlist and didn't finish (needs only S04, S09, S12, all built)
           S22 the Library's three shelves (done; the design for #31 is in the mockups)
 Phase 3:  dropped: the Fable works were brought in by hand on 2026-12-15
@@ -75,7 +75,7 @@ S09 needs S02, S07 and S08. S13 needs a working app (S09 and S12).
 | S14 | [Backups](S14-backups.md) | 1 | done |
 | S15 | [Web fallback](S15-web-fallback.md) | 2 | done |
 | S16 | [Library search and chat](S16-search-and-chat.md) | 2 | done: search (S16.1, S16.2, S16.3, S16.6) and the general chat (S16.4, S16.5) |
-| S17 | [More media](S17-more-media.md) | 2 | in progress: **S17a albums done 2026-12-15** (MusicBrainz); S17b onward planned |
+| S17 | [More media](S17-more-media.md) | 2 | in progress: **S17a albums done 2026-12-15** (MusicBrainz) and **S17b games done 2026-12-15** (web fallback); S17c onward planned |
 | S18 | [Screenshot import](S18-screenshot-import.md) | 3 | dropped: imported by hand 2026-12-15, no program support wanted |
 | S19 | [Export, import, verify](S19-export-import-verify.md) | 4 | planned |
 | S20 | [Parked](S20-parked.md) | 5 and 6 | parked |
@@ -111,7 +111,7 @@ each, each on its own shelf query, with the wanted shelf ordered by when it was 
 |---|---|---|
 | 0 | The spikes are written up and the open questions are closed | G8: **open.** S01.6 is answered and written up; S01.1 to S01.5 still owe theirs, and they can be written from the shipped code |
 | 1 | A review typed as a sentence is a saved entry on the potato, the app has updated itself and rolled back a failed update, and a nightly backup is in R2 | G5, G6 cleared, **G8 cleared 2026-11-22** ([review](../handoffs/2026-11-22-G8-phase-1-review.md)). The saved-entry condition is still unproven live: the operator's follow-up |
-| 2 | Four media coexist in one library, search works, the general chat works | G8: search (S16), the general chat (S16.4, S16.5) and the fourth medium (S17a, albums) are done; the phase review is pending. The operator's live check: a real album looked up on the potato |
+| 2 | Four media coexist in one library, search works, the general chat works | G8: search (S16), the general chat (S16.4, S16.5), S17a (albums, MusicBrainz) and S17b (games, web fallback) are done; the phase review is pending. The operator's live check: a real album looked up on the potato |
 | 3 | Ten real Fable screenshots have been imported as works (title, creator, rating, date) and read back correctly | **Met by hand, 2026-12-15:** the works were imported without a program feature, and screenshot import (S18) is dropped. G7 is not needed |
 | 4 | An export, a wipe and an import diff clean, and an R2 restore has really happened | G8 |
 
@@ -135,8 +135,8 @@ screens, deployed on the potato; the gate was demonstrated on a scratch copy, th
 the health check includes it. S14 is built and live: the host script and its three units run at 03:30 on the board,
 the receipts import, the REST routes and the Backups screen are deployed, and `sepia restore` passed the drill
 (a snapshot and its weekly in R2, a restore on a scratch copy that matched the live library, and the screen showing
-both). S15 is built (above). **S17a (albums) is built**, so albums, books, films and TV coexist in one library and
-Phase 2's exit is met pending the operator's G8 review; everything from S17b and S19 on is still plan, spec and
-mockup; S18 is dropped. The decisions backend, the two metadata providers, Polaris and R2 are reachable through the fakes in
+both). S15 is built (above). **S17a (albums) and S17b (games) are built**, so albums, games, books, films and TV
+coexist in one library and Phase 2's exit is met pending the operator's G8 review; everything from S17c and S19 on
+is still plan, spec and mockup; S18 is dropped. The decisions backend, the two metadata providers, Polaris and R2 are reachable through the fakes in
 `internal/world`; `sepia-dev` runs the real service against them, offline, with no keys, and now includes a fake
 Polaris so a web lookup works end to end there. The live calls against the real providers are the operator's.

@@ -270,6 +270,13 @@ func mediaLookup(ctx context.Context, raw json.RawMessage, tctx *tool.Context) (
 	query := providers.Query{Medium: args.Medium, Title: args.Title, Creator: args.Creator, Year: args.Year}
 	candidates, err := state.Agent.finder.Lookup(ctx, query)
 	if err != nil {
+		// A medium no metadata service covers (games, podcasts, theatre) is not an outage: when Polaris is set up
+		// the web fallback is its provider, so the lookup runs on its own instead of opening a failure card for
+		// an API that was never asked (docs/slices/S17-more-media.md, decided 2026-12-15). The answer's fields
+		// stay unverified until she accepts them, exactly as a lookup_web call's do.
+		if providers.Reason(err) == providers.ReasonUnsupported && state.Agent.finder.Web().Configured() && !state.webTried {
+			return state.webLookup(ctx, args)
+		}
 		return state.lookupFailed(ctx, args, err)
 	}
 	if len(candidates) == 0 {
@@ -365,6 +372,12 @@ func (s *RunState) lookupFailed(ctx context.Context, args lookupArgs, err error)
 		if s.Agent.finder == nil {
 			return failure("%s is not set up", service), nil
 		}
+		if providerErr != nil && providerErr.Provider == providers.ProviderPolaris && !providers.IsOff(providerErr) {
+			// The web was this work's only provider, so trying again means asking the web again rather than a
+			// metadata API that does not serve the medium. Off is not a state a retry can change, so it falls
+			// through to the failure below instead of opening the same card again.
+			return s.webLookup(ctx, args)
+		}
 		candidates, retryErr := s.Agent.finder.Lookup(ctx, providers.Query{
 			Medium: args.Medium, Title: args.Title, Creator: args.Creator, Year: args.Year,
 		})
@@ -409,6 +422,8 @@ func reasonSentence(reason string) string {
 		return "It sent something unreadable."
 	case providers.ReasonTooLarge:
 		return "It sent too much."
+	case providers.ReasonUnsupported:
+		return "No metadata service covers this kind of work yet."
 	default:
 		return "It is not answering."
 	}

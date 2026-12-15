@@ -14,7 +14,6 @@ a real slice.
 | **Per-category star ratings** | Decided against: one overall rating only | The operator changes her mind |
 | **A spend view** | Spend is recorded per call, not yet shown | The numbers are wanted |
 | **Offline reads of her data** (a cache of entries and covers) | The shell worker (issue 96) caches only the build's own files; her words, covers and media are never stored, and caching them needs its own decision and its own line in the privacy rules (`homelab/docs/project-start.md` 2.16) | A real need appears, and the interaction with `hello` version checks and the shell worker's cache is designed |
-| **A games vocabulary and bank** | Needs a game provider first | S17 picks games |
 
 When one wakes up it gets a numbered slice with the full plan structure, and the status table in
 [`README.md`](README.md) is updated in the same commit.
