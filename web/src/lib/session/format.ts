@@ -98,6 +98,8 @@ export function providerText(provider: string | undefined): string {
       return 'TMDB';
     case 'musicbrainz':
       return 'MusicBrainz';
+    case 'applepodcasts':
+      return 'Apple Podcasts';
     case 'polaris':
       return 'Polaris';
     // A work she wrote in herself, kept as a provider so the record can say where its facts came from.

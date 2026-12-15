@@ -49,6 +49,7 @@ describe('the card format', () => {
   it('names the provider, and never shows its id', () => {
     expect(providerText('openlibrary')).toBe('Open Library');
     expect(providerText('musicbrainz')).toBe('MusicBrainz');
+    expect(providerText('applepodcasts')).toBe('Apple Podcasts');
     expect(providerText('tmdb')).toBe('TMDB');
     expect(providerText('polaris')).toBe('Polaris');
     expect(providerText('manual')).toBe('Your own details');

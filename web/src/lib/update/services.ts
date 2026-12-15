@@ -24,6 +24,7 @@ const LABELS: Record<ServiceName, string> = {
   tmdb: 'TMDB',
   open_library: 'Open Library',
   musicbrainz: 'MusicBrainz',
+  applepodcasts: 'Apple Podcasts',
   polaris: 'Polaris',
   database: 'Database',
   r2: 'Backups',
@@ -37,6 +38,7 @@ const COST: Record<ServiceName, string> = {
   tmdb: 'Films and TV are found by hand. Nothing already saved is affected.',
   open_library: 'Books are found by hand. Nothing already saved is affected.',
   musicbrainz: 'Albums are found by hand. Nothing already saved is affected.',
+  applepodcasts: 'Podcasts are found by hand. Nothing already saved is affected.',
   polaris:
     'Web lookups are off. Everything else still works, and anything the APIs miss is logged by hand.',
   database: 'Sepia cannot read or save anything. This is the one that has to work.',

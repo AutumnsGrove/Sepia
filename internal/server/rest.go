@@ -764,6 +764,7 @@ func (s *Server) serveServices(w http.ResponseWriter, r *http.Request) {
 		{"name": "tmdb", "state": state(s.cfg.TMDBKey != ""), "detail": "Films and TV"},
 		{"name": "open_library", "state": "ok", "detail": "Books"},
 		{"name": "musicbrainz", "state": "ok", "detail": "Albums"},
+		{"name": "applepodcasts", "state": "ok", "detail": "Podcasts"},
 		{"name": "polaris", "state": state(s.cfg.PolarisURL != ""), "detail": "Web lookups"},
 		{"name": "database", "state": state(s.engine != nil), "detail": "Your entries and drafts"},
 		s.backupsService(r.Context()),
