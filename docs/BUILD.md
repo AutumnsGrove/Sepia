@@ -107,6 +107,16 @@ All of `PLAN.md` section 2 is settled. The ones builders most often want to reop
   master at 512 and keep the grid: `web/static/app-icon.svg`, and `manifest.test.ts` fails below 512.
 - **An XML comment cannot contain `--`.** CoreSVG refuses the whole file and says only "Cannot extract image from
   file", so name tokens in words rather than by `--name` inside an SVG comment.
+- **A SvelteKit 3 service worker is not `$service-worker`.** That module is removed: the worker imports
+  `immutable`, `assets` and `prerendered` from `$app/manifest` and the build's `version` from `$app/env`. The
+  fallback shell `index.html` is in none of those lists, so it is precached under its own URL (`/`). The worker
+  builds as its own TypeScript project (`web/src/service-worker/tsconfig.json`, extending
+  `$app/tsconfig/service-worker`) and the app's tsconfig excludes it, so `pnpm run check` typechecks it with a
+  second `tsc` call. Its cache lookup needs `{ ignoreVary: true }`: the server sets `Vary: Accept-Encoding` on
+  every static reply, and a string-keyed `cache.match('/')` has no headers to compare, so the match would miss.
+- **A cache-first shell only shows a release after the worker changes.** The new worker installs, claims the
+  page and deletes the old cache, and the page reloads once on `controllerchange` (never on the first install),
+  because the reload from `hello` is served the previous build's shell by the worker already in charge.
 
 ## 4. Repository layout and the dependency rule
 

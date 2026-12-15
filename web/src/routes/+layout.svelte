@@ -5,6 +5,7 @@
   import NavBar from '../lib/components/NavBar.svelte';
   import { showsNav } from '../lib/nav/places';
   import { draftsOf } from '../lib/state/lists';
+  import { reloadOnNewWorker } from '../lib/pwa/update';
 
   let { children } = $props();
 
@@ -35,6 +36,15 @@
     void page.url.pathname;
     void refresh();
   });
+
+  // A release installs a new shell worker; when it takes control, reload once so the new shell paints rather
+  // than the previous build's cache. The worker registration itself is SvelteKit's and lives in the shell.
+  reloadOnNewWorker(
+    typeof navigator !== 'undefined' && 'serviceWorker' in navigator
+      ? navigator.serviceWorker
+      : null,
+    () => window.location.reload(),
+  );
 </script>
 
 <div class="app" class:withnav={shown}>

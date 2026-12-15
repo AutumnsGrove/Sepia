@@ -61,8 +61,9 @@ None.
 
 ## Open questions
 
-- Whether a minimal service worker is wanted for an installable shell (proposed: no, until a real need appears,
-  because caching interacts badly with updates).
+- Whether a minimal service worker is wanted for an installable shell — answered by issue 96 (2026-12-15):
+  yes, a shell cache only (the build's own files, served cache-first, never her data); offline reads of data stay
+  parked in S20.
 
 ## Done when
 

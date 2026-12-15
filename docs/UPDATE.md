@@ -125,6 +125,11 @@ browser:
   proceed without a snapshot and says so in the journal; every update after it is required to have one.
 - **The new server may carry a new embedded frontend.** `hello` includes the server's version, and a client
   that sees a different one than it was loaded with reloads itself, so an old UI never talks to a new server.
+- **The shell is a cache, and the worker is what makes a release land in it.** The service worker precaches the
+  build's own files and serves the shell cache-first, so a Home Screen launch paints without a round trip. Each
+  build's worker is named for the build's version: on a release the new worker installs, claims the page and
+  deletes the old cache, and the page reloads once when the worker changes, so the reload from `hello` cannot
+  leave an installed app painting the previous build (issue 96).
 - **"Rollback also failed" cannot always be shown,** because if no version is running there is no app to
   draw the message. The panel covers the case where the app is up and the watcher says so; otherwise the
   fix is on the potato (`journalctl -u sepia-update.service`).
