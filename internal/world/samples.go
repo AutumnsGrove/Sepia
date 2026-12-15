@@ -49,6 +49,28 @@ func SampleTMDB() map[string][]byte {
 	}
 }
 
+// SampleMusicBrainz is the same invented library on MusicBrainz's shape: one album as a release group, with its
+// releases. The ids are invented UUIDs in the shape MusicBrainz uses.
+func SampleMusicBrainz() map[string][]byte {
+	return map[string][]byte{
+		"/ws/2/release-group": []byte(`{"count": 2, "offset": 0, "release-groups": [
+	  {"id": "11111111-2222-3333-4444-555555555555", "title": "Night Signal", "primary-type": "Album",
+	   "first-release-date": "2025-03-14", "score": 100,
+	   "artist-credit": [{"name": "Loam", "joinphrase": "", "artist": {"id": "a1", "name": "Loam"}}]},
+	  {"id": "11111111-2222-3333-4444-666666666666", "title": "Night Signal Live", "primary-type": "Album",
+	   "first-release-date": "2026-01-09", "score": 64,
+	   "artist-credit": [{"name": "Loam", "joinphrase": "", "artist": {"id": "a1", "name": "Loam"}}]}
+	]}`),
+		"/ws/2/release-group/11111111-2222-3333-4444-555555555555": []byte(`{
+	  "id": "11111111-2222-3333-4444-555555555555", "title": "Night Signal",
+	  "primary-type": "Album", "first-release-date": "2025-03-14",
+	  "artist-credit": [{"name": "Loam", "joinphrase": "", "artist": {"id": "a1", "name": "Loam"}}],
+	  "releases": [
+	    {"id": "r2", "title": "Night Signal", "status": "Official", "date": "2025-03-14", "country": "GB"}
+	  ]}`),
+	}
+}
+
 // SamplePoster is a small, valid image for the invented posters the fixtures name. The fixtures say JPEG because
 // the real ones do; the bytes are PNG and the content type says so, because the cover rule trusts the header and
 // never the file name.
@@ -75,6 +97,8 @@ func (s *Server) LoadCovers() {
 		"/t/p/w92/lantern.jpg", "/t/p/w342/lantern.jpg",
 		"/t/p/w92/quarry.jpg", "/t/p/w342/quarry.jpg",
 		"/covers/b/id/123-L.jpg", "/covers/b/id/123-M.jpg",
+		"/covers/release-group/11111111-2222-3333-4444-555555555555/front-250",
+		"/covers/release-group/11111111-2222-3333-4444-555555555555/front-500",
 	} {
 		s.SetBodyType(path, "image/png", poster)
 	}

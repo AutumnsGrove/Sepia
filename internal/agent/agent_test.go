@@ -63,6 +63,16 @@ const (
 	  "credits": {"cast": [{"name": "Ruth Okafor"}], "crew": []},
 	  "external_ids": {"imdb_id": "tt0000202", "tvdb_id": 500202}}`
 	tmdbConfig = `{"images": {"secure_base_url": "https://img.example/t/p/", "poster_sizes": ["w92", "w342", "original"]}}`
+
+	mbSearch = `{"count": 1, "offset": 0, "release-groups": [
+	  {"id": "11111111-2222-3333-4444-555555555555", "title": "Night Signal", "primary-type": "Album",
+	   "first-release-date": "2025-03-14", "score": 100,
+	   "artist-credit": [{"name": "Loam", "joinphrase": "", "artist": {"id": "a1", "name": "Loam"}}]}
+	]}`
+	mbGroup = `{"id": "11111111-2222-3333-4444-555555555555", "title": "Night Signal",
+	  "primary-type": "Album", "first-release-date": "2025-03-14",
+	  "artist-credit": [{"name": "Loam", "joinphrase": "", "artist": {"id": "a1", "name": "Loam"}}],
+	  "releases": [{"id": "r2", "title": "Night Signal", "status": "Official", "date": "2025-03-14", "country": "GB"}]}`
 )
 
 type rig struct {
@@ -72,6 +82,7 @@ type rig struct {
 	chat      *world.ChatServer
 	tmdb      *world.Server
 	ol        *world.Server
+	mb        *world.Server
 	web       *world.Polaris
 	webSrv    *httptest.Server
 	fake      *world.Decisions
@@ -144,6 +155,12 @@ func newRig(t *testing.T, opts rigOptions) *rig {
 	ol.SetBody("/authors/OL9A.json", []byte(olAuthor))
 	ol.LoadCovers()
 
+	mb := world.Start("musicbrainz", clock)
+	t.Cleanup(mb.Close)
+	mb.SetBody("/ws/2/release-group", []byte(mbSearch))
+	mb.SetBody("/ws/2/release-group/11111111-2222-3333-4444-555555555555", []byte(mbGroup))
+	mb.LoadCovers()
+
 	// Polaris is a fake in this process, on its own listener, with one invented record. A test that wants the "not
 	// set up" state asks for it.
 	web := world.NewPolaris(clock)
@@ -163,7 +180,8 @@ func newRig(t *testing.T, opts rigOptions) *rig {
 	finder := providers.NewFinder(providers.Config{
 		TMDBKey: "test-key", TMDBBaseURL: tmdb.URL(), TMDBCoverBase: tmdb.URL() + "/t/p/w92",
 		OpenLibraryBaseURL: ol.URL(), OpenLibraryCoverBase: ol.URL() + "/covers",
-		TMDBCallInterval: -1, OpenLibraryCallInterval: -1,
+		MusicBrainzBaseURL: mb.URL(), MusicBrainzCoverBase: mb.URL() + "/covers",
+		TMDBCallInterval: -1, OpenLibraryCallInterval: -1, MusicBrainzCallInterval: -1,
 		DataDir: dataDir, Clock: clock,
 		PolarisURL:           webConfig.PolarisURL,
 		WebCoverAllowPrivate: webConfig.WebCoverAllowPrivate,
@@ -207,7 +225,7 @@ func newRig(t *testing.T, opts rigOptions) *rig {
 		t.Fatalf("agent.New: %v", err)
 	}
 	return &rig{
-		agent: a, store: db, session: engine, chat: chat, tmdb: tmdb, ol: ol,
+		agent: a, store: db, session: engine, chat: chat, tmdb: tmdb, ol: ol, mb: mb,
 		web: web, webSrv: webSrv,
 		fake: fake, decisions: pre, finder: finder, responder: responder, clock: clock, dataDir: dataDir,
 	}

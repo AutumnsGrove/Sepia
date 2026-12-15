@@ -54,7 +54,47 @@ An open-question batch with the operator per medium, and **G4** for any new thre
 
 ## Open questions
 
-- Which medium first, and which provider (the operator decides).
+- Which medium comes after albums, and its provider (the operator decides).
+
+## Decisions (2026-12-15, Autumn, before S17a started)
+
+1. **Albums first, through MusicBrainz.** No key, no OAuth: a meaningful `User-Agent` (Sepia already sends one)
+   and at most one request a second. Covers come from the Cover Art Archive, which is on
+   `coverartarchive.org` and redirects to `archive.org`; both are on the redirect allow-list, and the cover
+   base is added to the configured cover origins. The first sub-slice is **S17a**.
+2. **What counts as one work: the release group.** An album, EP or single is one release group; a remaster, a
+   deluxe edition, a regional pressing or a reissue is the same work with a different release. The release
+   group's first release year is the work's year; `details_json` stores the primary and secondary types, the
+   first release date, and the earliest official release's title, status, date and country with the release
+   count (labels and track counts would need a second per-release request, so they are not fetched). Written
+   into [`../../PLAN.md`](../../PLAN.md) 7.
+3. **One medium, end to end**, in this round: provider, bank, card facts, world fake, corpus, mockup check and
+   docs. The fourth-medium gate closes when S17a ships.
+4. **Season-level TV stays parked** ([`S20-parked.md`](S20-parked.md)); series is still the work.
+5. **The card needs no new shape for an album.** The artist is the creator with role `artist`, and the cover is
+   square (S17 checklist 5). Any medium-specific facts that are not on the card today stay in `details_json`
+   rather than adding a new card layout in this slice.
+6. **MusicBrainz joins the Services screen** (asked 2026-12-15): `musicbrainz` is added to `ServiceStatus` in
+   `api/openapi.yaml` and the contract is regenerated, so the screen lists it as Ready like Open Library.
+7. **The album bank ships as drafted** (asked 2026-12-15): four categories of its own plus the shared `feel`
+   and `content_warnings`, and four questions. The operator can still cut it in `config/questions/albums.yaml`.
+
+**S17a is built (2026-12-15).** The client, the world fake, `sepia-dev` wiring, the bank, the square album cover
+and the four album corpus cases are in; the operator's live check is a real album looked up and its cover stored
+on the potato.
+
+## S17a: Albums (MusicBrainz)
+
+- `internal/providers/musicbrainz.go`: search release groups, fetch one release group with its artist credit
+  and its releases, build the cover URL (`.front-500` on the Cover Art Archive). Rate-limited at 1 req/s, the
+  cover archive download goes through the existing cover client and its allow-list.
+- MusicBrainz answers `503` with no `Retry-After` when a client outpaces it, so a `503` with a `Retry-After`
+  header is read as `rate_limited`, not as `unavailable`.
+- `config/questions/albums.yaml`: its own categories (production, lyrics and writing, songs) plus the shared
+  `feel` and `content_warnings`, and a few single questions. Drafted for the operator to cut.
+- The world fake: `SampleMusicBrainz` fixtures of invented albums, a `musicbrainz` fake in the agent rig and
+  `sepia-dev`, the lookup fault wired.
+- The corpus gains an `album` group; the existing counts are updated in the same commit.
 
 ## Done when
 

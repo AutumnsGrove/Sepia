@@ -1904,3 +1904,70 @@ func TestRememberedAnswerFindsTheMediumThroughThePipeline(t *testing.T) {
 	}
 	t.Fatalf("her answer never reached the card: %+v", answers)
 }
+
+// --- the album flow --------------------------------------------------------------------------------------
+
+// An album is a medium the metadata services serve now: the lookup reaches MusicBrainz, the card names the
+// artist, the work is verified, the source is stored and the cover is kept.
+func TestPipelineAlbumFlow(t *testing.T) {
+	script := []world.ChatTurn{
+		{ToolCalls: []world.ChatToolCall{toolCall("c1", "media_lookup", `{"title":"Night Signal","medium":"album","creator":"Loam"}`)}},
+		{ToolCalls: []world.ChatToolCall{toolCall("c2", "merge_candidates", `{"candidate_id":"musicbrainz|11111111-2222-3333-4444-555555555555"}`)}},
+		{ToolCalls: []world.ChatToolCall{toolCall("c3", "save_entry", `{"body_quotes":["it sags in the middle but the closer is perfect"],"verdict_quote":"the closer is perfect"}`)}},
+		{Text: "Ready."},
+	}
+	r := newRig(t, rigOptions{script: script})
+	r.fake.Set("intent", map[string]float64{"log_review": 0.94, "chitchat": 0.02})
+	r.fake.Set("medium", map[string]float64{"album": 0.90, "film": 0.03, "unknown": 0.02})
+	r.fake.Set("format", map[string]float64{"not_stated": 0.85, "streaming": 0.08})
+	r.fake.Set("revisit", map[string]float64{"no": 0.92, "yes": 0.04})
+	r.fake.Set("mentions_sound", map[string]float64{"yes": 0.88, "no": 0.12})
+	r.fake.Set("mentions_pacing", map[string]float64{"yes": 0.84, "no": 0.16})
+	r.fake.Set("extract_fidelity", map[string]float64{"faithful": 0.92, "drops_opinion": 0.05})
+	r.responder.script("choose_candidate", "musicbrainz|11111111-2222-3333-4444-555555555555")
+
+	ctx := context.Background()
+	sess, _ := r.session.CreateEntry(ctx)
+	text := "finished the album night signal by loam last night, 4.5/5. it sags in the middle but the closer is perfect"
+	out, err := r.agent.HandleMessage(ctx, TurnInput{SessionID: sess.ID, Text: text, ClientMsgID: "m1"})
+	if err != nil {
+		t.Fatalf("HandleMessage: %v", err)
+	}
+	if out.Draft == nil {
+		t.Fatal("no card")
+	}
+	entry := out.Draft.Entry
+	if entry.Rating != 18 || entry.FinishedOn != "2026-11-01" {
+		t.Errorf("card = %+v, want 4.5 stars and last night", entry)
+	}
+	if entry.Body != "it sags in the middle but the closer is perfect" || entry.Verdict != "the closer is perfect" {
+		t.Errorf("body = %q, verdict = %q", entry.Body, entry.Verdict)
+	}
+	work, err := r.store.Work(ctx, entry.WorkID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if work.Medium != "album" || work.Title != "Night Signal" || work.Year != 2025 || !work.Verified {
+		t.Errorf("work = %+v", work)
+	}
+	if len(work.Creators) != 1 || work.Creators[0].Role != "artist" || work.Creators[0].Name != "Loam" {
+		t.Errorf("creators = %+v", work.Creators)
+	}
+	if work.CoverPath == "" {
+		t.Error("the album kept no cover: the world does not serve its Cover Art Archive path")
+	}
+	// The album's own bank answers this medium, and its tabs are the album's.
+	bank, ok := r.agent.banks.Bank("album")
+	if !ok {
+		t.Fatal("no bank for albums")
+	}
+	for _, name := range []string{"songs", "lyrics", "production", "performance", "feel", "content_warnings"} {
+		if _, ok := bank.Category(name); !ok {
+			t.Errorf("the album bank has no %s category", name)
+		}
+	}
+	sources, err := r.store.Sources(ctx, entry.WorkID)
+	if err != nil || len(sources) != 1 || sources[0].Provider != providers.ProviderMusicBrainz {
+		t.Errorf("sources = %+v, %v", sources, err)
+	}
+}

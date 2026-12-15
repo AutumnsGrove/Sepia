@@ -1,5 +1,11 @@
 # S18. Screenshot import
 
+**Dropped 2026-12-15 (Autumn).** The Fable library was brought in by hand, and Sepia will not get a screenshot
+import: the works are already in the library and the operator does not want the feature in the program. Nothing
+was built from this plan and G7 is not needed. The upload route and the `media` table exist from earlier slices and
+stay as they are; this file is kept only as the record of what was decided. Phase 3's gate in
+[`README.md`](README.md) now says the import happened manually.
+
 ## Purpose
 
 Bring the Fable library in, as far as it can be brought. Fable has no export, and a written review is not viewable

@@ -98,7 +98,7 @@ in the commit that introduces it, with its outcome above the limit.
 | Candidates per lookup | 5 | Truncated, the best first |
 | Provider response body | 2 MiB | Aborted; counts as a sad-route failure |
 | Provider call deadline | 10 s | Typed timeout; the agent shows lookup_failed and logging carries on |
-| Provider pacing | TMDB 10 calls a second, Open Library 1 | Calls wait; a 429 waits for Retry-After, or backs off by default when it has none |
+| Provider pacing | TMDB 10 calls a second, Open Library 1, MusicBrainz 1 | Calls wait; a 429 waits for Retry-After, or backs off by default when it has none; a 503 with no header from MusicBrainz is read as its rate limit |
 | Provider lookup cache | 128 entries, 5 minutes | A stale answer is served for at most 5 minutes; a restart clears it. A fetch is not cached: its document is too big to hold 128 of |
 | Title from a provider | 300 characters, control and bidi characters removed | Cut at a rune boundary before it is shown or merged |
 | Cover freshness | 180 days (TMDB's cache cap is 6 months) | Re-fetched when it is next read; no background job |

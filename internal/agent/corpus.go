@@ -23,7 +23,7 @@ const MaxCorpusBytes = 1 << 20
 // Case is one invented message and the outcome the pipeline must produce.
 type Case struct {
 	ID      string `json:"id"`
-	Group   string `json:"group"` // book, film_tv or cross
+	Group   string `json:"group"` // book, film_tv, album or cross
 	Message string `json:"message"`
 	Medium  string `json:"medium"`
 	// Provider and ProviderID name the work the scripted model picks. Empty means the case builds no card.
@@ -155,7 +155,7 @@ func ParseCorpus(body []byte) ([]Case, error) {
 			return nil, fmt.Errorf("corpus: %s has no message", c.ID)
 		}
 		switch c.Group {
-		case "book", "film_tv", "cross":
+		case "book", "film_tv", "album", "cross":
 		default:
 			return nil, fmt.Errorf("corpus: %s has unknown group %q", c.ID, c.Group)
 		}

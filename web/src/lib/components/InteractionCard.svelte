@@ -46,6 +46,10 @@
     plot: 'Plot',
     setting: 'Setting',
     writing: 'Writing',
+    songs: 'Songs',
+    lyrics: 'Lyrics',
+    production: 'Production',
+    performance: 'Voice',
     feel: 'Feel',
     content_warnings: 'Warnings',
   };
@@ -222,7 +226,12 @@
           {disabled}
           onclick={() => onanswer({ value: candidate.id })}
         >
-          <Cover title={candidate.title} url={candidate.thumb_url ?? null} size="sm" />
+          <Cover
+            title={candidate.title}
+            url={candidate.thumb_url ?? null}
+            medium={candidate.medium}
+            size="sm"
+          />
           <span class="body">
             <span class="tt">{candidate.title}</span>
             <span class="mm">

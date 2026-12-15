@@ -96,6 +96,8 @@ export function providerText(provider: string | undefined): string {
       return 'Open Library';
     case 'tmdb':
       return 'TMDB';
+    case 'musicbrainz':
+      return 'MusicBrainz';
     case 'polaris':
       return 'Polaris';
     // A work she wrote in herself, kept as a provider so the record can say where its facts came from.

@@ -35,6 +35,7 @@ func TestPluralAndProviderWords(t *testing.T) {
 		plural(2, "quote", "quotes"):   "2 quotes",
 		plural(1, "match", "matches"):  "1 match",
 		providerLabel("openlibrary"):   "Open Library",
+		providerLabel("musicbrainz"):   "MusicBrainz",
 		providerLabel("tmdb"):          "TMDB",
 		providerLabel("something-new"): "something-new",
 	}
