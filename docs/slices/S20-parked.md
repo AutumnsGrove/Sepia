@@ -6,7 +6,7 @@ a real slice.
 
 | Idea | Why it waits | Wakes up when |
 |---|---|---|
-| **Photos on a review** (a ticket, a bookshelf) | Not needed for v1; the `media` table already exists, so adding them is not a migration | S18 has shipped and the operator asks |
+| **Photos on a review** (a ticket, a bookshelf) | Not needed for v1; the `media` table already exists, so adding them is not a migration | She asks (S18 is dropped) |
 | **Season-level TV reviews** | Series-level is enough; the schema already carries `season` | A show where a season matters, and the operator asks |
 | **Voice input** | Typing first; browser dictation may already work in the text box | The operator finds typing the bottleneck |
 | **Spoiler handling** | Not in v1; no field, no decision check | It starts to matter when sharing is possible |

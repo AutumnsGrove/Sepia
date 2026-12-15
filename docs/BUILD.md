@@ -4,7 +4,7 @@ Read this **after** `CLAUDE.md` and **before** writing any code. It is the stand
 building Sepia, written the way Ivy's chunk briefs are: the invariants that must hold, the decisions
 already made, the traps earlier work found, and the points where you must stop and hand the work back.
 **Most of it is built.** S00 and S02 to S16, plus S21 and S22, are shipped, and S13 and S14 are live on the
-potato; S17 onward is plan. This file exists so that any agent, starting cold, can pick up a slice and
+potato; S18 is dropped (imported by hand) and S17a (albums) is in progress. This file exists so that any agent, starting cold, can pick up a slice and
 finish it without asking what the project is.
 
 If this file and another doc disagree, stop (trigger T11) and ask. `PLAN.md` is the source of truth for
@@ -196,7 +196,7 @@ resume. The operator answers; nothing past the gate proceeds until she does.
 | G4 | S08: **before tuning any threshold** | The fixture corpus, the odds table from a real run, the proposed thresholds, and the labelling you need from the operator |
 | G5 | S13: **before the first production deploy** | An update and a deliberately failed update with rollback, demonstrated on a scratch container; the secrets plan |
 | G6 | S14: **before the first real review is stored on the potato** | A backup that reached R2, a restore tested on a scratch copy, and the receipts screen working |
-| G7 | S18: before any image is sent to a model | What leaves the device, the size and count limits, the stored copy, and the operator's yes |
+| G7 | ~~S18~~ dropped 2026-12-15: no screenshot import; the Fable works were imported by hand | nothing |
 | G8 | End of each phase | The whole phase, for a review, with the live checks listed as the operator's |
 
 **Triggers: stop and hand back if any of these is true.**

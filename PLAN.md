@@ -424,6 +424,10 @@ Field-level merge rules:
   There is no parent "series" work in v1.
 - **Film and TV.** TMDB's movie and TV ids are distinct, a miniseries is TV, and a remake or adaptation is
   its own work. TV is series-level in v1 (see [§2](#2-decisions-already-made)).
+- **Albums.** A work is the MusicBrainz *release group*: an album, EP or single is one work, and a remaster, a
+  deluxe edition, a regional pressing or a reissue is the same work with a different release (decided
+  2026-12-15). The artist is the creator with role `artist`; the year is the release group's first release
+  year; the chosen release's facts (label, date, track count, format) live in `details_json`.
 
 A merge never deletes a snapshot. `work_sources` is the audit trail, and re-merging is a command, not a
 migration.
@@ -462,7 +466,7 @@ and the standing rules are in [`docs/BUILD.md`](docs/BUILD.md).
 | 0 Prove the loop | S00 walking skeleton, S01 spikes |
 | 1 One entry, two sources, end to end | S02 contract, S03 domain core, S04 data layer, S05 banks and decisions, S06 providers, S07 session engine, S08 agent pipeline, S09 server, S10 frontend foundation, S11 logging UI, S12 reading UI, S13 deploy and update, S14 backups |
 | 2 Every medium, one library | S15 web fallback, S16 search and chat, S17 more media |
-| 3 Import from screenshots | S18 |
+| 3 Import from screenshots | S18, dropped 2026-12-15: the works were imported by hand |
 | 4 Trust it with the data | S19 |
 | 5, 6 Comfort, publication | S20 parked |
 
@@ -525,6 +529,9 @@ nightly backup has run and appeared in R2.
 **Done when:** reviews of four different media coexist in one library and the filters work on a phone.
 
 ### Phase 3: Import from screenshots
+
+**Dropped 2026-12-15 (Autumn).** The works were brought in by hand and she does not want screenshot import in
+the program; the section below is kept as the record of what was planned. G7 is not needed.
 
 - Attach images in the chat: an upload to the session (`POST /api/sessions/{id}/media`), stored under
   `data/media/`, with a `media` row per image.

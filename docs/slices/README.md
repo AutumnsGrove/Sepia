@@ -3,8 +3,8 @@
 Sepia is built as **vertical slices**, one plan file each, so any agent can pick one up cold, build it test
 first, and leave the app working and releasable. Standing rules, invariants, gates and the definition of done
 are in [`../BUILD.md`](../BUILD.md). **Read it first**, then [`../STANDARDS.md`](../STANDARDS.md). The status column
-is the truth: S00 and S02 to S16 are built, plus S21 and S22; S13 and S14 are live on the potato, and S17 onward
-is plan.
+is the truth: S00 and S02 to S16 are built, plus S21 and S22; S13 and S14 are live on the potato, S18 is dropped
+(imported by hand), S17a (albums) is in progress, and the rest is plan.
 
 ## How to read a slice plan
 
@@ -34,10 +34,10 @@ S00 walking skeleton ─┬─► S01 spikes (operator keys, gates G1 G2) ──
                                            └─► S06 providers ───────────────────────┘
 S09 + S12 ─► S13 deploy and update ─► S14 backups ─► [Phase 1 gate G6, live on the potato]
 Phase 2:  S15 web fallback (done) ─┐
-          S16 search and chat ├─► S17 more media (repeatable)
+          S16 search and chat ├─► S17 more media (repeatable; S17a albums in progress)
           S21 wishlist and didn't finish (needs only S04, S09, S12, all built)
           S22 the Library's three shelves (done; the design for #31 is in the mockups)
-Phase 3:  S18 screenshot import
+Phase 3:  dropped: the Fable works were brought in by hand on 2026-12-15
 Phase 4:  S19 export, import, verify
 Later:    S20 parked
 ```
@@ -75,8 +75,8 @@ S09 needs S02, S07 and S08. S13 needs a working app (S09 and S12).
 | S14 | [Backups](S14-backups.md) | 1 | done |
 | S15 | [Web fallback](S15-web-fallback.md) | 2 | done |
 | S16 | [Library search and chat](S16-search-and-chat.md) | 2 | done: search (S16.1, S16.2, S16.3, S16.6) and the general chat (S16.4, S16.5) |
-| S17 | [More media](S17-more-media.md) | 2 | planned (template) |
-| S18 | [Screenshot import](S18-screenshot-import.md) | 3 | planned |
+| S17 | [More media](S17-more-media.md) | 2 | in progress: S17a albums through MusicBrainz (decisions 2026-12-15) |
+| S18 | [Screenshot import](S18-screenshot-import.md) | 3 | dropped: imported by hand 2026-12-15, no program support wanted |
 | S19 | [Export, import, verify](S19-export-import-verify.md) | 4 | planned |
 | S20 | [Parked](S20-parked.md) | 5 and 6 | parked |
 | S21 | [Wishlist and didn't finish](S21-wishlist-and-unfinished.md) | 2 | done |
@@ -112,7 +112,7 @@ each, each on its own shelf query, with the wanted shelf ordered by when it was 
 | 0 | The spikes are written up and the open questions are closed | G8: **open.** S01.6 is answered and written up; S01.1 to S01.5 still owe theirs, and they can be written from the shipped code |
 | 1 | A review typed as a sentence is a saved entry on the potato, the app has updated itself and rolled back a failed update, and a nightly backup is in R2 | G5, G6 cleared, **G8 cleared 2026-11-22** ([review](../handoffs/2026-11-22-G8-phase-1-review.md)). The saved-entry condition is still unproven live: the operator's follow-up |
 | 2 | Four media coexist in one library, search works, the general chat works | G8: search (S16) and the general chat (S16.4, S16.5) are done; four media is S17 |
-| 3 | Ten real Fable screenshots have been imported as works (title, creator, rating, date) and read back correctly | G7, G8 |
+| 3 | Ten real Fable screenshots have been imported as works (title, creator, rating, date) and read back correctly | **Met by hand, 2026-12-15:** the works were imported without a program feature, and screenshot import (S18) is dropped. G7 is not needed |
 | 4 | An export, a wipe and an import diff clean, and an R2 restore has really happened | G8 |
 
 ## What is real and what is mocked today
@@ -135,7 +135,7 @@ screens, deployed on the potato; the gate was demonstrated on a scratch copy, th
 the health check includes it. S14 is built and live: the host script and its three units run at 03:30 on the board,
 the receipts import, the REST routes and the Backups screen are deployed, and `sepia restore` passed the drill
 (a snapshot and its weekly in R2, a restore on a scratch copy that matched the live library, and the screen showing
-both). S15 is built (above). Phase 2 now needs only S17 to close its gate. Everything from S17 on is still plan, spec
-and mockup. The decisions backend, the two metadata providers, Polaris and R2 are reachable through the fakes in
+both). S15 is built (above). Phase 2 now needs only S17 to close its gate, and S17a (albums) is in progress.
+Everything from S17b and S19 on is still plan, spec and mockup; S18 is dropped. The decisions backend, the two metadata providers, Polaris and R2 are reachable through the fakes in
 `internal/world`; `sepia-dev` runs the real service against them, offline, with no keys, and now includes a fake
 Polaris so a web lookup works end to end there. The live calls against the real providers are the operator's.
