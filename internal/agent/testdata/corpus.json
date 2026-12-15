@@ -2451,5 +2451,69 @@
     },
     "hostile": false,
     "awkward": "no provider, web fallback"
+  },
+  {
+    "id": "podcast-clean-4-5",
+    "group": "podcast",
+    "message": "finished the podcast night signal last night, 4.5/5, the host asks great questions but the episodes drag a bit",
+    "medium": "podcast",
+    "provider": "applepodcasts",
+    "provider_id": "900000001",
+    "title": "Night Signal",
+    "preread": {
+      "intent": {
+        "log_review": 0.93,
+        "chitchat": 0.02
+      },
+      "medium": {
+        "podcast": 0.9,
+        "film": 0.03,
+        "unknown": 0.02
+      },
+      "format": {
+        "not_stated": 0.88,
+        "streaming": 0.05
+      },
+      "revisit": {
+        "no": 0.92,
+        "yes": 0.04
+      },
+      "mentions_pacing": {
+        "yes": 0.86,
+        "no": 0.14
+      },
+      "mentions_writing": {
+        "yes": 0.82,
+        "no": 0.18
+      },
+      "extract_fidelity": {
+        "faithful": 0.92,
+        "drops_opinion": 0.05
+      }
+    },
+    "tools": [
+      "media_lookup",
+      "merge_candidates",
+      "save_entry"
+    ],
+    "body_quote": "the host asks great questions but the episodes drag a bit",
+    "verdict_quote": "the host asks great questions",
+    "expected": {
+      "intent": "log_review",
+      "medium": "podcast",
+      "rating": 18,
+      "date": "2026-11-01",
+      "format": "",
+      "body": "the host asks great questions but the episodes drag a bit",
+      "verdict": "the host asks great questions",
+      "work_title": "Night Signal",
+      "ambiguous": [],
+      "manual_work": false,
+      "no_card": false,
+      "notice": "",
+      "revises": false
+    },
+    "hostile": false,
+    "awkward": ""
   }
 ]

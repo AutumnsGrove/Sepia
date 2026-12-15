@@ -411,7 +411,32 @@ func (f *Finder) coverOriginAllowed(parsed *url.URL) bool {
 			return true
 		}
 	}
+	// Apple's artwork CDN answers on a node per host (is1-ssl, is2-ssl...), which no fixed base can name. The
+	// host shape is a public Apple CDN, over https only, and it is the same rule the redirect policy allows.
+	if parsed.Scheme == "https" && isAppleArtworkHost(parsed.Hostname()) &&
+		(parsed.Port() == "" || parsed.Port() == "443") {
+		return true
+	}
 	return false
+}
+
+// isAppleArtworkHost reports whether host is one of Apple's artwork CDN nodes (is1-ssl.mzstatic.com and its
+// siblings). It is a shape, not a suffix match on the whole internet: the node prefix is "is" and digits.
+func isAppleArtworkHost(host string) bool {
+	const prefix, suffix = "is", "-ssl.mzstatic.com"
+	if !strings.HasPrefix(host, prefix) || !strings.HasSuffix(host, suffix) {
+		return false
+	}
+	node := strings.TrimSuffix(strings.TrimPrefix(host, prefix), suffix)
+	if node == "" {
+		return false
+	}
+	for _, r := range node {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 // originOf is the scheme, host and port of a URL, lower-cased so a host's case cannot matter.

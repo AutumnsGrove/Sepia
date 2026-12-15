@@ -29,9 +29,10 @@ import (
 
 // The provider names stored on a source. They are the ids the merge and the audit trail use, so they never change.
 const (
-	ProviderTMDB        = "tmdb"
-	ProviderOpenLibrary = "openlibrary"
-	ProviderMusicBrainz = "musicbrainz"
+	ProviderTMDB          = "tmdb"
+	ProviderOpenLibrary   = "openlibrary"
+	ProviderMusicBrainz   = "musicbrainz"
+	ProviderApplePodcasts = "applepodcasts"
 )
 
 // MaxCandidates is the cap from docs/STANDARDS.md: a lookup returns at best first, and never more than five.
@@ -214,6 +215,11 @@ type Config struct {
 	MusicBrainzBaseURL string
 	// MusicBrainzCoverBase defaults to the Cover Art Archive root, which redirects to archive.org for an image.
 	MusicBrainzCoverBase string
+	// ApplePodcastsBaseURL defaults to the iTunes Search API root. It needs no key.
+	ApplePodcastsBaseURL string
+	// ApplePodcastsArtworkBase is the artwork CDN origin the config names. Apple's answers name a host like
+	// is1-ssl.mzstatic.com and the node may vary, so the CDN's own host shape is allowed beside this base.
+	ApplePodcastsArtworkBase string
 	// HTTPClient is the client every call uses. Nil gets a 10 s client.
 	HTTPClient HTTPDoer
 	// Clock drives the cache TTL and the cover-age rule.
@@ -224,11 +230,12 @@ type Config struct {
 	DataDir string
 	// UserAgent identifies Sepia to Open Library, which asks for a contactable agent.
 	UserAgent string
-	// TMDBCallInterval, OpenLibraryCallInterval and MusicBrainzCallInterval are the minimum gaps between calls.
-	// Zero gets the defaults; a test sets a negative value to disable pacing.
-	TMDBCallInterval        time.Duration
-	OpenLibraryCallInterval time.Duration
-	MusicBrainzCallInterval time.Duration
+	// The CallInterval fields are the minimum gaps between calls to each service. Zero gets the defaults; a test
+	// sets a negative value to disable pacing.
+	TMDBCallInterval          time.Duration
+	OpenLibraryCallInterval   time.Duration
+	MusicBrainzCallInterval   time.Duration
+	ApplePodcastsCallInterval time.Duration
 	// PolarisURL enables web lookups through the colocated Polaris, e.g. http://127.0.0.1:8899. Empty is the
 	// normal "not set up" state: a lookup then answers a typed off, and the card still logs the review without
 	// details (docs/BUILD.md invariant 13). It must be a loopback address; Polaris has no auth of its own.
@@ -250,11 +257,12 @@ type HTTPDoer interface {
 func NewFinder(cfg Config) *Finder {
 	cfg = withDefaults(cfg)
 	f := &Finder{
-		fetchers:        map[string]Fetcher{},
-		cache:           newCache(cfg.CacheTTL, cfg.Clock),
-		clock:           cfg.Clock,
-		dataDir:         cfg.DataDir,
-		coverOrigins:    coverOriginsFrom(cfg.TMDBCoverBase, cfg.OpenLibraryCoverBase, cfg.MusicBrainzCoverBase),
+		fetchers: map[string]Fetcher{},
+		cache:    newCache(cfg.CacheTTL, cfg.Clock),
+		clock:    cfg.Clock,
+		dataDir:  cfg.DataDir,
+		coverOrigins: coverOriginsFrom(cfg.TMDBCoverBase, cfg.OpenLibraryCoverBase, cfg.MusicBrainzCoverBase,
+			cfg.ApplePodcastsArtworkBase),
 		webCoverPrivate: cfg.WebCoverAllowPrivate,
 		covers: &client{
 			provider:  "covers",
@@ -276,6 +284,10 @@ func NewFinder(cfg Config) *Finder {
 	mb := NewMusicBrainz(cfg)
 	f.searchers = append(f.searchers, mb)
 	f.fetchers[mb.Name()] = mb
+
+	ap := NewApplePodcasts(cfg)
+	f.searchers = append(f.searchers, ap)
+	f.fetchers[ap.Name()] = ap
 
 	// Polaris is a source, not a finder: it is never picked by medium, it is asked when the APIs came back empty
 	// or broke. It is still built here so the agent has one place to reach it.
@@ -416,6 +428,12 @@ func withDefaults(cfg Config) Config {
 	if cfg.MusicBrainzCoverBase == "" {
 		cfg.MusicBrainzCoverBase = "https://coverartarchive.org"
 	}
+	if cfg.ApplePodcastsBaseURL == "" {
+		cfg.ApplePodcastsBaseURL = "https://itunes.apple.com"
+	}
+	if cfg.ApplePodcastsArtworkBase == "" {
+		cfg.ApplePodcastsArtworkBase = "https://is1-ssl.mzstatic.com"
+	}
 	if cfg.Clock == nil {
 		cfg.Clock = RealClock{}
 	}
@@ -433,6 +451,9 @@ func withDefaults(cfg Config) Config {
 	}
 	if cfg.MusicBrainzCallInterval == 0 {
 		cfg.MusicBrainzCallInterval = MusicBrainzDefaultInterval
+	}
+	if cfg.ApplePodcastsCallInterval == 0 {
+		cfg.ApplePodcastsCallInterval = ApplePodcastsDefaultInterval
 	}
 	if cfg.UserAgent == "" {
 		cfg.UserAgent = DefaultUserAgent
@@ -457,6 +478,9 @@ const (
 	// MusicBrainzDefaultInterval paces MusicBrainz at one call a second, which is their rule: faster and the
 	// address can be blocked for everyone behind it.
 	MusicBrainzDefaultInterval = time.Second
+	// ApplePodcastsDefaultInterval paces the Podcasts Search API at one call every three seconds: Apple documents
+	// about twenty calls a minute per address and throttles with a 403.
+	ApplePodcastsDefaultInterval = 3 * time.Second
 	// DefaultUserAgent identifies Sepia to a provider that asks for contactable clients.
 	DefaultUserAgent = "sepia/0.1 (+https://github.com/AutumnsGrove/Sepia)"
 )
@@ -470,7 +494,7 @@ const maxRedirects = 3
 // land on a configured provider host. Open Library serves covers from archive.org, so that domain is named too.
 func redirectPolicy(cfg Config) func(*http.Request, []*http.Request) error {
 	hosts := coverHostsFrom(cfg.TMDBBaseURL, cfg.TMDBCoverBase, cfg.OpenLibraryBaseURL, cfg.OpenLibraryCoverBase,
-		cfg.MusicBrainzBaseURL, cfg.MusicBrainzCoverBase)
+		cfg.MusicBrainzBaseURL, cfg.MusicBrainzCoverBase, cfg.ApplePodcastsBaseURL, cfg.ApplePodcastsArtworkBase)
 	return func(req *http.Request, via []*http.Request) error {
 		if len(via) > maxRedirects {
 			return fmt.Errorf("providers: stopped after %d redirects", maxRedirects)
@@ -485,6 +509,9 @@ func redirectPolicy(cfg Config) func(*http.Request, []*http.Request) error {
 			return errors.New("providers: refused a redirect to a non-https address")
 		}
 		if configured || host == "archive.org" || strings.HasSuffix(host, ".archive.org") {
+			return nil
+		}
+		if isAppleArtworkHost(host) && (req.URL.Port() == "" || req.URL.Port() == "443") {
 			return nil
 		}
 		return errors.New("providers: refused a redirect to a host the config does not name")

@@ -19,6 +19,7 @@ type finderRig struct {
 	tmdb   *world.Server
 	ol     *world.Server
 	mb     *world.Server
+	ap     *world.Server
 	finder *Finder
 	clock  *world.FixedClock
 	cfg    Config
@@ -30,9 +31,11 @@ func newFinderRig(t *testing.T, tweak func(*Config)) *finderRig {
 	tmdb := world.Start("tmdb", clock)
 	ol := world.Start("openlibrary", clock)
 	mb := world.Start("musicbrainz", clock)
+	ap := world.Start("applepodcasts", clock)
 	t.Cleanup(tmdb.Close)
 	t.Cleanup(ol.Close)
 	t.Cleanup(mb.Close)
+	t.Cleanup(ap.Close)
 	tmdb.SetBody("/search/movie", []byte(tmdbMovieSearch))
 	tmdb.SetBody("/movie/101", []byte(tmdbMovieDetail))
 	ol.SetBody("/search.json", []byte(olSearchFixture))
@@ -41,25 +44,30 @@ func newFinderRig(t *testing.T, tweak func(*Config)) *finderRig {
 	ol.SetBody("/authors/OL9A.json", []byte(olAuthorOne))
 	mb.SetBody(mbSearchAt, []byte(mbSearchFixture))
 	mb.SetBody(mbGroupAt, []byte(mbGroupFixture))
+	ap.SetBody(appleSearchAt, []byte(applePodcastsSearchFixture))
+	ap.SetBody(appleLookupAt, []byte(applePodcastsLookupFixture))
 
 	cfg := Config{
-		TMDBKey:                 "test-key",
-		TMDBBaseURL:             tmdb.URL(),
-		TMDBCoverBase:           tmdb.URL(),
-		OpenLibraryBaseURL:      ol.URL(),
-		OpenLibraryCoverBase:    ol.URL(),
-		MusicBrainzBaseURL:      mb.URL(),
-		MusicBrainzCoverBase:    mb.URL() + "/covers",
-		TMDBCallInterval:        -1,
-		OpenLibraryCallInterval: -1,
-		MusicBrainzCallInterval: -1,
-		DataDir:                 t.TempDir(),
-		Clock:                   clock,
+		TMDBKey:                   "test-key",
+		TMDBBaseURL:               tmdb.URL(),
+		TMDBCoverBase:             tmdb.URL(),
+		OpenLibraryBaseURL:        ol.URL(),
+		OpenLibraryCoverBase:      ol.URL(),
+		MusicBrainzBaseURL:        mb.URL(),
+		MusicBrainzCoverBase:      mb.URL() + "/covers",
+		ApplePodcastsBaseURL:      ap.URL(),
+		ApplePodcastsArtworkBase:  ap.URL() + "/artwork",
+		TMDBCallInterval:          -1,
+		OpenLibraryCallInterval:   -1,
+		MusicBrainzCallInterval:   -1,
+		ApplePodcastsCallInterval: -1,
+		DataDir:                   t.TempDir(),
+		Clock:                     clock,
 	}
 	if tweak != nil {
 		tweak(&cfg)
 	}
-	return &finderRig{tmdb: tmdb, ol: ol, mb: mb, finder: NewFinder(cfg), clock: clock, cfg: cfg}
+	return &finderRig{tmdb: tmdb, ol: ol, mb: mb, ap: ap, finder: NewFinder(cfg), clock: clock, cfg: cfg}
 }
 
 func TestFinderDispatchesByMedium(t *testing.T) {
@@ -100,6 +108,18 @@ func TestFinderDispatchesByMedium(t *testing.T) {
 		t.Errorf("an album lookup reached the wrong service: musicbrainz %d, tmdb movies %d",
 			rig.mb.Calls(mbSearchAt), rig.tmdb.Calls("/search/movie"))
 	}
+
+	shows, err := rig.finder.Lookup(context.Background(), Query{Medium: "podcast", Title: "Night Signal"})
+	if err != nil {
+		t.Fatalf("podcast lookup: %v", err)
+	}
+	if len(shows) == 0 || shows[0].Provider != ProviderApplePodcasts {
+		t.Errorf("shows = %+v", shows)
+	}
+	if rig.ap.Calls(appleSearchAt) != 1 || rig.mb.Calls(mbSearchAt) != 1 {
+		t.Errorf("a podcast lookup reached the wrong service: applepodcasts %d, musicbrainz %d",
+			rig.ap.Calls(appleSearchAt), rig.mb.Calls(mbSearchAt))
+	}
 }
 
 func TestFinderOffAndUnsupported(t *testing.T) {
@@ -117,8 +137,8 @@ func TestFinderOffAndUnsupported(t *testing.T) {
 	}
 
 	full := newFinderRig(t, nil)
-	if _, err := full.finder.Lookup(context.Background(), Query{Medium: "game", Title: "x"}); Reason(err) != ReasonUnsupported {
-		t.Errorf("game lookup = %v, want unsupported", err)
+	if _, err := full.finder.Lookup(context.Background(), Query{Medium: "theatre", Title: "x"}); Reason(err) != ReasonUnsupported {
+		t.Errorf("theatre lookup = %v, want unsupported", err)
 	}
 	if _, err := full.finder.Lookup(context.Background(), Query{Medium: "", Title: "x"}); Reason(err) != ReasonUnsupported {
 		t.Errorf("empty medium = %v, want unsupported", err)

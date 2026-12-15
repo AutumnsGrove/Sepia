@@ -160,6 +160,11 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 	mb.LoadBodies(world.SampleMusicBrainz())
 	mb.LoadCovers()
 
+	ap := world.Start("applepodcasts", clock)
+	defer ap.Close()
+	ap.LoadBodies(world.SampleApplePodcasts(ap.URL() + "/artwork"))
+	ap.LoadCovers()
+
 	// The web fallback is a fake in this process, on its own loopback port. It answers with one invented record and
 	// its sources so the dev stack can show a web answer end to end, unverified until she accepts it.
 	polaris := world.NewPolaris(clock)
@@ -186,13 +191,14 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 			tmdb.SetFault("/search/tv", world.FaultError)
 			ol.SetFault("/search.json", world.FaultError)
 			mb.SetFault("/ws/2/release-group", world.FaultError)
+			ap.SetFault("/search", world.FaultError)
 		case "preread":
 			reading.SetFault(world.DecisionError)
 		}
 		log.Info("dev fault", "service", fault)
 	}
 
-	log.Info("world ready", "chat", chat.URL(), "tmdb", tmdb.URL(), "openlibrary", ol.URL(), "musicbrainz", mb.URL(), "polaris", polarisSrv.URL)
+	log.Info("world ready", "chat", chat.URL(), "tmdb", tmdb.URL(), "openlibrary", ol.URL(), "musicbrainz", mb.URL(), "applepodcasts", ap.URL(), "polaris", polarisSrv.URL)
 
 	// The store's clock gives every write its own second, so a seed written in one burst still has a stable order.
 	// Without it a library sorted by rating breaks its ties on a random id, and a photographed screen is a different
@@ -228,9 +234,10 @@ func run(ctx context.Context, environ []string, stderr io.Writer) error {
 		TMDBKey: "dev-key", TMDBBaseURL: tmdb.URL(), TMDBCoverBase: tmdb.URL() + "/t/p/w342",
 		OpenLibraryBaseURL: ol.URL(), OpenLibraryCoverBase: ol.URL() + "/covers",
 		MusicBrainzBaseURL: mb.URL(), MusicBrainzCoverBase: mb.URL() + "/covers",
+		ApplePodcastsBaseURL: ap.URL(), ApplePodcastsArtworkBase: ap.URL() + "/artwork",
 		// The far side is a fake in this process, so the provider pacing is off: one Open Library call a second
 		// would serialise every parallel end-to-end test behind the last one.
-		TMDBCallInterval: -1, OpenLibraryCallInterval: -1, MusicBrainzCallInterval: -1,
+		TMDBCallInterval: -1, OpenLibraryCallInterval: -1, MusicBrainzCallInterval: -1, ApplePodcastsCallInterval: -1,
 		DataDir: cfg.DataDir, Clock: clock, UserAgent: "sepia-dev (offline)",
 		// The dev Polaris is a loopback fake, so the web cover rule is relaxed for it and only for it.
 		PolarisURL: polarisSrv.URL, WebCoverAllowPrivate: true,

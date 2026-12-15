@@ -1,0 +1,88 @@
+# Question bank: podcasts. For Autumn to cut, reword and add to.
+#
+# Same structure and rules as books.yaml: a "Describe it" step of multi-select chip tabs (these
+# `categories` plus the shared ones), then at most three single questions by `weight`. Chips are a
+# closed list: confident suggestions are circled and picked, weaker hints are dashed and not selected, and
+# values are stable keys.
+#
+# Written 2026-12-15 for S17c. A work is the show, not an episode; the lookup is Apple's Podcasts Search API.
+
+medium: [podcast]
+include: [feel, content_warnings]
+
+categories:
+
+  - name: hosts
+    label: Hosts and guests
+    topic: null
+    positive: [great host, good chemistry, funny, well informed, asks good questions, great guests, easy voice, thoughtful interviews]
+    negative: [annoying host, talks over guests, unprepared, smug, sound-alike hosts, too many in-jokes]
+    mixed: [acquired taste, rotating hosts, hit or miss guests]
+    neutral: [solo host, two hosts, interview show, panel show]
+
+  - name: topics
+    label: Topics and research
+    topic: writing
+    positive: [well researched, original, insightful, great storytelling, deep dive, varied topics, practical, balanced, surprising]
+    negative: [shallow, repetitive, clickbait, one-sided, padded, rehashes the news, too inside-baseball]
+    mixed: [niche, uneven episodes, serious but funny]
+    neutral: [news, interview, narrative, conversational]
+
+  - name: sound
+    label: Sound and production
+    topic: sound
+    positive: [clean sound, well edited, great sound design, good music, well produced]
+    negative: [bad audio, muddy sound, loud ads, jarring edits, uneven volume]
+    mixed: [lo-fi, live recording]
+    neutral: [minimal production, studio sound]
+
+  - name: pacing
+    label: Pacing and length
+    topic: pacing
+    positive: [tight episodes, well paced, easy to binge, good episode length]
+    negative: [too long, drags, waffling, slow to get to the point, too many ad breaks]
+    mixed: [long but worth it, varies by episode]
+    neutral: [episodic, serialised]
+
+questions:
+
+  - id: podcast_recommend
+    topic: null
+    weight: 70
+    prompt: "Who would you recommend it to?"
+    type: choice
+    options:
+      - { value: no, label: "No one" }
+      - { value: caveats, label: "With caveats" }
+      - { value: yes, label: "Yes" }
+      - { value: everyone, label: "To everyone" }
+      - { value: only_some, label: "Only to the right person" }
+
+  - id: podcast_keep_up
+    topic: null
+    weight: 65
+    prompt: "Do you keep up with it?"
+    type: choice
+    options:
+      - { value: every_episode, label: "Every episode" }
+      - { value: most, label: "Most episodes" }
+      - { value: occasional, label: "Now and then" }
+      - { value: behind, label: "Fallen behind" }
+      - { value: caught_up, label: "Caught up for now" }
+
+  - id: podcast_length
+    topic: pacing
+    weight: 60
+    prompt: "Are the episodes the right length?"
+    type: choice
+    options:
+      - { value: too_short, label: "Too short" }
+      - { value: right, label: "About right" }
+      - { value: too_long, label: "Too long" }
+      - { value: varies, label: "Varies by episode" }
+
+  - id: podcast_standout
+    topic: null
+    weight: 55
+    prompt: "Which episode stayed with you?"
+    type: short_text
