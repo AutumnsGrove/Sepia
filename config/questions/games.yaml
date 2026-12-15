@@ -79,7 +79,7 @@ questions:
       - { value: only_some, label: "Only to the right person" }
 
   - id: game_length
-    topic: null
+    topic: pacing
     weight: 60
     prompt: "Was it the right length?"
     type: choice

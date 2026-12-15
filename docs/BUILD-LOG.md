@@ -2414,11 +2414,14 @@ that was never asked. Now, when Polaris is configured, the lookup runs the web a
 call: the answer's fields come back proposed behind her Accept tap, like any `lookup_web` call, and the card is
 built for the work. If Polaris is off, the card says "No metadata service covers this kind of work yet." Retry on a
 failed web lookup now re-asks the web (it used to retry the metadata API, which never served the medium — a bug
-that also affected plays).
+that also affected plays), except when Polaris is off: off is a stable state a retry cannot change.
 
 **The bank.** `config/questions/games.yaml`, shipped as drafted: Gameplay and controls, Story and characters, Art
 and visuals, Sound and music, Performance and bugs, plus shared Feel and Content warnings, and four questions
-(difficulty, recommend, length, what stayed with you). The parked "games vocabulary and bank" row is gone from S20.
+(difficulty, recommend, length, what stayed with you). The length question is tied to the pacing topic so the
+short-text question gets a slot when pacing was already mentioned. A new bank test now proves every shipped
+question is reachable across covered-topic, format and genre-hint combinations, so a question the three-slot cap
+never offers fails the suite. The parked "games vocabulary and bank" row is gone from S20.
 
 **Where a game is a work.** `PLAN.md` 7 now says: a game is the game, not a platform or a port; a remake or remaster
 is its own work; a DLC or expansion belongs to the base game unless it stands alone.

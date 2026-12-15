@@ -1,6 +1,7 @@
 package banks
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -298,4 +299,57 @@ func contains(list []string, want string) bool {
 		}
 	}
 	return false
+}
+
+// Every shipped question must be reachable: a bank that grows a question the three-slot cap never offers is a
+// question she will never see. A probe over every covered-topic combination (and every format and genre hint)
+// proves each one can be offered for its own medium.
+func TestEveryShippedQuestionIsReachable(t *testing.T) {
+	set := mustLoad(t)
+	topics := []string{"sound", "visuals", "acting", "story", "pacing", "ending", "characters", "world", "writing"}
+	for _, bank := range set.Banks {
+		// Only the formats and genre hints some question in this bank asks about, plus the empty case.
+		formats, genres := []string{""}, []string{""}
+		for _, q := range bank.Questions {
+			for _, f := range q.Applies.Formats {
+				if !slices.Contains(formats, f) {
+					formats = append(formats, f)
+				}
+			}
+			for _, g := range q.Applies.GenreHints {
+				if !slices.Contains(genres, g) {
+					genres = append(genres, g)
+				}
+			}
+		}
+		seen := map[string]bool{}
+		for _, medium := range bank.Mediums {
+			for mask := 0; mask < 1<<len(topics); mask++ {
+				var covered []string
+				for i, topic := range topics {
+					if mask&(1<<i) != 0 {
+						covered = append(covered, topic)
+					}
+				}
+				for _, format := range formats {
+					for _, genre := range genres {
+						sel, err := Select(set, Request{
+							Medium: medium, Format: format, GenreHint: genre, CoveredTopics: covered,
+						})
+						if err != nil {
+							t.Fatalf("Select(%s): %v", medium, err)
+						}
+						for _, q := range sel.Questions {
+							seen[q.ID] = true
+						}
+					}
+				}
+			}
+		}
+		for _, q := range bank.Questions {
+			if !seen[q.ID] {
+				t.Errorf("%s: question %q can never be offered", bank.Path, q.ID)
+			}
+		}
+	}
 }

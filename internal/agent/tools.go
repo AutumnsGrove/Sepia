@@ -372,9 +372,10 @@ func (s *RunState) lookupFailed(ctx context.Context, args lookupArgs, err error)
 		if s.Agent.finder == nil {
 			return failure("%s is not set up", service), nil
 		}
-		if providerErr != nil && providerErr.Provider == providers.ProviderPolaris {
+		if providerErr != nil && providerErr.Provider == providers.ProviderPolaris && !providers.IsOff(providerErr) {
 			// The web was this work's only provider, so trying again means asking the web again rather than a
-			// metadata API that does not serve the medium.
+			// metadata API that does not serve the medium. Off is not a state a retry can change, so it falls
+			// through to the failure below instead of opening the same card again.
 			return s.webLookup(ctx, args)
 		}
 		candidates, retryErr := s.Agent.finder.Lookup(ctx, providers.Query{

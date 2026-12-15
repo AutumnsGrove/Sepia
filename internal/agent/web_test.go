@@ -450,3 +450,23 @@ func TestRetryAfterAWebFailureAsksTheWebAgain(t *testing.T) {
 		t.Errorf("manual work = %+v, want her title and no verification", work)
 	}
 }
+
+// Off is a stable state: Retry on the card that says Polaris is not set up must not ask the card again.
+func TestRetryWithNoPolarisDoesNotOpenACardAgain(t *testing.T) {
+	r := newRig(t, rigOptions{webOff: true, script: []world.ChatTurn{
+		{ToolCalls: []world.ChatToolCall{toolCall("c1", "lookup_web", `{"title":"The Lantern Keeper","medium":"theatre"}`)}},
+		{Text: "The web is not set up."},
+	}})
+	r.responder.script("lookup_failed", "retry")
+	ctx := context.Background()
+	sess, _ := r.session.CreateEntry(ctx)
+	if _, err := r.agent.HandleMessage(ctx, TurnInput{SessionID: sess.ID, Text: playMessage, ClientMsgID: "m1"}); err != nil {
+		t.Fatalf("HandleMessage: %v", err)
+	}
+	if len(r.web.Prompts()) != 0 {
+		t.Error("a call reached Polaris with no Polaris configured")
+	}
+	if seen := r.responder.seenInteractions(); len(seen) != 1 {
+		t.Fatalf("the turn asked %d questions, want the one failed-lookup card and no repeat", len(seen))
+	}
+}
