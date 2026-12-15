@@ -31,6 +31,7 @@ import (
 const (
 	ProviderTMDB        = "tmdb"
 	ProviderOpenLibrary = "openlibrary"
+	ProviderMusicBrainz = "musicbrainz"
 )
 
 // MaxCandidates is the cap from docs/STANDARDS.md: a lookup returns at best first, and never more than five.
@@ -208,6 +209,11 @@ type Config struct {
 	OpenLibraryBaseURL string
 	// OpenLibraryCoverBase defaults to the covers host, without a trailing slash.
 	OpenLibraryCoverBase string
+	// MusicBrainzBaseURL defaults to the public MusicBrainz site root. It needs no key, only a user agent and
+	// one call a second.
+	MusicBrainzBaseURL string
+	// MusicBrainzCoverBase defaults to the Cover Art Archive root, which redirects to archive.org for an image.
+	MusicBrainzCoverBase string
 	// HTTPClient is the client every call uses. Nil gets a 10 s client.
 	HTTPClient HTTPDoer
 	// Clock drives the cache TTL and the cover-age rule.
@@ -218,10 +224,11 @@ type Config struct {
 	DataDir string
 	// UserAgent identifies Sepia to Open Library, which asks for a contactable agent.
 	UserAgent string
-	// TMDBCallInterval and OpenLibraryCallInterval are the minimum gaps between calls. Zero gets the defaults;
-	// a test sets a negative value to disable pacing.
+	// TMDBCallInterval, OpenLibraryCallInterval and MusicBrainzCallInterval are the minimum gaps between calls.
+	// Zero gets the defaults; a test sets a negative value to disable pacing.
 	TMDBCallInterval        time.Duration
 	OpenLibraryCallInterval time.Duration
+	MusicBrainzCallInterval time.Duration
 	// PolarisURL enables web lookups through the colocated Polaris, e.g. http://127.0.0.1:8899. Empty is the
 	// normal "not set up" state: a lookup then answers a typed off, and the card still logs the review without
 	// details (docs/BUILD.md invariant 13). It must be a loopback address; Polaris has no auth of its own.
@@ -247,7 +254,7 @@ func NewFinder(cfg Config) *Finder {
 		cache:           newCache(cfg.CacheTTL, cfg.Clock),
 		clock:           cfg.Clock,
 		dataDir:         cfg.DataDir,
-		coverOrigins:    coverOriginsFrom(cfg.TMDBCoverBase, cfg.OpenLibraryCoverBase),
+		coverOrigins:    coverOriginsFrom(cfg.TMDBCoverBase, cfg.OpenLibraryCoverBase, cfg.MusicBrainzCoverBase),
 		webCoverPrivate: cfg.WebCoverAllowPrivate,
 		covers: &client{
 			provider:  "covers",
@@ -265,6 +272,10 @@ func NewFinder(cfg Config) *Finder {
 	ol := NewOpenLibrary(cfg)
 	f.searchers = append(f.searchers, ol)
 	f.fetchers[ol.Name()] = ol
+
+	mb := NewMusicBrainz(cfg)
+	f.searchers = append(f.searchers, mb)
+	f.fetchers[mb.Name()] = mb
 
 	// Polaris is a source, not a finder: it is never picked by medium, it is asked when the APIs came back empty
 	// or broke. It is still built here so the agent has one place to reach it.
@@ -399,6 +410,12 @@ func withDefaults(cfg Config) Config {
 	if cfg.OpenLibraryCoverBase == "" {
 		cfg.OpenLibraryCoverBase = "https://covers.openlibrary.org"
 	}
+	if cfg.MusicBrainzBaseURL == "" {
+		cfg.MusicBrainzBaseURL = "https://musicbrainz.org"
+	}
+	if cfg.MusicBrainzCoverBase == "" {
+		cfg.MusicBrainzCoverBase = "https://coverartarchive.org"
+	}
 	if cfg.Clock == nil {
 		cfg.Clock = RealClock{}
 	}
@@ -413,6 +430,9 @@ func withDefaults(cfg Config) Config {
 	}
 	if cfg.OpenLibraryCallInterval == 0 {
 		cfg.OpenLibraryCallInterval = OpenLibraryDefaultInterval
+	}
+	if cfg.MusicBrainzCallInterval == 0 {
+		cfg.MusicBrainzCallInterval = MusicBrainzDefaultInterval
 	}
 	if cfg.UserAgent == "" {
 		cfg.UserAgent = DefaultUserAgent
@@ -434,6 +454,9 @@ const (
 	TMDBDefaultInterval = 100 * time.Millisecond
 	// OpenLibraryDefaultInterval paces Open Library at one call a second, which is what they ask for.
 	OpenLibraryDefaultInterval = time.Second
+	// MusicBrainzDefaultInterval paces MusicBrainz at one call a second, which is their rule: faster and the
+	// address can be blocked for everyone behind it.
+	MusicBrainzDefaultInterval = time.Second
 	// DefaultUserAgent identifies Sepia to a provider that asks for contactable clients.
 	DefaultUserAgent = "sepia/0.1 (+https://github.com/AutumnsGrove/Sepia)"
 )
@@ -446,7 +469,8 @@ const maxRedirects = 3
 // and could send a cover download past the host allow-list. A hop must stay on https, stay under the hop limit and
 // land on a configured provider host. Open Library serves covers from archive.org, so that domain is named too.
 func redirectPolicy(cfg Config) func(*http.Request, []*http.Request) error {
-	hosts := coverHostsFrom(cfg.TMDBBaseURL, cfg.TMDBCoverBase, cfg.OpenLibraryBaseURL, cfg.OpenLibraryCoverBase)
+	hosts := coverHostsFrom(cfg.TMDBBaseURL, cfg.TMDBCoverBase, cfg.OpenLibraryBaseURL, cfg.OpenLibraryCoverBase,
+		cfg.MusicBrainzBaseURL, cfg.MusicBrainzCoverBase)
 	return func(req *http.Request, via []*http.Request) error {
 		if len(via) > maxRedirects {
 			return fmt.Errorf("providers: stopped after %d redirects", maxRedirects)

@@ -25,15 +25,15 @@ func TestCorpusAgainstTheFakeModel(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadCorpus: %v", err)
 	}
-	if len(cases) != 30 {
-		t.Fatalf("corpus = %d cases, want 30", len(cases))
+	if len(cases) != 34 {
+		t.Fatalf("corpus = %d cases, want 34", len(cases))
 	}
 	counts := map[string]int{}
 	for _, c := range cases {
 		counts[c.Group]++
 	}
-	if counts["book"] != 10 || counts["film_tv"] != 10 || counts["cross"] != 10 {
-		t.Errorf("corpus groups = %v, want 10 book, 10 film_tv, 10 cross", counts)
+	if counts["book"] != 10 || counts["film_tv"] != 10 || counts["cross"] != 10 || counts["album"] != 4 {
+		t.Errorf("corpus groups = %v, want 10 book, 10 film_tv, 10 cross, 4 album", counts)
 	}
 
 	report := RunCorpus(context.Background(), cases, func(ctx context.Context, c Case) CaseResult {
@@ -89,6 +89,8 @@ func runCorpusCase(ctx context.Context, t *testing.T, c Case) CaseResult {
 		case "tmdb":
 			r.tmdb.SetFault("/search/movie", world.FaultError)
 			r.tmdb.SetFault("/search/tv", world.FaultError)
+		case "musicbrainz":
+			r.mb.SetFault("/ws/2/release-group", world.FaultError)
 		}
 	}
 	if c.TitleInjection {

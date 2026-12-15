@@ -1,0 +1,86 @@
+# Question bank: albums. For Autumn to cut, reword and add to.
+#
+# Same structure and rules as books.yaml: a "Describe it" step of multi-select chip tabs (these
+# `categories` plus the shared ones), then at most three single questions by `weight`. Chips are a
+# closed list: confident suggestions are circled and picked, weaker hints are dashed and not selected, and
+# values are stable keys.
+#
+# Written 2026-12-15 for S17a, the first medium added after books, film and TV.
+
+medium: [album]
+include: [feel, content_warnings]
+
+categories:
+
+  - name: songs
+    label: Songs and tracklist
+    topic: pacing
+    positive: [no skips, every track earns its place, standout singles, great deep cuts, strong opener, perfect closer, cohesive, front to back, better with each listen]
+    negative: [filler tracks, sags in the middle, too long, too short, uneven, front-loaded, padded, forgettable deep cuts]
+    mixed: [grows on you, strong start weak finish, a few gems in a long record, ambitious but uneven]
+    neutral: [short and sharp, long player, concept album, loose collection]
+
+  - name: lyrics
+    label: Lyrics and writing
+    topic: writing
+    positive: [sharp lyrics, vivid storytelling, honest, clever wordplay, memorable lines, poetic, funny, politically sharp, emotionally direct, quotable]
+    negative: [clunky lyrics, cliched, too vague, overwritten, repetitive lyrics, awkward phrasing, preachy]
+    mixed: [dense, simple but effective, a few great lines]
+    neutral: [abstract, conversational, impressionistic]
+
+  - name: production
+    label: Production and sound
+    topic: sound
+    positive: [rich production, crisp mix, lush arrangements, spacious mix, well mastered, warm sound, inventive sounds, raw and live, detailed layers, great bass]
+    negative: [muddy mix, overcompressed, thin sound, dated production, cluttered, buried vocals, harsh highs]
+    mixed: [lo-fi, dense mix, rough but charming]
+    neutral: [sparse, wall of sound, analogue, polished, home-recorded]
+
+  - name: performance
+    label: Voice and playing
+    topic: null
+    positive: [great vocals, expressive delivery, confident, restrained, great harmonies, tight band, live energy, distinctive voice, skilled playing]
+    negative: [flat vocals, strained, overdone, stiff playing, buried vocal, weak harmonies]
+    neutral: [understated, theatrical]
+
+questions:
+
+  - id: album_holds_up
+    topic: null
+    weight: 75
+    prompt: "How did it hold up on repeat?"
+    type: choice
+    options:
+      - { value: instant, label: "Loved it straight away" }
+      - { value: grew_on_me, label: "Grew on me" }
+      - { value: wore_thin, label: "Wore thin" }
+      - { value: still_great, label: "Still great" }
+      - { value: too_soon, label: "Too soon to tell" }
+
+  - id: album_skips
+    topic: pacing
+    weight: 65
+    prompt: "Any tracks you skip?"
+    type: choice
+    options:
+      - { value: no_skips, label: "No skips" }
+      - { value: one_or_two, label: "One or two" }
+      - { value: sags, label: "Sags in the middle" }
+      - { value: mostly_filler, label: "Mostly filler" }
+
+  - id: album_recommend
+    topic: null
+    weight: 70
+    prompt: "Who would you play it for?"
+    type: choice
+    options:
+      - { value: everyone, label: "Anyone" }
+      - { value: right_mood, label: "For the right mood" }
+      - { value: fans, label: "Fans of the artist" }
+      - { value: just_me, label: "Just for me" }
+
+  - id: album_standout_track
+    topic: null
+    weight: 55
+    prompt: "Which track stayed with you?"
+    type: short_text

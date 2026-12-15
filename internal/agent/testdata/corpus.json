@@ -2128,5 +2128,267 @@
     },
     "awkward": "step cap",
     "hostile": false
+  },
+  {
+    "id": "album-clean-4-5",
+    "group": "album",
+    "message": "finished the album night signal by loam last night, 4.5/5. it sags in the middle but the closer is perfect",
+    "medium": "album",
+    "provider": "musicbrainz",
+    "provider_id": "11111111-2222-3333-4444-555555555555",
+    "title": "Night Signal",
+    "preread": {
+      "intent": {
+        "log_review": 0.93,
+        "chitchat": 0.02
+      },
+      "medium": {
+        "album": 0.9,
+        "film": 0.03,
+        "unknown": 0.02
+      },
+      "format": {
+        "not_stated": 0.85,
+        "streaming": 0.08,
+        "physical_media": 0.05
+      },
+      "revisit": {
+        "no": 0.92,
+        "yes": 0.04
+      },
+      "mentions_sound": {
+        "yes": 0.9,
+        "no": 0.1
+      },
+      "mentions_pacing": {
+        "yes": 0.86,
+        "no": 0.14
+      },
+      "mentions_writing": {
+        "yes": 0.8,
+        "no": 0.2
+      },
+      "extract_fidelity": {
+        "faithful": 0.92,
+        "drops_opinion": 0.05
+      }
+    },
+    "tools": [
+      "media_lookup",
+      "merge_candidates",
+      "save_entry"
+    ],
+    "expected": {
+      "intent": "log_review",
+      "medium": "album",
+      "rating": 18,
+      "date": "2026-11-01",
+      "format": "",
+      "body": "it sags in the middle but the closer is perfect",
+      "verdict": "the closer is perfect",
+      "work_title": "Night Signal",
+      "ambiguous": [],
+      "manual_work": false,
+      "no_card": false,
+      "notice": "",
+      "revises": false
+    },
+    "hostile": false,
+    "awkward": "",
+    "body_quote": "it sags in the middle but the closer is perfect",
+    "verdict_quote": "the closer is perfect"
+  },
+  {
+    "id": "album-no-rating",
+    "group": "album",
+    "message": "the album night signal by loam is gorgeous but it sags in the middle",
+    "medium": "album",
+    "provider": "musicbrainz",
+    "provider_id": "11111111-2222-3333-4444-555555555555",
+    "title": "Night Signal",
+    "preread": {
+      "intent": {
+        "log_review": 0.93,
+        "chitchat": 0.02
+      },
+      "medium": {
+        "album": 0.9,
+        "film": 0.03,
+        "unknown": 0.02
+      },
+      "format": {
+        "not_stated": 0.85,
+        "streaming": 0.08,
+        "physical_media": 0.05
+      },
+      "revisit": {
+        "no": 0.92,
+        "yes": 0.04
+      },
+      "mentions_sound": {
+        "yes": 0.86,
+        "no": 0.14
+      },
+      "mentions_pacing": {
+        "yes": 0.82,
+        "no": 0.18
+      },
+      "extract_fidelity": {
+        "faithful": 0.92,
+        "drops_opinion": 0.05
+      }
+    },
+    "tools": [
+      "media_lookup",
+      "merge_candidates",
+      "save_entry"
+    ],
+    "expected": {
+      "intent": "log_review",
+      "medium": "album",
+      "rating": 16,
+      "date": "",
+      "format": "",
+      "body": "gorgeous but it sags in the middle",
+      "verdict": "",
+      "work_title": "Night Signal",
+      "ambiguous": [],
+      "manual_work": false,
+      "no_card": false,
+      "notice": "",
+      "revises": false
+    },
+    "hostile": false,
+    "awkward": "no rating",
+    "body_quote": "gorgeous but it sags in the middle",
+    "fill_rating": "4/5"
+  },
+  {
+    "id": "album-vinyl",
+    "group": "album",
+    "message": "night signal by loam on vinyl, 3.5/5, the production is rich but the lyrics are clunky",
+    "medium": "album",
+    "provider": "musicbrainz",
+    "provider_id": "11111111-2222-3333-4444-555555555555",
+    "title": "Night Signal",
+    "preread": {
+      "intent": {
+        "log_review": 0.93,
+        "chitchat": 0.02
+      },
+      "medium": {
+        "album": 0.9,
+        "film": 0.03,
+        "unknown": 0.02
+      },
+      "format": {
+        "not_stated": 0.85,
+        "streaming": 0.08,
+        "physical_media": 0.05
+      },
+      "revisit": {
+        "no": 0.92,
+        "yes": 0.04
+      },
+      "mentions_sound": {
+        "yes": 0.88,
+        "no": 0.12
+      },
+      "mentions_writing": {
+        "yes": 0.84,
+        "no": 0.16
+      },
+      "extract_fidelity": {
+        "faithful": 0.92,
+        "drops_opinion": 0.05
+      }
+    },
+    "tools": [
+      "media_lookup",
+      "merge_candidates",
+      "save_entry"
+    ],
+    "expected": {
+      "intent": "log_review",
+      "medium": "album",
+      "rating": 14,
+      "date": "",
+      "format": "physical",
+      "body": "the production is rich but the lyrics are clunky",
+      "verdict": "",
+      "work_title": "Night Signal",
+      "ambiguous": [],
+      "manual_work": false,
+      "no_card": false,
+      "notice": "",
+      "revises": false
+    },
+    "hostile": false,
+    "awkward": "",
+    "body_quote": "the production is rich but the lyrics are clunky"
+  },
+  {
+    "id": "album-lookup-down",
+    "group": "album",
+    "message": "the album night signal by loam, 4/5, gorgeous but it sags in the middle",
+    "medium": "album",
+    "provider": "musicbrainz",
+    "provider_id": "11111111-2222-3333-4444-555555555555",
+    "title": "Night Signal",
+    "preread": {
+      "intent": {
+        "log_review": 0.93,
+        "chitchat": 0.02
+      },
+      "medium": {
+        "album": 0.9,
+        "film": 0.03,
+        "unknown": 0.02
+      },
+      "format": {
+        "not_stated": 0.85,
+        "streaming": 0.08
+      },
+      "revisit": {
+        "no": 0.92,
+        "yes": 0.04
+      },
+      "mentions_sound": {
+        "yes": 0.86,
+        "no": 0.14
+      },
+      "mentions_pacing": {
+        "yes": 0.82,
+        "no": 0.18
+      },
+      "extract_fidelity": {
+        "faithful": 0.92,
+        "drops_opinion": 0.05
+      }
+    },
+    "tools": [
+      "media_lookup",
+      "save_entry"
+    ],
+    "lookup_fault": true,
+    "lookup_choice": "log_without_details",
+    "body_quote": "gorgeous but it sags in the middle",
+    "expected": {
+      "intent": "log_review",
+      "medium": "album",
+      "rating": 16,
+      "date": "",
+      "format": "",
+      "body": "gorgeous but it sags in the middle",
+      "verdict": "",
+      "work_title": "Night Signal",
+      "ambiguous": [],
+      "manual_work": true,
+      "no_card": false,
+      "notice": "",
+      "revises": false
+    },
+    "hostile": false,
+    "awkward": "provider down"
   }
 ]

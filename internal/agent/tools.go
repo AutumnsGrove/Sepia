@@ -29,8 +29,8 @@ func (a *Agent) newTools() *tool.Registry {
 		Name: "media_lookup", Description: toolDescription("media_lookup"),
 		Parameters: object(map[string]any{
 			"title":   stringProp("The title she said, without the review."),
-			"medium":  enumProp([]string{"book", "film", "tv"}, "What kind of work it is."),
-			"creator": stringProp("Author, director or showrunner, if she said one."),
+			"medium":  enumProp(domain.Mediums(), "What kind of work it is."),
+			"creator": stringProp("Artist, author, director or showrunner, if she said one."),
 			"year":    map[string]any{"type": "integer", "minimum": 0, "maximum": 9999},
 		}, []string{"title"}),
 		ReadOnly: false, OpenWorld: true,
@@ -235,7 +235,7 @@ func mediaLookup(ctx context.Context, raw json.RawMessage, tctx *tool.Context) (
 			mediums = state.Agent.banks.Mediums()
 		}
 		if state.Agent.responder == nil {
-			return failure("which medium is it? Pass book, film or tv."), nil
+			return failure("which medium is it? Pass one of the media Sepia knows."), nil
 		}
 		options := make([]map[string]string, 0, len(mediums))
 		for _, medium := range mediums {
@@ -258,10 +258,10 @@ func mediaLookup(ctx context.Context, raw json.RawMessage, tctx *tool.Context) (
 		}
 		state.Medium = args.Medium
 	}
-	switch args.Medium {
-	case "book", "film", "tv":
-	default:
-		return failure("%q is not a medium the metadata services serve yet", args.Medium), nil
+	// Any known medium is looked up; a medium no provider serves yet comes back as an unsupported failure, which
+	// becomes the same lookup_failed card (and Polaris fallback) as a provider that is simply down.
+	if _, ok := domain.ParseMedium(args.Medium); !ok {
+		return failure("%q is not a medium Sepia knows", args.Medium), nil
 	}
 	if state.Agent.finder == nil {
 		return failure("the metadata services are not set up"), nil
