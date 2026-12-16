@@ -2495,8 +2495,11 @@ the frontend `providerText`, the server's `medium` filter and `wireMedium`, `med
 
 **The flow.** `media_lookup` for a website goes through the same Polaris web fallback games use; the answer's
 fields stay unverified until her tap. A page URL from the tool argument or her message becomes the identity; a
-page with no URL falls back to the web answer's identity rather than inventing one. With Polaris off or empty, the
-ordinary `lookup_failed` card's "log without details" still creates a website work carrying the canonical URL.
+page with no URL falls back to the web answer's identity rather than inventing one. Identity is looked up by
+`primary_provider`/`primary_id` before any title match, on the web and manual paths alike, so two saves of one page
+stay one work even when a web answer names it differently. With Polaris off or empty, the ordinary `lookup_failed`
+card's "log without details" still creates a website work carrying the canonical URL, and a website cover older
+than 180 days refreshes through the same `WebCover` path as a Polaris cover.
 
 **The bank and the UI.** `config/questions/websites.yaml` ships as drafted for Autumn to cut: Layout and
 readability, Writing and usefulness, Sources and trust, shared Feel and Content warnings, and three questions

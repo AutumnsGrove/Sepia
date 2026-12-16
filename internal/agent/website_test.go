@@ -2,8 +2,11 @@ package agent
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/AutumnsGrove/sepia/internal/domain"
 	"github.com/AutumnsGrove/sepia/internal/providers"
@@ -196,5 +199,129 @@ func TestWebsiteLookupRefusesARURLThatIsNotAPage(t *testing.T) {
 	}
 	if out.Draft != nil {
 		t.Fatalf("a bad URL still built a card on work %q", out.Draft.Entry.WorkID)
+	}
+}
+
+// A site's stored OG cover is refreshed from its own web source once it is older than 180 days; the url provider is
+// not a metadata service, so Fetch cannot be the way back to the image.
+func TestWebsiteCoverRefreshUsesTheStoredWebSource(t *testing.T) {
+	r := newRig(t, rigOptions{script: []world.ChatTurn{
+		{ToolCalls: []world.ChatToolCall{toolCall("c1", "media_lookup", `{"title":"The Lantern Keeper","medium":"website","url":"https://example.com/lantern"}`)}},
+		{Text: "Found it."},
+	}})
+	scriptWebsite(r.fake)
+	ctx := context.Background()
+	sess, _ := r.session.CreateEntry(ctx)
+	out, err := r.agent.HandleMessage(ctx, TurnInput{SessionID: sess.ID, Text: "loved this website https://example.com/lantern, 4/5, lovely", ClientMsgID: "m1"})
+	if err != nil || out.Draft == nil {
+		t.Fatalf("turn: %v, draft %v", err, out.Draft)
+	}
+	work, err := r.store.Work(ctx, out.Draft.Entry.WorkID)
+	if err != nil {
+		t.Fatalf("Work: %v", err)
+	}
+	if work.CoverPath == "" || work.CoverSource == "" {
+		t.Fatalf("no stored web cover to refresh: %+v", work)
+	}
+	file := filepath.Join(r.dataDir, filepath.FromSlash(work.CoverPath))
+	old := r.clock.Now().Add(-providers.CoverMaxAge - 24*time.Hour)
+	if timeErr := os.Chtimes(file, old, old); timeErr != nil {
+		t.Fatalf("Chtimes: %v", timeErr)
+	}
+	before := r.webSrvRequests("/cover.png")
+
+	refreshed, err := r.agent.RefreshCover(ctx, work)
+	if err != nil {
+		t.Fatalf("RefreshCover: %v", err)
+	}
+	if refreshed.CoverPath == "" {
+		t.Fatal("the refreshed work has no cover path")
+	}
+	if after := r.webSrvRequests("/cover.png"); after <= before {
+		t.Errorf("cover requests = %d, want more than %d: the stale web cover was not fetched again", after, before)
+	}
+}
+
+// webSrvRequests counts the requests a test made to the fake Polaris HTTP listener's path. The listener is the
+// httptest server; world.Polaris records paths through its embedded Service on its own routes, and the cover is
+// served by that same handler.
+func (r *rig) webSrvRequests(path string) int {
+	n := 0
+	for _, req := range r.web.Requests() {
+		if req.Path == path {
+			n++
+		}
+	}
+	return n
+}
+
+// The URL identity is checked before the title, so a page whose web answer names a slightly different title is still
+// one work.
+func TestWebsiteLookupMatchesTheSameURLWithADifferentTitle(t *testing.T) {
+	r := newRig(t, rigOptions{script: []world.ChatTurn{
+		{ToolCalls: []world.ChatToolCall{toolCall("c1", "media_lookup", `{"title":"The Lantern Keeper","medium":"website","url":"https://example.com/lantern?utm_source=one"}`)}},
+		{Text: "Found it."},
+	}})
+	scriptWebsite(r.fake)
+	r.web.SetAnswer(world.PolarisAnswer{
+		ThreadID:  "polaris-a",
+		Answer:    `{"title":"The Lantern Keeper","sources":{"title":"https://example.com/a"}}`,
+		Citations: []world.PolarisCitation{{Title: "Page", URL: "https://example.com/a"}},
+	})
+	ctx := context.Background()
+	first, _ := r.session.CreateEntry(ctx)
+	out1, err := r.agent.HandleMessage(ctx, TurnInput{SessionID: first.ID, Text: "loved this website https://example.com/lantern?utm_source=one, 4/5, lovely", ClientMsgID: "m1"})
+	if err != nil || out1.Draft == nil {
+		t.Fatalf("first turn: %v, draft %v", err, out1.Draft)
+	}
+
+	r.chat.Script(
+		world.ChatTurn{ToolCalls: []world.ChatToolCall{toolCall("c1", "media_lookup", `{"title":"Lantern Keeper","medium":"website","url":"https://example.com/lantern?utm_source=two#z"}`)}},
+		world.ChatTurn{Text: "Found it."},
+	)
+	r.web.SetAnswer(world.PolarisAnswer{
+		ThreadID:  "polaris-b",
+		Answer:    `{"title":"Lantern Keeper","sources":{"title":"https://example.com/b"}}`,
+		Citations: []world.PolarisCitation{{Title: "Page", URL: "https://example.com/b"}},
+	})
+	second, _ := r.session.CreateEntry(ctx)
+	out2, err := r.agent.HandleMessage(ctx, TurnInput{SessionID: second.ID, Text: "loved this website https://example.com/lantern?utm_source=two#z, 4/5, lovely", ClientMsgID: "m1"})
+	if err != nil || out2.Draft == nil {
+		t.Fatalf("second turn: %v, draft %v", err, out2.Draft)
+	}
+	if out2.Draft.Entry.WorkID != out1.Draft.Entry.WorkID {
+		t.Errorf("the same canonical URL with a different title made two works: %q and %q", out1.Draft.Entry.WorkID, out2.Draft.Entry.WorkID)
+	}
+}
+
+// Logging the same page twice through the outage path reuses the work its canonical URL already identifies.
+func TestWebsiteManualLookupReusesTheSameCanonicalPage(t *testing.T) {
+	r := newRig(t, rigOptions{webOff: true, script: []world.ChatTurn{
+		{ToolCalls: []world.ChatToolCall{toolCall("c1", "media_lookup", `{"title":"The Lantern","medium":"website","url":"https://example.com/lantern?utm_source=one"}`)}},
+		{ToolCalls: []world.ChatToolCall{toolCall("c2", "save_entry", `{"body_quotes":["clear writing"]}`)}},
+		{Text: "Logged it."},
+	}})
+	scriptWebsite(r.fake)
+	r.responder.script("lookup_failed", "log_without_details")
+	r.responder.script("lookup_failed", "log_without_details")
+	ctx := context.Background()
+	first, _ := r.session.CreateEntry(ctx)
+	out1, err := r.agent.HandleMessage(ctx, TurnInput{SessionID: first.ID, Text: "loved this website https://example.com/lantern?utm_source=one, 4/5, clear writing", ClientMsgID: "m1"})
+	if err != nil || out1.Draft == nil {
+		t.Fatalf("first turn: %v, draft %v", err, out1.Draft)
+	}
+
+	r.chat.Script(
+		world.ChatTurn{ToolCalls: []world.ChatToolCall{toolCall("c1", "media_lookup", `{"title":"The Lantern","medium":"website","url":"https://example.com/lantern?utm_source=two"}`)}},
+		world.ChatTurn{ToolCalls: []world.ChatToolCall{toolCall("c2", "save_entry", `{"body_quotes":["clear writing"]}`)}},
+		world.ChatTurn{Text: "Logged it."},
+	)
+	second, _ := r.session.CreateEntry(ctx)
+	out2, err := r.agent.HandleMessage(ctx, TurnInput{SessionID: second.ID, Text: "loved this website https://example.com/lantern?utm_source=two, 4/5, clear writing", ClientMsgID: "m1"})
+	if err != nil || out2.Draft == nil {
+		t.Fatalf("second turn: %v, draft %v", err, out2.Draft)
+	}
+	if out2.Draft.Entry.WorkID != out1.Draft.Entry.WorkID {
+		t.Errorf("logging the same URL twice made two works: %q and %q", out1.Draft.Entry.WorkID, out2.Draft.Entry.WorkID)
 	}
 }

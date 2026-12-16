@@ -507,8 +507,7 @@ func (s *RunState) startManualWork(ctx context.Context, args lookupArgs) (domain
 	if medium == "" {
 		medium = "other"
 	}
-	id := s.Agent.newID()
-	provider, providerID := "manual", id
+	provider, providerID := "manual", ""
 	details := map[string]string{}
 	if medium == "website" {
 		if pageURL := s.pageURL(args); pageURL != "" {
@@ -521,6 +520,23 @@ func (s *RunState) startManualWork(ctx context.Context, args lookupArgs) (domain
 	}
 	if title == "" {
 		title = "Untitled"
+	}
+	// A page already in the library under its canonical URL stays one work even through an outage.
+	if provider == providers.ProviderURL && providerID != "" {
+		existing, err := s.Agent.store.WorkByProvider(ctx, provider, providerID)
+		switch {
+		case err == nil:
+			if cardErr := s.startDraft(ctx, existing.ID); cardErr != nil {
+				return domain.Work{}, cardErr
+			}
+			return existing, nil
+		case !errors.Is(err, store.ErrNotFound):
+			return domain.Work{}, err
+		}
+	}
+	id := s.Agent.newID()
+	if provider == "manual" {
+		providerID = id
 	}
 	work := domain.Work{
 		ID: id, Medium: medium, Title: title, Details: details, Verified: false,
@@ -910,7 +926,7 @@ func (a *Agent) RefreshCover(ctx context.Context, work domain.Work) (domain.Work
 	// A web cover has no provider to ask: its source URL is what was stored when it was downloaded, so it is fetched
 	// again from there under the same public-address rule. No source and the file stays as it is rather than being
 	// treated as gone, because a purged cover cannot be recovered.
-	if work.PrimaryProvider == providers.ProviderPolaris {
+	if work.PrimaryProvider == providers.ProviderPolaris || work.PrimaryProvider == providers.ProviderURL {
 		if work.CoverSource == "" {
 			return work, fmt.Errorf("work %s has no web cover source to refresh from", work.ID)
 		}
@@ -1040,6 +1056,17 @@ func definitive(err error) error {
 // one it might be; both nil means the provider found something new to her. The two are separate because the cases are:
 // a certain match is reused without a question, a possible one is asked about, and only "different" writes a new row.
 func (s *RunState) matchWork(ctx context.Context, fetched domain.Work) (same, ambiguous *domain.Work) {
+	// A provider id is stable, and a website page's canonical URL is its id: look there first, because a web
+	// answer's title can differ from the one she or an earlier answer used for the same page.
+	if fetched.PrimaryProvider != "" && fetched.PrimaryID != "" {
+		byProvider, err := s.Agent.store.WorkByProvider(ctx, fetched.PrimaryProvider, fetched.PrimaryID)
+		if err == nil {
+			return &byProvider, nil
+		}
+		if !errors.Is(err, store.ErrNotFound) {
+			return nil, nil
+		}
+	}
 	existing, err := s.Agent.store.WorksByTitle(ctx, fetched.Medium, fetched.Title)
 	if err != nil {
 		// A failed read is not a licence to merge: with nothing to compare, the work is stored as its own row.

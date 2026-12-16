@@ -119,10 +119,11 @@ func TestFindPageURL(t *testing.T) {
 		"see (https://example.com/a), it is great":                  "https://example.com/a",
 		"first http://example.com/one then https://example.com/two": "http://example.com/one",
 		"no link here": "",
-		"example.com is not a URL without a scheme":      "",
-		"javascript:alert(1) and https://example.com/ok": "https://example.com/ok",
-		"wow https://example.com/a?b=1!;.":               "https://example.com/a?b=1",
-		"https://? no host, then https://example.com/ok": "https://example.com/ok",
+		"example.com is not a URL without a scheme":                   "",
+		"javascript:alert(1) and https://example.com/ok":              "https://example.com/ok",
+		"wow https://example.com/a?b=1!;.":                            "https://example.com/a?b=1",
+		"https://? no host, then https://example.com/ok":              "https://example.com/ok",
+		"loved https://en.wikipedia.org/wiki/Mercury_(planet), great": "https://en.wikipedia.org/wiki/Mercury_(planet)",
 	}
 	for text, want := range cases {
 		got := testFindPageURL(text)

@@ -115,8 +115,9 @@ func PageHost(pageURL string) string {
 }
 
 // pageURLRE finds an http or https address in a message. It stops at whitespace and the delimiters a link is
-// usually wrapped in; trailing punctuation is trimmed after the match.
-var pageURLRE = regexp.MustCompile(`(?i)https?://[^\s<>"'\(\)]+`)
+// usually wrapped in; trailing punctuation and unmatched closing brackets are trimmed after the match, so a
+// parenthesised path like Mercury_(planet) is kept whole.
+var pageURLRE = regexp.MustCompile(`(?i)https?://[^\s<>"']+`)
 
 // FindPageURL reads the first valid http(s) page address out of her message and returns its canonical form. It
 // returns false when there is none, and never invents a scheme.
@@ -132,17 +133,39 @@ func FindPageURL(text string) (string, bool) {
 }
 
 // trimURLTail removes the punctuation people put after a link (a full stop, comma, semicolon, colon, exclamation
-// mark or question mark) and unmatched closing brackets. A match inside parentheses is handled by the regex
-// stopping before the bracket, so a bracket inside a path is left alone.
+// mark or question mark) and unmatched closing brackets. A closing bracket that pairs with one inside the link is
+// part of it, so a path like Mercury_(planet) survives while the bracket around (https://example.com/a) goes.
 func trimURLTail(raw string) string {
 	out := raw
 	for len(out) > 0 {
 		switch out[len(out)-1] {
-		case '.', ',', ';', ':', '!', '?', ']', '}':
+		case '.', ',', ';', ':', '!', '?':
+			out = out[:len(out)-1]
+		case ')', ']', '}':
+			if !bracketUnmatched(out) {
+				return out
+			}
 			out = out[:len(out)-1]
 		default:
 			return out
 		}
 	}
 	return out
+}
+
+// bracketUnmatched reports whether the last byte of s is a closing bracket with more closings than openings in s.
+func bracketUnmatched(s string) bool {
+	last := s[len(s)-1]
+	var open byte
+	switch last {
+	case ')':
+		open = '('
+	case ']':
+		open = '['
+	case '}':
+		open = '{'
+	default:
+		return false
+	}
+	return strings.Count(s, string(last)) > strings.Count(s, string(open))
 }
