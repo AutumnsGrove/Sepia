@@ -15,9 +15,9 @@ Replaces a mix of apps (Fable for books today) with one thing on my own infrastr
 point at from my phone, that keeps its own backups in Cloudflare R2, and that will still open in ten
 years.
 
-**Status: built and live on the potato.** S00 and S02 to S16 are shipped, plus S17a to S17c, S21, S22 and S23
-(websites, with its live check still Autumn's); S19 (export, import, verify) is next, and S24 (the Harbor link) is
-planned with its decisions recorded. S18 (screenshot import) is dropped. `PLAN.md` is the source of truth;
+**Status: built and live on the potato.** S00 and S02 to S16 are shipped, plus S17a to S17c, S21, S22, S23
+(websites) and S24 (the Harbor link), both built 2026-12-16 with their live checks still Autumn's; S19 (export,
+import, verify) is next. S18 (screenshot import) is dropped. `PLAN.md` is the source of truth;
 `README.md` is the pitch. The slice status is in [`docs/slices/README.md`](docs/slices/README.md).
 
 **Port: 8893.** Reserved on the potato, verified free 2026-10-30. The container publishes to

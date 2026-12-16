@@ -548,6 +548,7 @@ type wireEntry struct {
 	Verdict     string       `json:"verdict,omitempty"`
 	Body        string       `json:"body"`
 	BodyOrigin  string       `json:"body_origin"`
+	ExternalRef string       `json:"external_ref,omitempty"`
 	Status      string       `json:"status"`
 	Format      string       `json:"format,omitempty"`
 	Completion  string       `json:"completion"`
@@ -566,7 +567,8 @@ func wireEntryOf(view session.EntryView) wireEntry {
 	out := wireEntry{
 		ID: entry.ID, Work: wireWorkOf(view.Work), RatingQ: entry.Rating, RatingScale: domain.RatingScale,
 		Favourite: entry.Favourite, Verdict: entry.Verdict, Body: entry.Body,
-		BodyOrigin: string(entry.BodyOrigin), Status: string(entry.Status), Format: entry.Format,
+		BodyOrigin: string(entry.BodyOrigin), ExternalRef: entry.ExternalRef, Status: string(entry.Status),
+		Format:     entry.Format,
 		Completion: string(entry.CompletionState()), Progress: entry.Progress, FinishedOn: entry.FinishedOn,
 		Season: entry.Season, CreatedAt: instant(entry.CreatedAt), UpdatedAt: instant(entry.UpdatedAt),
 	}

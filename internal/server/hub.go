@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/AutumnsGrove/sepia/internal/agent"
+	"github.com/AutumnsGrove/sepia/internal/domain"
 	"github.com/AutumnsGrove/sepia/internal/session"
 )
 
@@ -30,6 +31,9 @@ type queuedMessage struct {
 	tz          string
 	// retry runs the turn for a message that is already stored, without appending it again.
 	retry bool
+	// seed is set for the one server-started seed step that applies a doorway's metadata when a seeded session
+	// first opens. It is not her message and nothing of it is appended to her words.
+	seed *domain.Seed
 }
 
 // turn is the one turn a session may have in flight, and whatever is waiting behind it.
@@ -178,6 +182,47 @@ func (h *hub) startRetry(ctx context.Context, sessionID, text, clientMsgID strin
 	return nil
 }
 
+// startSeed claims a session's seed and runs the seed step once, when the session first opens. A session with no
+// seed, or one whose seed was already applied, does nothing. The claim and the mark are one transaction, so two
+// sockets opening at once cannot both apply it, and a reconnect or a restart never applies it again.
+func (h *hub) startSeed(ctx context.Context, sessionID string) {
+	if h.server.engine == nil {
+		return
+	}
+	h.mu.Lock()
+	if h.closing || h.turns[sessionID] != nil {
+		h.mu.Unlock()
+		return
+	}
+	h.mu.Unlock()
+	seed, ok, err := h.server.engine.ClaimSeed(ctx, sessionID)
+	if err != nil {
+		h.server.log.Warn("session seed could not be read", "session", sessionID, "err", err.Error())
+		return
+	}
+	if !ok {
+		return
+	}
+	h.mu.Lock()
+	if h.closing {
+		h.mu.Unlock()
+		return
+	}
+	msg := queuedMessage{seed: &seed}
+	if existing, running := h.turns[sessionID]; running {
+		if existing.queued == nil {
+			existing.queued = &msg
+		}
+		h.mu.Unlock()
+		return
+	}
+	turnCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	h.turns[sessionID] = &turn{cancel: cancel}
+	h.turnsWG.Add(1)
+	h.mu.Unlock()
+	go h.runTurn(turnCtx, sessionID, msg)
+}
+
 // startTurn runs a message, or queues it behind the one in flight. The caller has already made the message the
 // agent's, so an error means nothing started.
 func (h *hub) startTurn(ctx context.Context, sessionID string, msg queuedMessage) error {
@@ -212,10 +257,18 @@ func (h *hub) startTurn(ctx context.Context, sessionID string, msg queuedMessage
 func (h *hub) runTurn(ctx context.Context, sessionID string, msg queuedMessage) {
 	defer h.turnsWG.Done()
 	if h.server.model != nil {
-		outcome, err := h.server.model.HandleMessage(ctx, agent.TurnInput{
-			SessionID: sessionID, Text: msg.text, ClientMsgID: msg.clientMsgID,
-			ClientDate: msg.clientDate, Timezone: msg.tz, Retry: msg.retry,
-		})
+		var (
+			outcome agent.Outcome
+			err     error
+		)
+		if msg.seed != nil {
+			outcome, err = h.server.model.HandleSeed(ctx, sessionID, *msg.seed)
+		} else {
+			outcome, err = h.server.model.HandleMessage(ctx, agent.TurnInput{
+				SessionID: sessionID, Text: msg.text, ClientMsgID: msg.clientMsgID,
+				ClientDate: msg.clientDate, Timezone: msg.tz, Retry: msg.retry,
+			})
+		}
 		switch {
 		case session.IsDuplicate(err):
 			// The same client message arrived twice: the first turn stored it, and the second found it already in the

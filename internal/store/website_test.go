@@ -37,7 +37,11 @@ func TestUpgradingForTheWebsiteMediumKeepsEveryWork(t *testing.T) {
 		DROP INDEX IF EXISTS works_medium_title;
 		DROP INDEX IF EXISTS works_title;
 		CREATE INDEX works_medium_title ON works (medium, title, year DESC, id);
-		CREATE INDEX works_title ON works (title);`
+		CREATE INDEX works_title ON works (title);
+		-- 0013's ref and seed belong to a later release too.
+		DROP INDEX IF EXISTS entries_external_ref;
+		ALTER TABLE entries DROP COLUMN external_ref;
+		ALTER TABLE sessions DROP COLUMN seed_json;`
 	if applyErr := s.apply(ctx, migration{version: 11, name: "step_back", sql: stepBack, foreignKeysOff: true}); applyErr != nil {
 		t.Fatalf("step back: %v", applyErr)
 	}

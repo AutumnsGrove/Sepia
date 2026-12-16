@@ -147,6 +147,13 @@ paths:
         - { name: medium, in: query, schema: { $ref: "#/components/schemas/Medium" } }
         - { name: favourite, in: query, schema: { type: boolean } }
         - { name: work, in: query, schema: { type: string, maxLength: 128 } }
+        - name: external_ref
+          in: query
+          description: >-
+            An exact namespaced ref a doorway stored on the entry, such as harbor:<item-id>. Drafts and deleted
+            entries are still outside the list, so a ref finds a review only after her confirm and stops finding it
+            after a delete. A value that is not a ref is a 400, not an empty list.
+          schema: { $ref: "#/components/schemas/ExternalRef" }
         - name: completion
           in: query
           description: >-
@@ -594,6 +601,31 @@ components:
       properties:
         kind: { $ref: "#/components/schemas/SessionKind" }
         title: { type: string, maxLength: 300 }
+        seed: { $ref: "#/components/schemas/Seed" }
+      additionalProperties: false
+
+    ExternalRef:
+      description: >-
+        A namespaced doorway reference: a lowercase namespace of 1 to 32 characters, a colon, then 1 to 127
+        characters of the doorway's own id. Harbor sends harbor:<item-uuid>.
+      type: string
+      maxLength: 160
+      pattern: '^[a-z][a-z0-9_-]{0,31}:[A-Za-z0-9._:-]{1,127}$'
+
+    Seed:
+      description: >-
+        Work metadata a doorway hands to a new entry session, never review text. Every field is optional except
+        medium; a website seed needs a valid url, and cover_url is https only. Nothing is saved by the seed itself.
+      type: object
+      required: [medium]
+      properties:
+        medium: { $ref: "#/components/schemas/Medium" }
+        title: { type: string, maxLength: 300 }
+        creator: { type: string, maxLength: 300 }
+        year: { type: integer, minimum: 0, maximum: 9999 }
+        url: { type: string, maxLength: 2048 }
+        cover_url: { type: string, maxLength: 2048 }
+        ref: { $ref: "#/components/schemas/ExternalRef" }
       additionalProperties: false
 
     Session:
@@ -702,6 +734,7 @@ components:
         verdict: { type: string, maxLength: 200 }
         body: { type: string, maxLength: 8000 }
         body_origin: { enum: [extracted, typed, mixed, imported] }
+        external_ref: { $ref: "#/components/schemas/ExternalRef" }
         completion: { $ref: "#/components/schemas/Completion" }
         progress:
           type: string

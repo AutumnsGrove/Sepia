@@ -43,6 +43,17 @@ The image line comes from the `docker-publish` run's summary, which prints the p
 `sepia doctor` reports each line only as present, empty or missing. No agent reads the values, and nothing in this
 repository ever contains one.
 
+To let Harbor show a saved review on its item page (S24), add its exact origin to `.env` and the compose passthrough
+is already set up to pass it in:
+
+```bash
+SEPIA_READ_ORIGINS=https://lepotato.taild95077.ts.net:8897
+```
+
+The list is comma-separated exact `scheme://host:port` origins; empty leaves cross-origin reads off. A wildcard, a
+path or an unparseable entry stops the service at startup with the key named, and writes are never allowed from
+another origin.
+
 ## 3. The first start
 
 ```bash

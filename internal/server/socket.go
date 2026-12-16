@@ -127,6 +127,8 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 	}
 	s.hub.register(sock)
 	sock.start(first, hello)
+	// A seeded session applies its seed once, here where it first opens, with no user message.
+	s.hub.startSeed(r.Context(), sessionID)
 	sock.readLoop()
 	sock.close(closeNormal, "the session ended")
 	sock.wg.Wait()

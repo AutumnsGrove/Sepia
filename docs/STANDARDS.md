@@ -102,6 +102,9 @@ in the commit that introduces it, with its outcome above the limit.
 | Provider lookup cache | 128 entries, 5 minutes | A stale answer is served for at most 5 minutes; a restart clears it. A fetch is not cached: its document is too big to hold 128 of |
 | Title from a provider | 300 characters, control and bidi characters removed | Cut at a rune boundary before it is shown or merged |
 | A page URL | 2,048 characters, http(s) only, no credentials or control characters | Refused with a stable tool error; no work is stored. The canonical form stays within the same bound |
+| A session seed | medium required; title and creator 300 characters each; year 0 to 9,999; url and cover_url 2,048 characters; ref 160 characters shaped `^[a-z][a-z0-9_-]{0,31}:[A-Za-z0-9._:-]{1,127}$`; a website seed needs a valid url and cover_url is https only | Refused with `invalid_value` and a plain sentence; no session starts |
+| An external ref filter | exact namespaced ref, 160 characters | A malformed value is a 400 (`invalid_value`), never an empty list |
+| Read-only CORS origins (`SEPIA_READ_ORIGINS`) | exact `scheme://host:port` origins, http or https, no path, query, fragment, credentials or `*` | A bad entry is a startup error; empty disables CORS; only GET/HEAD `/api/` reads are allowed, never writes, the socket or credentials |
 | Cover freshness | 180 days (TMDB's cache cap is 6 months) | Re-fetched when it is next read; no background job |
 | Cover download | 2 MiB, 4,000 px on a side | Skipped; the work keeps its placeholder |
 | Single questions per entry | 3 | Registry selection stops at 3 |
@@ -178,7 +181,9 @@ in the commit that introduces it, with its outcome above the limit.
 - **Host and Origin checks, both.** A request whose `Host` is not on the allow-list (`allowed_hosts`, the
   tailnet name and loopback) is refused, reads included, which defeats DNS rebinding. A state-changing
   request or a WebSocket upgrade whose `Origin` does not match is refused, which defeats drive-by CSRF and
-  cross-site WebSocket hijacking. Both are tested in dev and prod modes.
+  cross-site WebSocket hijacking. Both are tested in dev and prod modes. The one read-only exception (S24):
+  `SEPIA_READ_ORIGINS` lists exact origins (Harbor) that receive `Access-Control-Allow-Origin` and `Vary:
+  Origin` on `GET`/`HEAD` `/api/` replies; never a write, never the socket, never credentials and never `*`.
 - **Secrets** live in `~/Sepia/.env` with mode 0600; the doctor check verifies it. The OpenRouter key is the
   crown jewel.
 - The container is non-root with a read-only root filesystem and no Docker socket.

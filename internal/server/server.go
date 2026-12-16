@@ -206,6 +206,7 @@ func (s *Server) routes() http.Handler {
 	mux.Handle("/", getOnly(s.static))
 
 	var h http.Handler = mux
+	h = s.readCORS(h)
 	h = s.guard(h)
 	h = s.securityHeaders(h)
 	h = s.compress(h)

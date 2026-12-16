@@ -241,3 +241,25 @@ Her calls (2026-12-16), recorded in the plans and in `PLAN.md`:
 
 The Harbor-side plan document in Harbor's `docs/plans/` is not written yet; Harbor#116 carries the decisions
 in a comment until that repo picks it up.
+
+## 2026-12-16: S24 judgments the plan did not settle
+
+- **The applied bit lives inside `sessions.seed_json`.** 0013 adds only the two columns the plan named, so the
+  session's seed JSON is a `domain.SessionSeed` (the seed plus `"applied": true` once claimed). Claiming a seed and
+  writing the mark are one transaction, so a reconnect or a second device can never run the seed step twice, and a
+  restart finds the seed still marked applied. A crash between the claim and any draft leaves the session claimed
+  with no card; her next ordinary message still works and the seed is not re-run.
+- **The ref index is partial over saved, undeleted rows and carries the library's order.** The query names it with
+  `INDEXED BY`, because the planner preferred `entries_library` (which matched the status filter and ordering) and
+  scanned every saved entry instead of the ref. A `sort=rating` or wanted-shelf query combined with a ref falls
+  back to the generic filtered queries; the Harbor lookup itself uses the partial index.
+- **An invalid seed answers `invalid_value` with a field-specific plain sentence**, the code the rest of the REST
+  edge already uses for bad input; no new error code was added. A seed on a general chat and a `deleted=true` with
+  `external_ref` are refused with the same code.
+- **A seeded website with no `cover_url` asks Polaris quietly, not through the failure card.** The seed already
+  identified the work, so a failed cover question leaves the placeholder rather than parking the card on
+  `lookup_failed`. A seeded provider-backed medium does open the normal `lookup_failed` card on an outage, because
+  there is no work yet.
+- **`Sources()` had been dropping every proposed field but citations.** The hardened read keeps a web or seed
+  source's title/year/creators/cover in its snapshot and restores them when the snapshot names the same provider
+  and trust, leaving provider raw documents and existing rows alone.

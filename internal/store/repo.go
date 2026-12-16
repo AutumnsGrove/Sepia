@@ -135,7 +135,18 @@ func (s *Store) WorksByTitle(ctx context.Context, medium, title string) ([]domai
 func (s *Store) AddSource(ctx context.Context, workID string, src domain.Source) (string, error) {
 	raw := src.Raw
 	if len(raw) == 0 {
-		raw = json.RawMessage("{}")
+		// A source with no provider document of its own is the web or a doorway's seed: keep its proposed fields
+		// (title, year, creators, cover) in the snapshot so a later read can show what it proposed.
+		if src.Title != "" || src.Year != 0 || len(src.Creators) > 0 || len(src.Details) > 0 ||
+			src.CoverPath != "" || src.CoverSource != "" {
+			encoded, err := json.Marshal(src)
+			if err != nil {
+				return "", fmt.Errorf("store: encode source snapshot: %w", err)
+			}
+			raw = encoded
+		} else {
+			raw = json.RawMessage("{}")
+		}
 	}
 	citations, err := json.Marshal(src.Citations)
 	if err != nil {
@@ -166,6 +177,16 @@ func (s *Store) Sources(ctx context.Context, workID string) ([]domain.Source, er
 		src := domain.Source{
 			Provider: row.Provider, ProviderID: row.ProviderID, Trust: domain.Trust(row.Trust),
 			PolarisThreadID: row.PolarisThreadID, Raw: json.RawMessage(row.RawJson),
+		}
+		// A web or seed source keeps its proposed fields inside the snapshot. A provider source's snapshot is the
+		// provider's own document, so only a snapshot carrying the source's own provider and trust is one of ours.
+		var stored domain.Source
+		if json.Unmarshal([]byte(row.RawJson), &stored) == nil && stored.Provider == row.Provider &&
+			stored.Trust == domain.Trust(row.Trust) && (stored.Title != "" || stored.Year != 0 ||
+			len(stored.Creators) > 0) {
+			stored.ProviderID, stored.PolarisThreadID, stored.Raw = row.ProviderID, row.PolarisThreadID, nil
+			stored.Citations = nil
+			src = stored
 		}
 		_ = json.Unmarshal([]byte(row.CitationsJson), &src.Citations)
 		out = append(out, src)
@@ -284,7 +305,7 @@ func saveEntry(ctx context.Context, q *db.Queries, e domain.Entry, id string, sp
 	res, err := q.SaveEntry(ctx, db.SaveEntryParams{
 		WorkID: e.WorkID, RatingQ: int64(e.Rating), RatingScale: scale,
 		Favourite: boolToInt(e.Favourite), Season: seasonPtr(e.Season), Verdict: e.Verdict,
-		Body: e.Body, BodyOrigin: string(e.BodyOrigin), BodySpansJson: string(spans),
+		Body: e.Body, BodyOrigin: string(e.BodyOrigin), ExternalRef: e.ExternalRef, BodySpansJson: string(spans),
 		Format: e.Format, Completion: string(e.CompletionState()), Progress: e.Normalized().Progress,
 		FinishedOn: nullableString(e.FinishedOn), UpdatedAt: now.Format(timeLayout), ID: id,
 	})
@@ -362,9 +383,26 @@ func (s *Store) LibraryPage(ctx context.Context, query domain.LibraryQuery, curs
 		toArg = query.To
 	}
 	beforeID := nullableString(cursor.ID)
+	externalRefArg := any(nil)
+	if query.ExternalRef != "" {
+		externalRefArg = query.ExternalRef
+	}
 
 	var rows []db.Entry
-	if query.Deleted {
+	if query.ExternalRef != "" && !query.Deleted && query.Sort != domain.SortRating &&
+		query.Shelf != domain.CompletionWantTo {
+		// The doorway's lookup: exact on the ref, newest first, through the partial index.
+		page, err := s.ReadQueries().ListLibraryByRef(ctx, db.ListLibraryByRefParams{
+			ExternalRef: query.ExternalRef, Medium: mediumArg, Favourite: favouriteArg, WorkID: workArg,
+			Shelf: stringNull(string(query.Shelf)), RatingMin: ratingMinArg, RatingMax: ratingMaxArg,
+			FinishedFrom: fromArg, FinishedTo: toArg,
+			BeforeFinishedOn: nullableString(cursor.FinishedOn), BeforeID: beforeID, RowLimit: int64(limit + 1),
+		})
+		if err != nil {
+			return nil, domain.Cursor{}, fmt.Errorf("store: list library by ref: %w", err)
+		}
+		rows = page
+	} else if query.Deleted {
 		page, err := s.ReadQueries().ListDeletedPage(ctx, db.ListDeletedPageParams{
 			Medium: mediumArg, Favourite: favouriteArg, WorkID: workArg, Shelf: stringNull(string(query.Shelf)),
 			RatingMin: ratingMinArg, RatingMax: ratingMaxArg,
@@ -378,7 +416,8 @@ func (s *Store) LibraryPage(ctx context.Context, query domain.LibraryQuery, curs
 		rows = page
 	} else if query.Sort == domain.SortRating {
 		page, err := s.ReadQueries().ListLibraryByRating(ctx, db.ListLibraryByRatingParams{
-			Medium: mediumArg, Favourite: favouriteArg, WorkID: workArg, Shelf: stringNull(string(query.Shelf)),
+			Medium: mediumArg, Favourite: favouriteArg, WorkID: workArg, ExternalRef: externalRefArg,
+			Shelf:     stringNull(string(query.Shelf)),
 			RatingMin: ratingMinArg, RatingMax: ratingMaxArg,
 			FinishedFrom: fromArg, FinishedTo: toArg,
 			BeforeRank:      rankNull(cursor.CompletionRank, cursor.ID != ""),
@@ -394,7 +433,7 @@ func (s *Store) LibraryPage(ctx context.Context, query domain.LibraryQuery, curs
 		// A wish has no finish date, so the library's newest order would put every row in the same undated tie and
 		// leave it to the id, which is a random string. It is ordered by when it was added (S22.2).
 		page, err := s.ReadQueries().ListWantedPage(ctx, db.ListWantedPageParams{
-			Medium: mediumArg, Favourite: favouriteArg, WorkID: workArg,
+			Medium: mediumArg, Favourite: favouriteArg, WorkID: workArg, ExternalRef: externalRefArg,
 			RatingMin: ratingMinArg, RatingMax: ratingMaxArg,
 			FinishedFrom: fromArg, FinishedTo: toArg,
 			BeforeID:        beforeID,
@@ -475,18 +514,30 @@ func (s *Store) LibraryCount(ctx context.Context, query domain.LibraryQuery) (in
 	}
 	// The two lists have different shelf rules (the Deleted list has no "not a wish" default), so each has its own
 	// count rather than one number that would disagree with one of them.
+	externalRefArg := any(nil)
+	if query.ExternalRef != "" {
+		externalRefArg = query.ExternalRef
+	}
 	var (
 		total int64
 		err   error
 	)
-	if query.Deleted {
+	switch {
+	case query.Deleted:
 		total, err = s.ReadQueries().CountDeleted(ctx, db.CountDeletedParams{
 			Medium: mediumArg, Favourite: favouriteArg, WorkID: workArg, Shelf: stringNull(string(query.Shelf)),
 			RatingMin: ratingMinArg, RatingMax: ratingMaxArg, FinishedFrom: fromArg, FinishedTo: toArg,
 		})
-	} else {
+	case query.ExternalRef != "":
+		total, err = s.ReadQueries().CountLibraryByRef(ctx, db.CountLibraryByRefParams{
+			ExternalRef: query.ExternalRef, Medium: mediumArg, Favourite: favouriteArg, WorkID: workArg,
+			Shelf: stringNull(string(query.Shelf)), RatingMin: ratingMinArg, RatingMax: ratingMaxArg,
+			FinishedFrom: fromArg, FinishedTo: toArg,
+		})
+	default:
 		total, err = s.ReadQueries().CountLibrary(ctx, db.CountLibraryParams{
-			Medium: mediumArg, Favourite: favouriteArg, WorkID: workArg, Shelf: stringNull(string(query.Shelf)),
+			Medium: mediumArg, Favourite: favouriteArg, WorkID: workArg, ExternalRef: externalRefArg,
+			Shelf:     stringNull(string(query.Shelf)),
 			RatingMin: ratingMinArg, RatingMax: ratingMaxArg, FinishedFrom: fromArg, FinishedTo: toArg,
 		})
 	}
@@ -781,13 +832,59 @@ func (s *Store) CreateSession(ctx context.Context, sess domain.Session) error {
 	if len(messages) == 0 {
 		messages = json.RawMessage("[]")
 	}
+	seedJSON := "{}"
+	if sess.Seed.Medium != "" {
+		encoded, err := json.Marshal(sess.Seed)
+		if err != nil {
+			return fmt.Errorf("store: encode session seed: %w", err)
+		}
+		seedJSON = string(encoded)
+	}
 	now := s.Now().UTC().Format(timeLayout)
 	return s.InTx(ctx, func(q *db.Queries) error {
 		return q.CreateSession(ctx, db.CreateSessionParams{
 			ID: sess.ID, Kind: string(sess.Kind), Title: sess.Title, EntryID: nullableString(sess.EntryID),
-			MessagesJson: string(messages), State: string(sess.State), CreatedAt: now, UpdatedAt: now,
+			MessagesJson: string(messages), SeedJson: seedJSON, State: string(sess.State),
+			CreatedAt: now, UpdatedAt: now,
 		})
 	})
+}
+
+// ClaimSeed marks a session's seed as applied and returns it, once. A reconnect, a second device or a restart after
+// the seed step ran finds Applied true and gets ok=false, so the seed step never runs twice. The check and the mark
+// are one transaction, so two sockets opening at once cannot both claim it.
+func (s *Store) ClaimSeed(ctx context.Context, sessionID string) (domain.Seed, bool, error) {
+	var seed domain.Seed
+	claimed := false
+	err := s.InTx(ctx, func(q *db.Queries) error {
+		row, err := q.GetSession(ctx, sessionID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("store: read session seed: %w", err)
+		}
+		var stored domain.SessionSeed
+		if row.SeedJson != "" && row.SeedJson != "{}" {
+			if unmarshalErr := json.Unmarshal([]byte(row.SeedJson), &stored); unmarshalErr != nil {
+				return fmt.Errorf("store: read session seed: %w", unmarshalErr)
+			}
+		}
+		if stored.Medium == "" || stored.Applied || row.State != string(domain.SessionActive) {
+			return nil
+		}
+		stored.Applied = true
+		encoded, err := json.Marshal(stored)
+		if err != nil {
+			return fmt.Errorf("store: encode session seed: %w", err)
+		}
+		if err := q.UpdateSessionSeed(ctx, db.UpdateSessionSeedParams{SeedJson: string(encoded), ID: sessionID}); err != nil {
+			return fmt.Errorf("store: claim session seed: %w", err)
+		}
+		seed, claimed = stored.Seed, true
+		return nil
+	})
+	return seed, claimed, err
 }
 
 // Session reads one session.
@@ -930,7 +1027,8 @@ func (s *Store) entryParams(e domain.Entry) (db.CreateEntryParams, error) {
 		Favourite: boolToInt(e.Favourite), Season: nullableInt(e.Season), Verdict: e.Verdict, Body: e.Body,
 		BodyOrigin: string(e.BodyOrigin), ImportedFrom: e.ImportedFrom, BodySpansJson: string(spans),
 		Format: e.Format, Completion: string(e.CompletionState()), Progress: e.Normalized().Progress,
-		FinishedOn: nullableString(e.FinishedOn), Status: status, CreatedAt: now, UpdatedAt: now,
+		ExternalRef: e.ExternalRef, FinishedOn: nullableString(e.FinishedOn), Status: status,
+		CreatedAt: now, UpdatedAt: now,
 	}, nil
 }
 
@@ -950,7 +1048,8 @@ func entryFromRow(row db.Entry) domain.Entry {
 		ID: row.ID, WorkID: row.WorkID, Rating: int(row.RatingQ), RatingScale: row.RatingScale,
 		Favourite: row.Favourite == 1, Season: intPtr(row.Season), Verdict: row.Verdict, Body: row.Body,
 		BodyOrigin: domain.BodyOrigin(row.BodyOrigin), ImportedFrom: row.ImportedFrom,
-		Format: row.Format, FinishedOn: derefString(row.FinishedOn), Status: domain.Status(row.Status),
+		ExternalRef: row.ExternalRef, Format: row.Format, FinishedOn: derefString(row.FinishedOn),
+		Status:     domain.Status(row.Status),
 		Completion: domain.Completion(row.Completion), Progress: row.Progress,
 		Deleted: row.DeletedAt != nil,
 	}
@@ -970,6 +1069,9 @@ func sessionFromRow(row db.Session) domain.Session {
 		EntryID: derefString(row.EntryID), State: domain.SessionState(row.State),
 		DraftVersion: int(row.DraftVersion),
 		Messages:     json.RawMessage(row.MessagesJson),
+	}
+	if row.SeedJson != "" && row.SeedJson != "{}" {
+		_ = json.Unmarshal([]byte(row.SeedJson), &out.Seed)
 	}
 	out.CreatedAt, _ = time.Parse(timeLayout, row.CreatedAt)
 	out.UpdatedAt, _ = time.Parse(timeLayout, row.UpdatedAt)

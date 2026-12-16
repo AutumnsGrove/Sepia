@@ -125,7 +125,7 @@ func newFlowRigDecided(t *testing.T, wrap func(http.Handler) http.Handler, scrip
 	srv.Start()
 	return &socketRig{
 		t: t, server: srv, inner: inner, db: db, engine: engine, host: host, dataDir: dataDir,
-		tmdb: tmdb, chat: chat,
+		tmdb: tmdb, ol: ol, chat: chat,
 	}
 }
 
