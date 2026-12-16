@@ -67,4 +67,9 @@ func TestUpgradingForTheWebsiteMediumKeepsEveryWork(t *testing.T) {
 		VALUES ('w-live', 'website', 'Example', '2026-12-16T00:00:00Z', '2026-12-16T00:00:00Z')`); err != nil {
 		t.Errorf("the website medium was refused after the migration: %v", err)
 	}
+	// The rebuild drops the search triggers before the table goes and recreates them afterwards; the doctor
+	// requires all four, and a migration that lost one would stop search following writes.
+	if err := s.VerifyTriggers(ctx); err != nil {
+		t.Errorf("VerifyTriggers after the rebuild: %v", err)
+	}
 }
