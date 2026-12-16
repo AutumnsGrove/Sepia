@@ -25,7 +25,7 @@ table's `CHECK` has the same list. `other` is a schema catch-all with no bank, n
 the medium picker (`banks.Mediums()` returns the media with banks). Games and theatre already go through the
 Polaris web fallback when no provider serves the medium; `log_without_details` creates a manual work when
 Polaris is off or comes back empty. S17 says what counts as one work lives in [`../../PLAN.md`](../../PLAN.md)
-section 7. The issue is [#105](https://github.com/AutumnsGrove/Sepia/issues/103).
+section 7. The issue is [#105](https://github.com/AutumnsGrove/Sepia/issues/105).
 
 ## Settled
 
@@ -57,33 +57,57 @@ Answered by Autumn on 2026-12-16, before the slice started.
 
 Each stage is one sitting and leaves `make check` passing.
 
+The medium list is written out by hand in several places the contract generator does not cover; every one must
+accept `website` in this slice, or the medium half-works:
+
+- `internal/domain/medium.go` and `internal/banks/banks.go` (the bank loader's closed set; without it a
+  `medium: [website]` bank fails to load);
+- `config/decisions/wording.yaml` (the preamble and the `medium` check's options);
+- `internal/agent/prompts/system.txt`, `tool_set_medium.txt` and `tool_media_lookup.txt`;
+- `internal/agent/pipeline.go` (the medium label), `internal/agent/words.go` (the `url` provider's name) and
+  the corpus's group list in `internal/agent/corpus.go`;
+- `internal/server/rest.go` (the `GET /api/entries?medium=` filter) and `internal/server/wire.go`
+  (`wireMedium`, which would otherwise send `website` as `other`);
+- the frontend's own lists: `web/src/lib/session/format.ts` (`mediumText`), the Library's medium chips in
+  `web/src/routes/library/+page.svelte`, and `web/src/lib/components/Cover.svelte` (`byMedium`);
+- `api/openapi.yaml` and `api/events.schema.json`, then regenerate the Go and TypeScript contract with
+  `make gen`.
+
 1. **S23.1 Domain.** Add `website` to `domain.Mediums()`, `ParseMedium`, the medium display name ("A
    website", "Websites") and the deterministic cues ("this website", "this page", "the site") with the
    usual ambiguous phrases left out. Add `CanonicalPageURL(raw string) (string, bool)` with the exact rules
    above, bounded at 2,048 characters, rejecting control characters, credentials, non-http(s) schemes and a
    missing host. Tests are the rule table; a property asserts idempotence and that equivalent URLs land on
    one identity. Add the `url` provider display name ("the page") and the website `details_json` shape
-   (`url`, `domain`).
+   (`url`, `domain`). The medium label and the cues are in `domain`; `internal/agent/pipeline.go`'s
+   `mediumLabel` and `internal/agent/words.go`'s provider label are updated with them.
 2. **S23.2 Data.** The next migration rebuilds `works` to allow `website` in its `CHECK` (SQLite cannot
    alter a `CHECK`; copy every row the way 0004 rebuilt `entries`, recreate indexes, keep foreign keys and
    triggers intact). Regenerate sqlc. A migration test from a populated database proves every existing work
    and entry is unchanged and a website row is accepted. Add the `website` medium to the contract's `Medium`
-   enum and regenerate; existing golden examples stay valid.
-3. **S23.3 Bank, card and mockups.** Write `config/questions/websites.yaml` for Autumn to cut: its own
+   enum in `api/openapi.yaml` and `api/events.schema.json`, regenerate the Go and TypeScript contract with
+   `make gen`, and update the two server-side closed sets (`rest.go`'s medium filter and `wire.go`'s
+   `wireMedium`); existing golden examples stay valid.
+3. **S23.3 Bank, card, decisions and prompts.** Add `website` to the bank loader's `mediums` set
+   (`internal/banks/banks.go`) and write `config/questions/websites.yaml` for Autumn to cut: its own
    categories, a few single questions, and the shared vocabularies it includes (adding `website` to a shared
-   category's `media` list only where the bank includes it). The card shows the page's host and source link
-   and the published year when known, with a landscape cover slot for the OG image's shape. The Library's
-   medium chips and rows gain Website. Render the card and row at phone width, compare with the mockups and
-   add frames if the layout changes.
+   category's `media` list only where the bank includes it). Add `website` to `config/decisions/wording.yaml`
+   (the preamble and the `medium` check's options), and to the agent's prompts (`system.txt`,
+   `tool_set_medium.txt`, `tool_media_lookup.txt`), which currently list the media by hand. Add a `website`
+   corpus group. The card shows the page's host and source link and the published year when known, with a
+   landscape cover slot for the OG image's shape. Render the card and row at phone width, compare with the
+   mockups and add frames if the layout changes.
 4. **S23.4 Agent and session.** A `website` lookup runs the Polaris web lookup on its own when Polaris is
    configured, exactly like a game; a URL in her message becomes the page identity (the title is what she
    said, what the web answer gives, or the host). Polaris off or empty opens the normal `lookup_failed`
    card whose "log without details" creates a manual website work that still carries the canonical URL. The
    site source snapshot stores the page URL and the proposed fields as `unverified`. No new decision checks
    and no new interaction kind. Extend the fixture corpus.
-5. **S23.5 Frontend and contract.** The Library chip and row, the card's website facts, the entry page's
-   source link and details, the openapi examples, and any copy that lists the media. Render and look at it
-   on a phone viewport.
+5. **S23.5 Frontend and contract.** Update the frontend's hand-written medium lists (`mediumText` in
+   `web/src/lib/session/format.ts`, the Library's medium chips in `web/src/routes/library/+page.svelte`, and
+   `byMedium` in `web/src/lib/components/Cover.svelte`), the Library row, the card's website facts, the entry
+   page's source link and details, the openapi examples, and any copy that lists the media. Render and look
+   at it on a phone viewport.
 6. **S23.6 Docs.** `PLAN.md` 7 (already written with this plan), `STANDARDS.md` limits (a page URL is 2,048
    characters in and out), `slices/README.md`, and a `BUILD-LOG.md` line when built.
 
