@@ -14,7 +14,8 @@ S06 (the provider interface), S05 (banks), S15 (the web fallback covers the gaps
 
 Books and film and TV exist. Theatre and other are logged today through the web fallback or as a manual work,
 with no provider and no tailored questions. (Albums, games and podcasts were added by S17a, S17b and S17c;
-theatre is parked — Autumn doubts she will use it.)
+theatre is parked — Autumn doubts she will use it. Websites are [S23](S23-websites.md), not S17d: a page has
+no provider and its URL is the work's identity.)
 
 ## Settled
 

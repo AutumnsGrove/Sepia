@@ -5,8 +5,8 @@
 Sepia is the ink a cuttlefish keeps, and the warm tone a print was once given so it would outlast the
 paper. This is that, for everything I finish: one private place to review any medium.
 
-Reviews for **any** medium in one place: films, TV, books, games, albums, podcasts, theatre, whatever
-comes next. Not a catalogue of what exists — a record of what *I* thought, typed in a chat the way I
+Reviews for **any** medium in one place: films, TV, books, games, albums, podcasts, websites, theatre,
+whatever comes next. Not a catalogue of what exists — a record of what *I* thought, typed in a chat the way I
 actually talk, with an agent doing the boring part: pulling the title, the year, the creators, the cover
 from the right library, merging them into one clean entry, and then asking me the handful of questions
 that turn a paragraph of enthusiasm into a review worth keeping.
@@ -15,9 +15,10 @@ Replaces a mix of apps (Fable for books today) with one thing on my own infrastr
 point at from my phone, that keeps its own backups in Cloudflare R2, and that will still open in ten
 years.
 
-**Status: built and live on the potato.** S00 and S02 to S16 are shipped, plus S21 and S22; S17 (more media)
-is the next slice, then the screenshot import and the export, import and verify work. `PLAN.md` is the source of
-truth; `README.md` is the pitch. The slice status is in [`docs/slices/README.md`](docs/slices/README.md).
+**Status: built and live on the potato.** S00 and S02 to S16 are shipped, plus S17a to S17c, S21 and S22;
+S19 (export, import, verify) is next, and S23 (websites) and S24 (the Harbor link) are planned with their
+decisions recorded. S18 (screenshot import) is dropped. `PLAN.md` is the source of truth; `README.md` is the
+pitch. The slice status is in [`docs/slices/README.md`](docs/slices/README.md).
 
 **Port: 8893.** Reserved on the potato, verified free 2026-10-30. The container publishes to
 `127.0.0.1:8893` only; `tailscale serve` is the way in, so the URL it will answer on is

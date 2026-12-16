@@ -19,7 +19,10 @@ Meridian tile uses `http://localhost:8893/healthz`.
 
 **Built and live, one Phase 2 slice short.** S00 and S02 to S16 are built, plus S21 and S22; the app is deployed
 on the potato (S13) with the nightly backup (S14), and `make dev` runs the same service offline against the
-world. S01's spikes are partly written up. S17a (albums, through MusicBrainz), S17b (games, through the Polaris web fallback) and S17c (podcasts, through Apple's Podcasts Search API) are built; S19 (export, import, verify) is next, theatre is parked, and S18 (screenshot import) is dropped because the Fable works were imported by hand. The repo holds
+world. S01's spikes are partly written up. S17a (albums, through MusicBrainz), S17b (games, through the Polaris web
+fallback) and S17c (podcasts, through Apple's Podcasts Search API) are built; S19 (export, import, verify) is next,
+S23 (websites) and S24 (the Harbor link) are planned with their decisions recorded, theatre is parked, and S18
+(screenshot import) is dropped because the Fable works were imported by hand. The repo holds
 the shipped Go service, the embedded SvelteKit frontend, the contract, the mockups and the plans;
 [`docs/slices/README.md`](docs/slices/README.md) is the status table.
 

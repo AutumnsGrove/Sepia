@@ -20,14 +20,20 @@ Principles, in the order they matter:
   number the client has seen (0 for a fresh connection).
 - **One socket per open session.** Library, drafts count, search and entry pages are plain REST that
   refresh when the app regains focus. A new session is created with `POST /api/sessions`
-  (`{kind: "entry" | "general"}`) before connecting.
+  (`{kind: "entry" | "general", title?, seed?}`) before connecting. A `seed` is work metadata only
+  (`medium`, `title`, `creator`, `year`, `url`, `cover_url`, `ref`), never review text: it is stored on
+  the session (S24), never becomes one of her messages and never feeds body spans. A seeded entry session
+  applies the seed once when it opens, without a user message; nothing is saved by the seed.
 - **Host and Origin checks.** `Host` is checked against an allow-list on every request (the tailnet name and
   loopback), which defeats DNS rebinding, where `Origin` and `Host` are both the attacker's name.
 - **Origin check on the upgrade, and on every state-changing request.** Browsers do not apply the
   same-origin rule to WebSockets, and this app has no login, so a hostile page opened on a phone that is
   on the tailnet could otherwise reach it. The service accepts only its own origin
   (`https://lepotato.taild95077.ts.net:8893`, and `http://localhost:*` in dev). JSON POSTs also require
-  `Content-Type: application/json`, which a cross-site form cannot send.
+  `Content-Type: application/json`, which a cross-site form cannot send. **Reads are the one exception**
+  (S24): a configured list of exact read-only origins (`SEPIA_READ_ORIGINS`, Harbor) may `GET`/`HEAD` the
+  `/api/` reads with `Access-Control-Allow-Origin` and `Vary: Origin`; never a state-changing route or
+  the socket, never credentials, never `*`.
 - **Heartbeat.** The server sends a ping every 20 s. A client that hears nothing for 45 s treats the
   socket as dead and reconnects.
 - **Reconnect.** Backoff of 0.5, 1, 2, 4, 8 s, capped at 15 s, with jitter, and an immediate attempt when

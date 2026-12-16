@@ -3,8 +3,8 @@
 Sepia is built as **vertical slices**, one plan file each, so any agent can pick one up cold, build it test
 first, and leave the app working and releasable. Standing rules, invariants, gates and the definition of done
 are in [`../BUILD.md`](../BUILD.md). **Read it first**, then [`../STANDARDS.md`](../STANDARDS.md). The status column
-is the truth: S00 and S02 to S16 are built, plus S21 and S22; S13 and S14 are live on the potato, S18 is dropped
-(imported by hand), S17a (albums) is built, and the rest is plan.
+is the truth: S00 and S02 to S16 are built, plus S17a to S17c, S21 and S22; S13 and S14 are live on the potato,
+S18 is dropped (imported by hand), S23 (websites) and S24 (the Harbor link) are planned, and the rest is plan.
 
 ## How to read a slice plan
 
@@ -37,6 +37,8 @@ Phase 2:  S15 web fallback (done) ─┐
           S16 search and chat ├─► S17 more media (repeatable; S17a albums, S17b games and S17c podcasts done)
           S21 wishlist and didn't finish (needs only S04, S09, S12, all built)
           S22 the Library's three shelves (done; the design for #31 is in the mockups)
+          S17 / S15 ─► S23 websites (needs S06, S15, banks and the web fallback)
+          S23 ─► S24 the Harbor link (Harbor#116 / Sepia#100; needs S09, S12)
 Phase 3:  dropped: the Fable works were brought in by hand on 2026-12-15
 Phase 4:  S19 export, import, verify
 Later:    S20 parked
@@ -82,6 +84,8 @@ S09 needs S02, S07 and S08. S13 needs a working app (S09 and S12).
 | S21 | [Wishlist and didn't finish](S21-wishlist-and-unfinished.md) | 2 | done |
 | #31 | Library design pass | 2 | closed: designed in the mockups (03 frames 4 to 9, 04 frames 1b to 1e) and built by S22 |
 | S22 | [The Library's three shelves](S22-library-shelves.md) | 2 | done |
+| S23 | [Websites](S23-websites.md) | 2 | planned: decisions recorded 2026-12-16 ([#105](https://github.com/AutumnsGrove/Sepia/issues/105)) |
+| S24 | [The Harbor link](S24-the-harbor-link.md) | 2 | planned: decisions recorded 2026-12-16 ([#100](https://github.com/AutumnsGrove/Sepia/issues/100), [Harbor#116](https://github.com/AutumnsGrove/Harbor/issues/116)) |
 
 **S15 is built.** The web fallback is live code: a Polaris client at `POST /api/ask` on the potato's loopback, the
 `lookup_web` and `ask_polaris_freeform` tools, one unverified `polaris` source per answer with its pages and its
@@ -137,6 +141,8 @@ the receipts import, the REST routes and the Backups screen are deployed, and `s
 (a snapshot and its weekly in R2, a restore on a scratch copy that matched the live library, and the screen showing
 both). S15 is built (above). **S17a (albums), S17b (games) and S17c (podcasts) are built**, so albums, games,
 podcasts, books, films and TV coexist in one library and Phase 2's exit is met pending the operator's G8 review;
-S17d (theatre) is parked and everything from S19 on is still plan, spec and mockup; S18 is dropped. The decisions backend, the two metadata providers, Polaris and R2 are reachable through the fakes in
+S17d (theatre) is parked; S23 (websites, one page as the work) and S24 (the Harbor link: a browser-seeded
+session and a read-only CORS read-back) are planned with their decisions recorded, and everything from S19 on
+is still plan, spec and mockup; S18 is dropped. The decisions backend, the two metadata providers, Polaris and R2 are reachable through the fakes in
 `internal/world`; `sepia-dev` runs the real service against them, offline, with no keys, and now includes a fake
 Polaris so a web lookup works end to end there. The live calls against the real providers are the operator's.

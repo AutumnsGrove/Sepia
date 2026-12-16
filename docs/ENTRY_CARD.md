@@ -109,6 +109,8 @@ A field that came from the web or was entered manually carries a small dashed ma
   unverified becomes canonical without that tap (rule 4).
 - A manual work created during an outage carries the marker on its whole Work block until a "fill in
   details" retry finds it.
+- A work seeded from Harbor starts the same way: the seed's title, creator, year and cover are proposed
+  fields with the page URL as their source, and nothing becomes canonical until her tap (S24).
 
 ## 6. The "why" sheet
 

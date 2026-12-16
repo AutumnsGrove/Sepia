@@ -93,7 +93,7 @@ That entry is then browsable, searchable and filterable across media in plain vi
 | Decision routing | Inside an entry session **the session sets the default** (an open question card means a reply is answering it; a draft means a message adds to it) and a decision overrides it only above **0.80**. From the home screen the `intent` decision routes: `log_review` and `import_review` start an entry session, and `find_entries`, `edit_entry` and `chitchat` go to the general chat. The state sent with each call is **the latest message, any open question, and the work's title**, as separate sources. `format`, `revisit` and the `mentions_*` flags run only for `log_review`. A split medium read (runner-up at least 0.25 and the leader under 0.30 ahead) triggers the "book or film?" card |
 | Extraction | **Deterministic parse first** (rating, date, obvious format cues). The decision model only for fuzzy fields (format, themes). If no rating is stated, the agent asks |
 | Medium ambiguity | When the decision model's medium read is split (e.g. "Dune": book or film), **ask "book or film?" before any lookup** |
-| Media model | Media-agnostic from the start: a `work` has a `medium` (film, tv, book, game, album, podcast, theatre, other) plus medium-specific fields as data, not columns |
+| Media model | Media-agnostic from the start: a `work` has a `medium` (film, tv, book, game, album, podcast, website, theatre, other) plus medium-specific fields as data, not columns |
 | Metadata | **One real API per medium first** (TMDB for film and TV, Open Library for books; other media added as we reach them), **merged into one canonical work** with per-source snapshots kept. **Polaris is the fallback** for anything the APIs miss |
 | Web lookups | Through the colocated **Polaris**, which already wraps SearXNG with a Brave fallback. Two tools: `lookup_web` (structured args: title, medium, creator, field wanted — the default) and `ask_polaris_freeform` (a free prompt, the escape hatch; logged only, no confirm tap). Calls carry `source: sepia` and live as normal Polaris threads, which its sidebar never shows. The thread id and citations are stored with the snapshot |
 | Web trust | Web-derived fields are **proposed, never canonical**: shown on the card as unverified with their source URL, accepted with one tap |
@@ -114,6 +114,8 @@ That entry is then browsable, searchable and filterable across media in plain vi
 | Photos | My own photos on a review (a ticket, a shelf) are deferred to Phase 5. The `media` table is used earlier, by screenshot import in Phase 3 |
 | Fable import | **Fable has no export.** The migration is a first-class image import in Phase 3: I attach screenshots in the chat and the agent reads them into drafts, asking only about gaps. **It imports the works, not the reviews**: title, creator, the rating as shown and the date, because a written review is not viewable outside the screen it was written on (her report and decision, 2026-11-22; not a measurement, because the body half cannot be measured), so the body stays mine to type or leave empty. **One session per title**, with any number of images for it. Originals are kept as the entry's source and mirrored to R2. The pinned model reads the images (its listing shows image input and its reading of stars, small type and dates was measured at 4 of 4 exact), with its own role so another model can replace it |
 | First media | **Books (Open Library) and films and TV (TMDB) together** in Phase 1, so the merge and disambiguation logic is proven against two real sources |
+| Websites | **A work is a single page**, not the whole site, and its canonical URL is the work's identity (decided 2026-12-16, S23). There is no metadata provider: a page goes through the Polaris web fallback or a manual work, and a page handed over from Harbor arrives identified. Its title, creator, year and cover are proposed fields until she accepts them; the cover is the page's public https OG image, with the Polaris fallback when it is absent or refused |
+| Harbor link | **Harbor hands a work over with a browser seed on `/new`** (metadata only: medium, title, creator, year, url, cover_url, ref; decided 2026-12-16, S24). Sepia stores the seed on the session, never as one of her messages, and records the namespaced ref (`harbor:<item-id>`) as `external_ref` on the entry so Harbor can look it up; **Harbor reads the saved entry from its own page with a narrow read-only CORS allow-list**, no proxy and no new secret. Every saved link gets the action; it starts a review only, and Add to wanted is later |
 | Ratings | **Quarter-star steps from 0.25 to 5.0**, stored as an **integer 1–20 (quarter-stars)** plus the scale name, so the scale can change later without a migration. **Favourite is a separate flag**, not the same as a top rating. **0 means not rated**, which only a wanted or abandoned entry can be |
 | Completion | An entry is **`want_to`, `finished` or `abandoned`**, a second dimension beside `status` (draft/saved): one is the lifecycle of a card, the other is what I have to say about the work. A **finished** entry needs a rating, and its body is optional: a rated work with nothing written about it is a real entry (a whole imported library is made of them, decided 2026-11-22), and an empty body has no origin to prove. An **abandoned** one needs a body and no rating, plus an optional line of **how far I got** in my own words. A **wanted** one needs neither, only the work and my confirm tap. The badge says **didn't finish** or **wanted**; a finished row carries none. `finished_on` keeps its column and is labelled **Finished** or **Stopped** from the completion. Logging a review for a wanted work edits that row rather than adding a second. Spec: [`docs/slices/S21-wishlist-and-unfinished.md`](docs/slices/S21-wishlist-and-unfinished.md) |
 | TV | A work is the **series** in v1. The schema lets an entry point at a season later, so there is no migration, but only the series flow is built |
@@ -328,6 +330,7 @@ entries (                    -- my review of a work; one work can have several o
   body TEXT,                           -- my words
   body_origin TEXT,                    -- extracted | typed | mixed | imported
   imported_from TEXT,                  -- e.g. fable; NULL for entries written in Sepia
+  external_ref TEXT,                   -- a namespaced doorway, e.g. harbor:<item-id>; empty for a review started in Sepia
   body_spans_json TEXT,                -- where each kept span sits in the session's messages
   format TEXT,                         -- cinema | streaming | audiobook | hardback | …
   completion TEXT,                     -- want_to | finished | abandoned; what I have to say about it
@@ -347,6 +350,7 @@ sessions (                   -- the app's own conversations; nova's are not impo
   title,                     -- for a general chat, its first question, so past chats can be listed
   entry_id,                  -- NULL for general; set for an entry session (resumable draft)
   messages_json, state,      -- active | saved | discarded
+  seed_json,                 -- the validated work metadata a doorway opened the session with; empty when none
   created_at, updated_at
 )
 
@@ -437,6 +441,12 @@ Field-level merge rules:
   year; `details_json` carries the primary and secondary types, the first release date, and the earliest
   official release's title, status, date and country plus the release count. Labels and track counts would
   need a second per-release call, so they are not fetched.
+- **Websites.** A work is a **single page**, not a site (decided 2026-12-16). The canonical page URL is the
+  identity: `primary_provider = "url"`, `primary_id` the canonical URL, with `details_json` holding the
+  canonical URL and its host. The canonical form lowercases the scheme and host, drops the default port and
+  the fragment, makes an empty path `/`, removes known tracking parameters (`utm_*`, `gclid`, `fbclid`) and
+  leaves everything else as written. There is no metadata provider: title, creator, year and cover are
+  proposed fields from the Polaris web fallback or a doorway, unverified until she accepts them.
 
 A merge never deletes a snapshot. `work_sources` is the audit trail, and re-merging is a command, not a
 migration.
@@ -474,7 +484,7 @@ and the standing rules are in [`docs/BUILD.md`](docs/BUILD.md).
 |---|---|
 | 0 Prove the loop | S00 walking skeleton, S01 spikes |
 | 1 One entry, two sources, end to end | S02 contract, S03 domain core, S04 data layer, S05 banks and decisions, S06 providers, S07 session engine, S08 agent pipeline, S09 server, S10 frontend foundation, S11 logging UI, S12 reading UI, S13 deploy and update, S14 backups |
-| 2 Every medium, one library | S15 web fallback, S16 search and chat, S17 more media |
+| 2 Every medium, one library | S15 web fallback, S16 search and chat, S17 more media, S23 websites, S24 the Harbor link |
 | 3 Import from screenshots | S18, dropped 2026-12-15: the works were imported by hand |
 | 4 Trust it with the data | S19 |
 | 5, 6 Comfort, publication | S20 parked |
@@ -534,6 +544,9 @@ nightly backup has run and appeared in R2.
   body, then the answers).
 - The general chat, backed by `search_library`, with edits going through a confirm card.
 - Duplicate detection and the "this already exists" path.
+- Websites as a medium (S23: a single page as the work, URL identity, OG-image cover with the Polaris
+  fallback) and the Harbor link (S24: a browser-seeded session from a Harbor item, an `external_ref`
+  lookup, and a read-only CORS allow-list so the Harbor item shows the saved review).
 
 **Done when:** reviews of four different media coexist in one library and the filters work on a phone.
 
@@ -621,7 +634,10 @@ not a cheaper model.
 10. **Only my own origin and host may talk to the service.** There is no login, and browsers do not apply
     the same-origin rule to WebSockets, so the `Origin` header is checked on the socket upgrade and on every
     state-changing request, and the `Host` header is checked against an allow-list on every request. Both,
-    because a DNS-rebinding attack makes `Origin` and `Host` the attacker's own name.
+    because a DNS-rebinding attack makes `Origin` and `Host` the attacker's own name. The one exception
+    (decided 2026-12-16, S24): a configured list of exact read-only origins (Harbor) may `GET`/`HEAD` the
+    `/api/` reads with `Access-Control-Allow-Origin`; never a state-changing route, never the socket, never
+    credentials and never `*`.
 
 ## 12. Working agreement
 

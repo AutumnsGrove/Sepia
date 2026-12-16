@@ -205,3 +205,39 @@ disappears, because both processes share the host's loopback.
   `cover_too_large`, and the size check must run before the image is decoded or a decompression bomb is a decode.
 - **A bidi override in a title is a display attack**, not just noise: U+202E can make "drama" read as something
   else on a card. Provider text drops control, format and bidi characters, and separates runs with a space.
+
+## 2026-12-16 — Websites and the Harbor link (planning)
+
+Autumn asked whether Sepia can review websites and whether Harbor and Sepia can meet in the middle. The
+idea was already saved as two issues: [Harbor#116](https://github.com/AutumnsGrove/Harbor/issues/116) and
+[Sepia#100](https://github.com/AutumnsGrove/Sepia/issues/100). The facts, checked against the tree:
+
+- Sepia's medium list is `book, film, tv, game, album, podcast, theatre, other`; `other` has no bank, no
+  provider and no picker, and there is no URL identity on a work. Websites need a medium of their own.
+- Sepia's read API already exposes saved entries (`GET /api/entries/{id}`, `GET /api/entries`,
+  `/api/works/{id}`, `/api/search`), with no login; `Host` is allow-listed, writes and the socket also
+  check `Origin`, and there are no CORS headers. Drafts 404 on the entry read, deleted entries still answer
+  with `deleted_at`.
+- `POST /api/sessions` takes only `kind` and `title`; there is no seeded session and no external-ref lookup.
+  `imported_from` exists for `fable`-style imports, which is not what a Harbor doorway is.
+- Harbor's `GET /api/items` sits behind its `Tailscale-User-Login` lock and its container is on a bridge
+  network with the egress firewall, so a Sepia-to-Harbor server call is the awkward direction. The issues
+  already point Harbor -> Sepia.
+
+Her calls (2026-12-16), recorded in the plans and in `PLAN.md`:
+
+1. A website work is a **single page**; the canonical URL is the identity. No provider: Polaris fallback or
+   a manual work. Cover is the page's public https OG image with the Polaris fallback. -> [S23](slices/S23-websites.md),
+   issue [#105](https://github.com/AutumnsGrove/Sepia/issues/105).
+2. Harbor's action is on **every saved link**, starts a review only (Add to wanted later).
+3. The handoff is a **browser URL seed** on `/new` carrying work metadata only (no review text); the entry
+   stores a namespaced `external_ref` (`harbor:<item-id>`) and `GET /api/entries?external_ref=...` lets
+   Harbor find it without a stored link on its side.
+4. Harbor's page reads the saved entry **directly from the browser** through a narrow read-only CORS
+   allow-list on Sepia (`SEPIA_READ_ORIGINS`), no proxy, no secret, no Harbor network change. -> [S24](slices/S24-the-harbor-link.md),
+   issue #100.
+5. The seed is metadata, never one of her messages and never a source for her words; nothing saves without
+   her confirm. Provider-backed seeds still show the candidate picker; a website seed arrives identified.
+
+The Harbor-side plan document in Harbor's `docs/plans/` is not written yet; Harbor#116 carries the decisions
+in a comment until that repo picks it up.
