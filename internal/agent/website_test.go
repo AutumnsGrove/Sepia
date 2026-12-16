@@ -292,6 +292,21 @@ func TestWebsiteLookupMatchesTheSameURLWithADifferentTitle(t *testing.T) {
 	if out2.Draft.Entry.WorkID != out1.Draft.Entry.WorkID {
 		t.Errorf("the same canonical URL with a different title made two works: %q and %q", out1.Draft.Entry.WorkID, out2.Draft.Entry.WorkID)
 	}
+	// Two answers on one work still need distinct source identities, or accepting the second field updates both
+	// rows and the confirm reports already_accepted.
+	sources, err := r.store.Sources(ctx, out2.Draft.Entry.WorkID)
+	if err != nil {
+		t.Fatalf("Sources: %v", err)
+	}
+	if len(sources) != 2 {
+		t.Fatalf("sources = %d, want one per web answer", len(sources))
+	}
+	if sources[0].ProviderID == sources[1].ProviderID {
+		t.Errorf("two web answers share source identity %q", sources[0].ProviderID)
+	}
+	if _, err := r.session.AcceptFields(ctx, second.ID, out2.Draft.Version, []string{"polaris|polaris-b"}, "m2"); err != nil {
+		t.Fatalf("AcceptFields on the second answer: %v", err)
+	}
 }
 
 // Logging the same page twice through the outage path reuses the work its canonical URL already identifies.

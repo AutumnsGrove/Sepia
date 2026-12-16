@@ -667,10 +667,13 @@ func (s *RunState) storeWebAnswer(ctx context.Context, args lookupArgs, answer p
 	for _, field := range answer.Fields {
 		values[field.Name] = field.Value
 	}
-	provider, providerID := providers.ProviderPolaris, answer.ThreadID
-	if providerID == "" {
-		providerID = s.Agent.newID()
+	// The source identity stays one per web answer, so a second answer on the same page adds its own source row
+	// and accepting either field updates one row, not two. The work's own identity is the canonical URL below.
+	sourceProviderID := answer.ThreadID
+	if sourceProviderID == "" {
+		sourceProviderID = s.Agent.newID()
 	}
+	provider, providerID := providers.ProviderPolaris, sourceProviderID
 	details := map[string]string{}
 	if args.Medium == "website" {
 		if pageURL := s.pageURL(args); pageURL != "" {
@@ -736,7 +739,7 @@ func (s *RunState) storeWebAnswer(ctx context.Context, args lookupArgs, answer p
 	}
 
 	source := domain.Source{
-		Provider: providers.ProviderPolaris, ProviderID: providerID, Trust: domain.TrustUnverified,
+		Provider: providers.ProviderPolaris, ProviderID: sourceProviderID, Trust: domain.TrustUnverified,
 		Title: workTitle, OriginalTitle: values["original_title"], Year: year, Creators: creators,
 		Details: details, CoverPath: coverPath, CoverSource: coverSource,
 		Citations:       webCitationsOf(answer),
