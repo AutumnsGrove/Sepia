@@ -64,8 +64,9 @@ accept `website` in this slice, or the medium half-works:
   `medium: [website]` bank fails to load);
 - `config/decisions/wording.yaml` (the preamble and the `medium` check's options);
 - `internal/agent/prompts/system.txt`, `tool_set_medium.txt` and `tool_media_lookup.txt`;
-- `internal/agent/pipeline.go` (the medium label), `internal/agent/words.go` (the `url` provider's name) and
-  the corpus's group list in `internal/agent/corpus.go`;
+- `internal/agent/pipeline.go` (the medium label), `internal/agent/words.go` and its frontend mirror
+  `web/src/lib/session/format.ts` (`providerText`) for the `url` provider's name, and the corpus's group list
+  in `internal/agent/corpus.go`;
 - `internal/server/rest.go` (the `GET /api/entries?medium=` filter) and `internal/server/wire.go`
   (`wireMedium`, which would otherwise send `website` as `other`);
 - the frontend's own lists: `web/src/lib/session/format.ts` (`mediumText`), the Library's medium chips in
@@ -80,7 +81,9 @@ accept `website` in this slice, or the medium half-works:
    missing host. Tests are the rule table; a property asserts idempotence and that equivalent URLs land on
    one identity. Add the `url` provider display name ("the page") and the website `details_json` shape
    (`url`, `domain`). The medium label and the cues are in `domain`; `internal/agent/pipeline.go`'s
-   `mediumLabel` and `internal/agent/words.go`'s provider label are updated with them.
+   `mediumLabel`, `internal/agent/words.go`'s `providerLabel` and its frontend mirror `providerText` in
+   `web/src/lib/session/format.ts` (otherwise an accepted website card falls back to "Matched") are updated
+   with them.
 2. **S23.2 Data.** The next migration rebuilds `works` to allow `website` in its `CHECK` (SQLite cannot
    alter a `CHECK`; copy every row the way 0004 rebuilt `entries`, recreate indexes, keep foreign keys and
    triggers intact). Regenerate sqlc. A migration test from a populated database proves every existing work
@@ -103,9 +106,10 @@ accept `website` in this slice, or the medium half-works:
    card whose "log without details" creates a manual website work that still carries the canonical URL. The
    site source snapshot stores the page URL and the proposed fields as `unverified`. No new decision checks
    and no new interaction kind. Extend the fixture corpus.
-5. **S23.5 Frontend and contract.** Update the frontend's hand-written medium lists (`mediumText` in
-   `web/src/lib/session/format.ts`, the Library's medium chips in `web/src/routes/library/+page.svelte`, and
-   `byMedium` in `web/src/lib/components/Cover.svelte`), the Library row, the card's website facts, the entry
+5. **S23.5 Frontend and contract.** Update the frontend's hand-written medium and provider lists
+   (`mediumText` and `providerText` in `web/src/lib/session/format.ts`, the Library's medium chips in
+   `web/src/routes/library/+page.svelte`, and `byMedium` in `web/src/lib/components/Cover.svelte`), the
+   Library row, the card's website facts, the entry
    page's source link and details, the openapi examples, and any copy that lists the media. Render and look
    at it on a phone viewport.
 6. **S23.6 Docs.** `PLAN.md` 7 (already written with this plan), `STANDARDS.md` limits (a page URL is 2,048
