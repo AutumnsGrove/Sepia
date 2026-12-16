@@ -32,6 +32,7 @@ func (a *Agent) newTools() *tool.Registry {
 			"medium":  enumProp(domain.Mediums(), "What kind of work it is."),
 			"creator": stringProp("Artist, author, director or showrunner, if she said one."),
 			"year":    map[string]any{"type": "integer", "minimum": 0, "maximum": 9999},
+			"url":     pageURLProp("The page address for a website, when she gave one. It is the work's identity."),
 		}, []string{"title"}),
 		ReadOnly: false, OpenWorld: true,
 	}, mediaLookup))
@@ -43,6 +44,7 @@ func (a *Agent) newTools() *tool.Registry {
 			"medium":  enumProp(domain.Mediums(), "What kind of work it is."),
 			"creator": stringProp("Author, director, composer or studio, if she said one."),
 			"year":    map[string]any{"type": "integer", "minimum": 0, "maximum": 9999},
+			"url":     pageURLProp("The page address for a website, when she gave one. It is the work's identity."),
 		}, []string{"title"}),
 		ReadOnly: false, OpenWorld: true,
 	}, lookupWeb))
@@ -157,6 +159,10 @@ func stringProp(description string) map[string]any {
 	return map[string]any{"type": "string", "description": description, "maxLength": 500}
 }
 
+func pageURLProp(description string) map[string]any {
+	return map[string]any{"type": "string", "description": description, "maxLength": domain.MaxPageURLLength}
+}
+
 func enumProp(values []string, description string) map[string]any {
 	return map[string]any{"type": "string", "enum": values, "description": description}
 }
@@ -203,6 +209,57 @@ type lookupArgs struct {
 	Medium  string `json:"medium,omitempty"`
 	Creator string `json:"creator,omitempty"`
 	Year    int    `json:"year,omitempty"`
+	URL     string `json:"url,omitempty"`
+}
+
+// normalizeLookupURL returns the canonical page URL, or ok=false when a non-empty value is not a page address.
+// Empty is valid: a book lookup simply has no URL.
+func normalizeLookupURL(raw string) (string, bool) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", true
+	}
+	if len(trimmed) > domain.MaxPageURLLength {
+		return "", false
+	}
+	canonical, ok := domain.CanonicalPageURL(trimmed)
+	if !ok {
+		return "", false
+	}
+	return canonical, true
+}
+
+func isPageURL(raw string) bool {
+	_, ok := domain.CanonicalPageURL(strings.TrimSpace(raw))
+	return ok
+}
+
+// pageURL is the canonical page address for this turn: the tool argument if the model passed one, else the first
+// URL in what she wrote, now or earlier in the session.
+func (s *RunState) pageURL(args lookupArgs) string {
+	if args.URL != "" {
+		return args.URL
+	}
+	if s.Parsed.PageURL != "" {
+		return s.Parsed.PageURL
+	}
+	if canonical, ok := domain.FindPageURL(s.SourceText); ok {
+		return canonical
+	}
+	return ""
+}
+
+// pageTitle picks the title a website page shows before she accepts anything: what she or the model said unless it
+// is only the URL again, in which case the host, and Untitled when there is no address either.
+func pageTitle(title, pageURL string) string {
+	title = strings.TrimSpace(title)
+	if title != "" && !isPageURL(title) {
+		return title
+	}
+	if host := domain.PageHost(pageURL); host != "" {
+		return host
+	}
+	return "Untitled"
 }
 
 func mediaLookup(ctx context.Context, raw json.RawMessage, tctx *tool.Context) (tool.Result, error) {
@@ -215,9 +272,11 @@ func mediaLookup(ctx context.Context, raw json.RawMessage, tctx *tool.Context) (
 		return failure("bad arguments: %v", err), nil
 	}
 	args.Title = strings.TrimSpace(args.Title)
-	if args.Title == "" {
-		return failure("a title is required"), nil
+	canonicalURL, urlOK := normalizeLookupURL(args.URL)
+	if !urlOK {
+		return failure("that is not a web page address"), nil
 	}
+	args.URL = canonicalURL
 	if len(args.Title) > 300 || len(args.Creator) > 300 {
 		return failure("that title or creator is too long to look up"), nil
 	}
@@ -226,6 +285,10 @@ func mediaLookup(ctx context.Context, raw json.RawMessage, tctx *tool.Context) (
 	}
 	if args.Medium == "" {
 		args.Medium = state.Medium
+	}
+	// A website page can arrive as its address alone; the web answer names it, or the host stands in.
+	if args.Title == "" && state.pageURL(args) == "" {
+		return failure("a title is required"), nil
 	}
 	if args.Medium == "" {
 		// The pre-read could not tell. Ask her with the same card the split read uses, rather than handing the
@@ -262,6 +325,14 @@ func mediaLookup(ctx context.Context, raw json.RawMessage, tctx *tool.Context) (
 	// becomes the same lookup_failed card (and Polaris fallback) as a provider that is simply down.
 	if _, ok := domain.ParseMedium(args.Medium); !ok {
 		return failure("%q is not a medium Sepia knows", args.Medium), nil
+	}
+	if args.Medium == "website" {
+		if pageURL := state.pageURL(args); pageURL != "" && (args.Title == "" || isPageURL(args.Title)) {
+			args.Title = pageTitle(args.Title, pageURL)
+		}
+	}
+	if args.Title == "" {
+		return failure("a title is required"), nil
 	}
 	if state.Agent.finder == nil {
 		return failure("the metadata services are not set up"), nil
@@ -396,7 +467,7 @@ func (s *RunState) lookupFailed(ctx context.Context, args lookupArgs, err error)
 		if choice != "log_without_details" {
 			return failure("%s could not be looked up (%s)", service, reason), nil
 		}
-		work, workErr := s.startManualWork(ctx, args.Medium, args.Title)
+		work, workErr := s.startManualWork(ctx, args)
 		if workErr != nil {
 			return failure("could not start a manual work: %v", workErr), nil
 		}
@@ -429,18 +500,31 @@ func reasonSentence(reason string) string {
 	}
 }
 
-// startManualWork creates the unverified work an outage logs against, and the card that holds it.
-func (s *RunState) startManualWork(ctx context.Context, medium, title string) (domain.Work, error) {
+// startManualWork creates the unverified work an outage logs against, and the card that holds it. A website still
+// takes its canonical URL as the identity when she gave one, so the same page stays one work through an outage.
+func (s *RunState) startManualWork(ctx context.Context, args lookupArgs) (domain.Work, error) {
+	medium, title := args.Medium, strings.TrimSpace(args.Title)
 	if medium == "" {
 		medium = "other"
+	}
+	id := s.Agent.newID()
+	provider, providerID := "manual", id
+	details := map[string]string{}
+	if medium == "website" {
+		if pageURL := s.pageURL(args); pageURL != "" {
+			provider, providerID = providers.ProviderURL, pageURL
+			details = map[string]string{"url": pageURL, "domain": domain.PageHost(pageURL)}
+		}
+		if title == "" || isPageURL(title) {
+			title = pageTitle(title, s.pageURL(args))
+		}
 	}
 	if title == "" {
 		title = "Untitled"
 	}
-	id := s.Agent.newID()
 	work := domain.Work{
-		ID: id, Medium: medium, Title: title, Verified: false,
-		PrimaryProvider: "manual", PrimaryID: id,
+		ID: id, Medium: medium, Title: title, Details: details, Verified: false,
+		PrimaryProvider: provider, PrimaryID: providerID,
 	}
 	if err := s.Agent.store.SaveWork(ctx, work); err != nil {
 		return domain.Work{}, err
@@ -474,9 +558,11 @@ func lookupWeb(ctx context.Context, raw json.RawMessage, tctx *tool.Context) (to
 // webLookup is the lookup itself, so a tap on the failure card's Ask Polaris runs exactly the call the tool runs.
 func (s *RunState) webLookup(ctx context.Context, args lookupArgs) (tool.Result, error) {
 	args.Title = strings.TrimSpace(args.Title)
-	if args.Title == "" {
-		return failure("a title is required"), nil
+	canonicalURL, urlOK := normalizeLookupURL(args.URL)
+	if !urlOK {
+		return failure("that is not a web page address"), nil
 	}
+	args.URL = canonicalURL
 	if len(args.Title) > 300 || len(args.Creator) > 300 {
 		return failure("that title or creator is too long to look up"), nil
 	}
@@ -491,6 +577,14 @@ func (s *RunState) webLookup(ctx context.Context, args lookupArgs) (tool.Result,
 	}
 	if !slices.Contains(domain.Mediums(), args.Medium) {
 		return failure("%q is not a medium I know", args.Medium), nil
+	}
+	if args.Medium == "website" {
+		if pageURL := s.pageURL(args); pageURL != "" && (args.Title == "" || isPageURL(args.Title)) {
+			args.Title = pageTitle(args.Title, pageURL)
+		}
+	}
+	if args.Title == "" {
+		return failure("a title is required"), nil
 	}
 	if s.Agent.finder == nil {
 		return failure("the metadata services are not set up"), nil
@@ -557,9 +651,24 @@ func (s *RunState) storeWebAnswer(ctx context.Context, args lookupArgs, answer p
 	for _, field := range answer.Fields {
 		values[field.Name] = field.Value
 	}
+	provider, providerID := providers.ProviderPolaris, answer.ThreadID
+	if providerID == "" {
+		providerID = s.Agent.newID()
+	}
+	details := map[string]string{}
+	if args.Medium == "website" {
+		if pageURL := s.pageURL(args); pageURL != "" {
+			provider, providerID = providers.ProviderURL, pageURL
+			details["url"] = pageURL
+			details["domain"] = domain.PageHost(pageURL)
+		}
+	}
 	workTitle := values["title"]
 	if workTitle == "" {
 		workTitle = args.Title
+	}
+	if args.Medium == "website" && (workTitle == "" || isPageURL(workTitle)) {
+		workTitle = pageTitle(workTitle, s.pageURL(args))
 	}
 	year := 0
 	if raw, ok := values["year"]; ok {
@@ -572,11 +681,6 @@ func (s *RunState) storeWebAnswer(ctx context.Context, args lookupArgs, answer p
 		if trimmed := strings.TrimSpace(name); trimmed != "" {
 			creators = append(creators, domain.Creator{Name: trimmed})
 		}
-	}
-
-	providerID := answer.ThreadID
-	if providerID == "" {
-		providerID = s.Agent.newID()
 	}
 
 	// The cover is a fallback: a thumbnail from a page is not a poster, but for a work no API knows it is the only
@@ -592,7 +696,8 @@ func (s *RunState) storeWebAnswer(ctx context.Context, args lookupArgs, answer p
 	// The same work twice stays one work, exactly as a provider match does, and a near miss is her question to answer.
 	workID := ""
 	same, ambiguous := s.matchWork(ctx, domain.Work{
-		Medium: args.Medium, Title: workTitle, Year: year, Creators: creators,
+		Medium: args.Medium, Title: workTitle, Year: year, Creators: creators, Details: details,
+		PrimaryProvider: provider, PrimaryID: providerID,
 	})
 	switch {
 	case same != nil:
@@ -604,9 +709,9 @@ func (s *RunState) storeWebAnswer(ctx context.Context, args lookupArgs, answer p
 		work := domain.Work{
 			ID: s.Agent.newID(), Medium: args.Medium, Title: workTitle,
 			OriginalTitle: values["original_title"], Year: year, Creators: creators,
-			Details: map[string]string{}, CoverPath: coverPath, CoverSource: coverSource,
+			Details: details, CoverPath: coverPath, CoverSource: coverSource,
 			Verified:        false,
-			PrimaryProvider: providers.ProviderPolaris, PrimaryID: providerID,
+			PrimaryProvider: provider, PrimaryID: providerID,
 		}
 		if err := s.Agent.store.SaveWork(ctx, work); err != nil {
 			return "", "", err
@@ -617,7 +722,7 @@ func (s *RunState) storeWebAnswer(ctx context.Context, args lookupArgs, answer p
 	source := domain.Source{
 		Provider: providers.ProviderPolaris, ProviderID: providerID, Trust: domain.TrustUnverified,
 		Title: workTitle, OriginalTitle: values["original_title"], Year: year, Creators: creators,
-		CoverPath: coverPath, CoverSource: coverSource,
+		Details: details, CoverPath: coverPath, CoverSource: coverSource,
 		Citations:       webCitationsOf(answer),
 		PolarisThreadID: answer.ThreadID,
 	}

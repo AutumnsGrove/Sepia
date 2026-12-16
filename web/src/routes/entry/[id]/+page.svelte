@@ -2,7 +2,15 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { Check, ChevronDown, CircleDashed, Heart, History, RotateCcw } from '@lucide/svelte';
+  import {
+    Check,
+    ChevronDown,
+    CircleDashed,
+    Heart,
+    History,
+    Link2,
+    RotateCcw,
+  } from '@lucide/svelte';
   import {
     ApiError,
     createClient,
@@ -22,6 +30,8 @@
     dateText,
     formatText,
     mediumText,
+    pageHost,
+    pageLink,
     providerText,
     ratingText,
     verdictText,
@@ -66,6 +76,10 @@
   const others = $derived(entry ? otherEntries(onWork, entry.id) : []);
   // An id this build has no name for renders no tag at all, rather than printing the id on the page.
   const provider = $derived(providerText(work?.primary_provider ?? entry?.work.primary_provider));
+  const pageURL = $derived(
+    entry?.work.primary_provider === 'url' ? pageLink(entry.work.primary_id) : '',
+  );
+  const pageSite = $derived(pageHost(pageURL));
   // The verdict is a pull quote, and the body is the same words: print the line only when the body does not hold it.
   const verdict = $derived(verdictText(entry?.verdict, entry?.body));
 
@@ -186,7 +200,7 @@
         </div>
       {/if}
 
-      <section class="work hero">
+      <section class="work hero" class:web={entry.work.medium === 'website'}>
         <Cover
           title={entry.work.title}
           url={entry.work.cover_url}
@@ -204,6 +218,12 @@
               .filter(Boolean)
               .join(' · ')}
           </p>
+          {#if pageURL}
+            <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+            <a class="pagelink" href={pageURL} target="_blank" rel="noreferrer">
+              <Link2 size={14} aria-hidden="true" /><span>{pageSite}</span>
+            </a>
+          {/if}
           {#if entry.work.verified && provider}
             <span class="tag"><Check size={13} aria-hidden="true" /><span>{provider}</span></span>
           {:else if provider}
@@ -370,6 +390,13 @@
             <dt>Original title</dt>
             <dd>{entry.work.original_title}</dd>
           {/if}
+          {#if pageURL}
+            <dt>Page</dt>
+            <dd>
+              <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+              <a href={pageURL} target="_blank" rel="noreferrer">{pageSite}</a>
+            </dd>
+          {/if}
           {#if provider}<dt>Source</dt>
             <dd>{provider}</dd>{/if}
           {#if work?.sources?.length}
@@ -456,6 +483,21 @@
     gap: 0.35rem;
     font-size: 0.75rem;
     color: var(--accent);
+  }
+  .pagelink {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0 0 0.4rem;
+    font-size: 0.8125rem;
+    color: var(--text-2);
+    text-decoration: underline;
+    text-decoration-color: var(--line);
+    text-underline-offset: 3px;
+    overflow-wrap: anywhere;
+  }
+  .pagelink:hover {
+    text-decoration-color: var(--accent);
   }
   /* The label is the quiet half: the check carries the state, and the name is read without shouting. */
   .tag span {

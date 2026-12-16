@@ -21,7 +21,7 @@
 
 preamble: >-
   You are reading a message someone sent to a private journal app where they record reviews of
-  things they have finished: films, TV, books, games, albums, podcasts, theatre. Answer about the
+  things they have finished: films, TV, books, games, albums, podcasts, websites, theatre. Answer about the
   latest message. Any pending question or work title is only context for reading it.
 
 checks:
@@ -52,6 +52,7 @@ checks:
       game: A video game or board game.
       album: A music album, EP, or single.
       podcast: A podcast show or episode.
+      website: A single web page, such as an article, a blog post, a tool page or a site's home page.
       theatre: A play, musical, opera, or live stage performance.
       other: A finished thing that is none of the above (an exhibition, a course, a comic series).
 

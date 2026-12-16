@@ -131,6 +131,7 @@ const eventsSchema = `{
         "game",
         "album",
         "podcast",
+        "website",
         "theatre",
         "other"
       ]
@@ -206,7 +207,7 @@ const eventsSchema = `{
         },
         "primary_id": {
           "type": "string",
-          "maxLength": 128
+          "maxLength": 2048
         }
       },
       "additionalProperties": false

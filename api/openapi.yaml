@@ -537,7 +537,7 @@ components:
       additionalProperties: false
 
     Medium:
-      enum: [film, tv, book, game, album, podcast, theatre, other]
+      enum: [film, tv, book, game, album, podcast, website, theatre, other]
 
     Completion:
       description: >-
@@ -649,7 +649,7 @@ components:
         cover_url: { type: [string, "null"], maxLength: 2000 }
         verified: { type: boolean }
         primary_provider: { type: string, maxLength: 64 }
-        primary_id: { type: string, maxLength: 128 }
+        primary_id: { type: string, maxLength: 2048 }
       additionalProperties: false
 
     WorkDetail:
@@ -667,7 +667,7 @@ components:
         cover_url: { type: [string, "null"], maxLength: 2000 }
         verified: { type: boolean }
         primary_provider: { type: string, maxLength: 64 }
-        primary_id: { type: string, maxLength: 128 }
+        primary_id: { type: string, maxLength: 2048 }
         sources:
           type: array
           items:

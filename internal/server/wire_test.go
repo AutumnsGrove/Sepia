@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -341,4 +342,43 @@ func TestASkippedAnswerIsAnEmptyListOnTheWire(t *testing.T) {
 		t.Fatal(err)
 	}
 	validateEvent(t, envelope)
+}
+
+// A website work's identity is its canonical URL, which can be far longer than a provider id. The card, the entry
+// and the event schema all carry primary_id, so the bound has to fit a page address rather than a short id.
+func TestAWebPageURLFitsTheContract(t *testing.T) {
+	ctx := context.Background()
+	s, db, engine, _ := newSessionRig(t)
+	pageURL := "https://example.com/" + strings.Repeat("a", 1900)
+	work := domain.Work{
+		ID: "w-web", Medium: "website", Title: "Example Page", Verified: false,
+		PrimaryProvider: "url", PrimaryID: pageURL,
+		Details: map[string]string{"url": pageURL, "domain": "example.com"},
+	}
+	if err := db.SaveWork(ctx, work); err != nil {
+		t.Fatalf("SaveWork: %v", err)
+	}
+	sess, err := engine.CreateEntry(ctx)
+	if err != nil {
+		t.Fatalf("CreateEntry: %v", err)
+	}
+	if _, draftErr := engine.StartDraft(ctx, sess.ID, domain.Entry{WorkID: work.ID}); draftErr != nil {
+		t.Fatalf("StartDraft: %v", draftErr)
+	}
+	greeted, err := engine.Greet(ctx, sess.ID, 0)
+	if err != nil {
+		t.Fatalf("Greet: %v", err)
+	}
+	hello, err := s.hello(ctx, greeted)
+	if err != nil {
+		t.Fatalf("hello: %v", err)
+	}
+	raw, err := json.Marshal(hello)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	validateEvent(t, raw)
+
+	compiler := openAPISchemas(t)
+	validateSchema(t, compiler, "Work", wireWorkOf(work))
 }

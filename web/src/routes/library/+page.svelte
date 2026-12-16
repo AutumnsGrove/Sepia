@@ -53,6 +53,7 @@
     { value: 'game', label: 'Game' },
     { value: 'album', label: 'Album' },
     { value: 'podcast', label: 'Podcast' },
+    { value: 'website', label: 'Website' },
     { value: 'theatre', label: 'Theatre' },
   ];
 

@@ -33,6 +33,8 @@ const (
 	ProviderOpenLibrary   = "openlibrary"
 	ProviderMusicBrainz   = "musicbrainz"
 	ProviderApplePodcasts = "applepodcasts"
+	// ProviderURL is a website page's own identity: the canonical URL, not a metadata service.
+	ProviderURL = "url"
 )
 
 // MaxCandidates is the cap from docs/STANDARDS.md: a lookup returns at best first, and never more than five.

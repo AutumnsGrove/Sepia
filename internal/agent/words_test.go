@@ -38,6 +38,7 @@ func TestPluralAndProviderWords(t *testing.T) {
 		providerLabel("musicbrainz"):   "MusicBrainz",
 		providerLabel("applepodcasts"): "Apple Podcasts",
 		providerLabel("tmdb"):          "TMDB",
+		providerLabel("url"):           "the page",
 		providerLabel("something-new"): "something-new",
 	}
 	for got, want := range cases {

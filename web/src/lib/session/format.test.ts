@@ -5,6 +5,8 @@ import {
   draftTitle,
   formatText,
   mediumText,
+  pageHost,
+  pageLink,
   providerText,
   ratingText,
   usdText,
@@ -35,6 +37,7 @@ describe('the card format', () => {
   it('names the medium, and says nothing for one it does not know', () => {
     expect(mediumText('book')).toBe('Book');
     expect(mediumText('tv')).toBe('TV');
+    expect(mediumText('website')).toBe('Website');
     expect(mediumText('something-new')).toBe('');
   });
 
@@ -53,7 +56,17 @@ describe('the card format', () => {
     expect(providerText('tmdb')).toBe('TMDB');
     expect(providerText('polaris')).toBe('Polaris');
     expect(providerText('manual')).toBe('Your own details');
+    expect(providerText('url')).toBe('The page');
     expect(providerText('a-new-provider')).toBe('');
+  });
+
+  it('shows a page address as a safe link and its host', () => {
+    expect(pageLink('https://example.com:8443/a?b=2')).toBe('https://example.com:8443/a?b=2');
+    expect(pageHost('https://example.com:8443/a?b=2')).toBe('example.com:8443');
+    expect(pageLink('javascript:alert(1)')).toBe('');
+    expect(pageLink('http://user:pass@example.com/')).toBe('');
+    expect(pageLink('not a url')).toBe('');
+    expect(pageHost(undefined)).toBe('');
   });
 
   it('names an unidentified draft in her words', () => {

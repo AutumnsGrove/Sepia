@@ -2471,3 +2471,44 @@ a fuzz target; the metadata-only request assertion; the artwork origin and redir
 
 **Left for Autumn.** The live check on the potato after the next deploy: log one real podcast, pick the show, and
 see its publisher and artwork saved; and glance at Settings -> Services for Apple Podcasts.
+
+## 2026-12-16, S23, websites (one page as the work)
+
+The seventh medium, and the first whose identity is not a provider's id. Autumn's calls (2026-12-16) are in
+`docs/slices/S23-websites.md`: a website work is a **single page**, its canonical URL is the identity, there is no
+metadata provider (Polaris fallback or a manual work), and the cover is the page's public https OG image with the
+Polaris fallback.
+
+**The identity.** `internal/domain/website.go`: `CanonicalPageURL` (http/https only, no credentials or control
+characters, scheme and host lowercased, default port and fragment dropped, empty path `/`, the known tracking
+parameters removed, everything else left in order; bound 2,048 characters), `FindPageURL` for the first valid URL
+in her message, and `PageHost`. A website work stores `primary_provider = "url"`, `primary_id` the canonical URL,
+and `url`/`domain` in `details_json`; two saves that differ only by case, port, fragment or tracking stay one work.
+The domain tests are the rule table, a fuzz target, and an idempotence property.
+
+**The schema and the vocabularies.** Migration 0012 rebuilds `works` for the widened `CHECK` (SQLite cannot alter it
+in place), copying every row and recreating both indexes, with an upgrade test from a populated 0011 database. The
+medium was added to every hand-written list the plan names: the contract's `Medium` enum and work `primary_id` bound
+(now 2,048 to fit a page URL), `bank` loader, decisions wording, agent prompts, `mediumLabel`, `providerLabel` and
+the frontend `providerText`, the server's `medium` filter and `wireMedium`, `mediumText`, the Library chips,
+`Cover.byMedium`, and the corpus group list.
+
+**The flow.** `media_lookup` for a website goes through the same Polaris web fallback games use; the answer's
+fields stay unverified until her tap. A page URL from the tool argument or her message becomes the identity; a
+page with no URL falls back to the web answer's identity rather than inventing one. With Polaris off or empty, the
+ordinary `lookup_failed` card's "log without details" still creates a website work carrying the canonical URL.
+
+**The bank and the UI.** `config/questions/websites.yaml` ships as drafted for Autumn to cut: Layout and
+readability, Writing and usefulness, Sources and trust, shared Feel and Content warnings, and three questions
+(return, recommend, what stayed with you). The card and entry page show the host as a source link and use a
+landscape cover slot for the OG image. Mockup 02 gained frame F, and the real entry page and Library were rendered
+in Playwright at a phone viewport and looked at.
+
+**Tests.** Domain canonicalisation, URL finding and fuzz targets; store upgrade test; agent happy (URL identity,
+unverified source, no review text leaves), dedupe, no-Polaris manual work, no-URL fallback and bad-URL tests;
+a `website-clean-4` corpus case (37 total); server contract tests for the medium and a long page URL in the Work
+schema and event envelope; frontend format tests. `make check` is green.
+
+**Left for Autumn.** The live check on the potato after the next deploy: log one real website page end to end,
+accept its proposed fields, and see it in the Library under Websites. The website bank is the draft to cut, as
+the other new-medium banks were.

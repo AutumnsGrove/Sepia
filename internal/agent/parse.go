@@ -21,6 +21,9 @@ type Parsed struct {
 	// about finishing or wanting leaves the card's shelf alone rather than guessing it.
 	Completion      domain.Completion
 	CompletionFound bool
+	// PageURL is the canonical address of the first http(s) page she gave, for a website work. It is her message's
+	// metadata, never her review text.
+	PageURL string
 }
 
 // parseMessage reads the fields code can prove. A vague rating stays vague, so the card asks instead of guessing.
@@ -39,6 +42,7 @@ func parseMessage(text string, now time.Time, clientDate, timezone string) Parse
 	}
 	completion, found := domain.CompletionCues(text)
 	medium, mediumFound := domain.MediumCue(text)
+	pageURL, _ := domain.FindPageURL(text)
 	return Parsed{
 		Rating:          domain.ParseRating(text),
 		Date:            domain.ResolveDate(text, base, loc),
@@ -47,6 +51,7 @@ func parseMessage(text string, now time.Time, clientDate, timezone string) Parse
 		MediumFound:     mediumFound,
 		Completion:      completion,
 		CompletionFound: found,
+		PageURL:         pageURL,
 	}
 }
 

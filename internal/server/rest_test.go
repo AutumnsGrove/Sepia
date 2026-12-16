@@ -383,6 +383,9 @@ func TestLibraryListAndPagination(t *testing.T) {
 	if rec := doJSON(t, h, http.MethodGet, "/api/entries?medium=nonsense", nil); rec.Code != http.StatusBadRequest {
 		t.Errorf("bad medium = %d", rec.Code)
 	}
+	if rec := doJSON(t, h, http.MethodGet, "/api/entries?medium=website", nil); rec.Code != http.StatusOK {
+		t.Errorf("website medium = %d: %s", rec.Code, rec.Body)
+	}
 	if rec := doJSON(t, h, http.MethodGet, "/api/entries?favourite=maybe", nil); rec.Code != http.StatusBadRequest {
 		t.Errorf("bad favourite = %d", rec.Code)
 	}
