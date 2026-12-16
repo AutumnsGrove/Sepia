@@ -270,7 +270,7 @@ func mediaLookup(ctx context.Context, raw json.RawMessage, tctx *tool.Context) (
 	query := providers.Query{Medium: args.Medium, Title: args.Title, Creator: args.Creator, Year: args.Year}
 	candidates, err := state.Agent.finder.Lookup(ctx, query)
 	if err != nil {
-		// A medium no metadata service covers (games, podcasts, theatre) is not an outage: when Polaris is set up
+		// A medium no metadata service covers (games, theatre) is not an outage: when Polaris is set up
 		// the web fallback is its provider, so the lookup runs on its own instead of opening a failure card for
 		// an API that was never asked (docs/slices/S17-more-media.md, decided 2026-12-15). The answer's fields
 		// stay unverified until she accepts them, exactly as a lookup_web call's do.

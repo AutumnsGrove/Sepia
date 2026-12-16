@@ -1,2 +1,2 @@
 Find a work in the metadata services. Use the title she said, plus a creator or year if she gave one.
-Returns up to five candidates. For a medium no metadata service covers (games, podcasts, theatre) the web is asked on its own and the fields come back proposed, waiting for her tap. Only the title, creator, year and medium are sent.
+Returns up to five candidates. For a medium no metadata service covers (games, theatre) the web is asked on its own and the fields come back proposed, waiting for her tap. Only the title, creator, year and medium are sent.

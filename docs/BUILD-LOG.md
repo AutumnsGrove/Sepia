@@ -2460,7 +2460,9 @@ Pacing and length, shared Feel and Content warnings; four questions, the length 
 short-text one is reachable). `applepodcasts` joins `ServiceStatus` and the Services screen, and both name tables.
 The world fake, `sepia-dev`, the agent rig, the lookup fault, one corpus case (36 total) and a pipeline test
 (verified work, publisher role, details, stored artwork, podcast bank) are in. `scripts/guard.sh` names
-`itunes.apple.com` and `mzstatic.com` beside the other live endpoints a test must not dial.
+`itunes.apple.com` and the `*.mzstatic.com` host shape beside the other live endpoints a test must not dial, and
+the origin-pin test assembles those hosts rather than writing them as URLs so the guard stays meaningful. A
+lookup that answers with another kind of media or another collection is `not_found`, not a mislabelled work.
 
 **Tests.** Happy, bad (empty title, wrong medium, hostile ids, non-web artwork, huge and malformed bodies, empty
 lookup) and sad (404, 429, 503, dropped connection, stalled read, cancelled caller, 403 as Apple's throttle) routes;

@@ -22,7 +22,8 @@ theatre is parked — Autumn doubts she will use it.)
   medium in code.
 - Candidates and their constraints are known: MusicBrainz (albums; needs a user agent and one request per
   second), IGDB (games; needs Twitch OAuth, and was declined in favour of the web fallback on 2026-12-15),
-  podcasts and theatre (no obvious single source, so Polaris covers them until one is chosen).
+  Apple's Podcasts Search API (podcasts, no key, S17c) and theatre (no obvious single source, so Polaris covers
+  it while it stays parked).
 - A new medium may add a Describe vocabulary; content warnings already apply to games.
 
 ## The checklist for one medium
@@ -85,7 +86,7 @@ An open-question batch with the operator per medium, and **G4** for any new thre
 **Decided 2026-12-15 (Autumn).** Games do **not** get a metadata provider. A Twitch app (2FA, a client secret and
 a token to refresh) is more setup than the medium earns, so games stay on the web fallback:
 
-- `media_lookup` for a medium no provider serves (games, podcasts, theatre) now runs the web lookup on its own
+- `media_lookup` for a medium no provider serves (games and theatre) now runs the web lookup on its own
   when Polaris is configured, instead of opening a failure card for an API that was never asked. The answer's
   fields stay proposed, behind her Accept tap, exactly as a `lookup_web` call's do. If Polaris is off, the card
   says in plain words that no metadata service covers this kind of work.

@@ -72,7 +72,7 @@ check_live() {
   # A test that names a real endpoint is almost always a test that means to call it.
   local hosts
   hosts="$(grep -rnE \
-      -e 'https://(api\.themoviedb\.org|openlibrary\.org|openrouter\.ai|musicbrainz\.org|coverartarchive\.org|itunes\.apple\.com|mzstatic\.com)' \
+      -e 'https://(api\.themoviedb\.org|openlibrary\.org|openrouter\.ai|musicbrainz\.org|coverartarchive\.org|itunes\.apple\.com|([a-z0-9-]+\.)*mzstatic\.com)' \
       --include='*_test.go' . | grep -v 'internal/world' || true)"
   if [ -n "$hosts" ]; then
     printf 'tests naming a live endpoint:\n%s\n' "$hosts" >&2

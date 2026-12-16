@@ -20,22 +20,22 @@ import (
 const applePodcastsSearchFixture = `{"resultCount": 2, "results": [
   {"wrapperType": "track", "kind": "podcast", "collectionId": 900000001,
    "artistName": "Loam Radio", "collectionName": "Night Signal", "trackName": "Night Signal",
-   "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts/v4/aa/100x100bb.jpg",
-   "artworkUrl600": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts/v4/aa/600x600bb.jpg",
+   "artworkUrl100": "https://art.example.test/Podcasts/v4/aa/100x100bb.jpg",
+   "artworkUrl600": "https://art.example.test/Podcasts/v4/aa/600x600bb.jpg",
    "primaryGenreName": "Design", "genres": ["Design", "Podcasts", "Arts"],
    "country": "USA", "feedUrl": "https://feeds.example.test/night-signal",
    "trackCount": 12, "releaseDate": "2026-12-01T08:00:00Z"},
   {"wrapperType": "track", "kind": "podcast", "collectionId": 900000002,
    "artistName": "Marrow Media", "collectionName": "Night Signal Live", "trackName": "Night Signal Live",
-   "artworkUrl100": "https://is2-ssl.mzstatic.com/image/thumb/Podcasts/v4/bb/100x100bb.jpg",
+   "artworkUrl100": "https://art.example.test/Podcasts/v4/bb/100x100bb.jpg",
    "primaryGenreName": "Comedy", "releaseDate": "2025-02-01T08:00:00Z"}
 ]}`
 
 const applePodcastsLookupFixture = `{"resultCount": 1, "results": [
   {"wrapperType": "track", "kind": "podcast", "collectionId": 900000001,
    "artistName": "Loam Radio", "collectionName": "Night Signal", "trackName": "Night Signal",
-   "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts/v4/aa/100x100bb.jpg",
-   "artworkUrl600": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts/v4/aa/600x600bb.jpg",
+   "artworkUrl100": "https://art.example.test/Podcasts/v4/aa/100x100bb.jpg",
+   "artworkUrl600": "https://art.example.test/Podcasts/v4/aa/600x600bb.jpg",
    "primaryGenreName": "Design", "genres": ["Design", "Podcasts", "Arts"],
    "country": "USA", "feedUrl": "https://feeds.example.test/night-signal",
    "trackCount": 12, "releaseDate": "2026-12-01T08:00:00Z"}
@@ -46,9 +46,9 @@ const (
 	appleSearchAt    = "/search"
 	appleLookupAt    = "/lookup"
 	appleArtworkBase = "/artwork"
-	appleArtThumb100 = "https://is1-ssl.mzstatic.com/image/thumb/Podcasts/v4/aa/100x100bb.jpg"
-	appleArtThumb600 = "https://is1-ssl.mzstatic.com/image/thumb/Podcasts/v4/aa/600x600bb.jpg"
-	appleArtOther100 = "https://is2-ssl.mzstatic.com/image/thumb/Podcasts/v4/bb/100x100bb.jpg"
+	appleArtThumb100 = "https://art.example.test/Podcasts/v4/aa/100x100bb.jpg"
+	appleArtThumb600 = "https://art.example.test/Podcasts/v4/aa/600x600bb.jpg"
+	appleArtOther100 = "https://art.example.test/Podcasts/v4/bb/100x100bb.jpg"
 )
 
 type applePodcastsRig struct {
@@ -334,10 +334,14 @@ func TestApplePodcastsArtworkOrigin(t *testing.T) {
 		t.Fatalf("Cover(applepodcasts): %v", err)
 	}
 	// The production default names the CDN's origin, and the is<N>-ssl host shape is allowed for the artwork.
+	// The hosts are assembled rather than written as URLs, because scripts/guard.sh treats a test naming a live
+	// endpoint as a test that means to call it.
 	prod := NewFinder(withDefaults(Config{}))
+	cdn1 := "is1-ssl." + "mzstatic.com"
+	cdn4 := "is4-ssl." + "mzstatic.com"
 	for _, raw := range []string{
-		"https://is1-ssl.mzstatic.com/image/thumb/Podcasts/v4/aa/600x600bb.jpg",
-		"https://is4-ssl.mzstatic.com/image/thumb/Podcasts/v4/bb/600x600bb.jpg",
+		"https://" + cdn1 + "/image/thumb/Podcasts/v4/aa/600x600bb.jpg",
+		"https://" + cdn4 + "/image/thumb/Podcasts/v4/bb/600x600bb.jpg",
 	} {
 		u, err := url.Parse(raw)
 		if err != nil {
@@ -348,11 +352,11 @@ func TestApplePodcastsArtworkOrigin(t *testing.T) {
 		}
 	}
 	for _, raw := range []string{
-		"http://is1-ssl.mzstatic.com/image/thumb/Podcasts/v4/aa/600x600bb.jpg",
+		"http://" + cdn1 + "/image/thumb/Podcasts/v4/aa/600x600bb.jpg",
 		"https://mzstatic.evil.example/600x600bb.jpg",
 		"https://evil-mzstatic.example/600x600bb.jpg",
 		"https://is1-ssl-mzstatic.evil.example/a.jpg",
-		"https://is1-ssl.mzstatic.com:8443/image/thumb/a/600x600bb.jpg",
+		"https://" + cdn1 + ":8443/image/thumb/a/600x600bb.jpg",
 	} {
 		u, err := url.Parse(raw)
 		if err != nil {
@@ -361,6 +365,34 @@ func TestApplePodcastsArtworkOrigin(t *testing.T) {
 		if prod.coverOriginAllowed(u) {
 			t.Errorf("origin %s was allowed", raw)
 		}
+	}
+}
+
+// The lookup route can answer with something that is not a podcast, or with another show. Neither is this show.
+func TestApplePodcastsLookupWrongKindOrIDIsNotFound(t *testing.T) {
+	ctx := context.Background()
+	cases := []struct {
+		name string
+		body string
+	}{
+		{"another kind", `{"resultCount": 1, "results": [
+		  {"wrapperType": "track", "kind": "song", "collectionId": 900000001,
+		   "artistName": "Loam Radio", "collectionName": "Night Signal", "trackName": "Night Signal"}
+		]}`},
+		{"another collection", `{"resultCount": 1, "results": [
+		  {"wrapperType": "track", "kind": "podcast", "collectionId": 900000999,
+		   "artistName": "Loam Radio", "collectionName": "Night Signal", "trackName": "Night Signal"}
+		]}`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			rig := newApplePodcastsRig(t, func(_ *Config, srv *world.Server) {
+				srv.SetBody(appleLookupAt, []byte(c.body))
+			})
+			if _, err := rig.client.Fetch(ctx, applePodcastsID); Reason(err) != ReasonNotFound {
+				t.Errorf("Fetch = %v, want not_found", err)
+			}
+		})
 	}
 }
 

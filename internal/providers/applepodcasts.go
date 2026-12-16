@@ -156,10 +156,13 @@ func (a *ApplePodcasts) Fetch(ctx context.Context, id string) (Result, error) {
 	if err != nil {
 		return Result{}, applePodcastsClassify(err)
 	}
-	if payload.ResultCount == 0 || len(payload.Results) == 0 {
+	// The lookup route can answer with another kind of media (a song, a film, an episode) or with a different
+	// collection than the one asked for. Only the podcast whose id matches is this show; anything else is "not
+	// found" rather than a mislabelled work.
+	show, ok := applePodcastResult(id, payload)
+	if !ok {
 		return Result{}, &Error{Provider: ProviderApplePodcasts, Op: "fetch", Reason: ReasonNotFound}
 	}
-	show := payload.Results[0]
 	source := normaliseApplePodcast(id, show, raw)
 	merged := domain.Merge("podcast", []domain.Source{source})
 	coverURL := cleanArtworkURL(show.ArtworkURL600)
@@ -175,6 +178,25 @@ func (a *ApplePodcasts) Fetch(ctx context.Context, id string) (Result, error) {
 		Conflicts:  merged.Conflicts,
 		CoverURL:   coverURL,
 	}, nil
+}
+
+// applePodcastResult picks the result that answers for id: the result must be a podcast (no kind means the
+// lookup did not say, which is accepted) and its collection id must be the id that was asked for.
+func applePodcastResult(id string, payload appleSearchResponse) (applePodcast, bool) {
+	want, err := strconv.ParseInt(id, 10, 64)
+	if err != nil {
+		return applePodcast{}, false
+	}
+	for _, show := range payload.Results {
+		if show.Kind != "" && show.Kind != "podcast" {
+			continue
+		}
+		if show.CollectionID != want {
+			continue
+		}
+		return show, true
+	}
+	return applePodcast{}, false
 }
 
 // isAppleCollectionID reports whether id is a plain decimal collection id: digits only, bounded length, no sign.
