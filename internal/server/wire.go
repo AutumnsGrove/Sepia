@@ -255,7 +255,7 @@ func wireWorkOf(work domain.Work) wireWork {
 // "other" rather than breaking the card.
 func wireMedium(medium string) string {
 	switch medium {
-	case "film", "tv", "book", "game", "album", "podcast", "theatre", "other":
+	case "film", "tv", "book", "game", "album", "podcast", "website", "theatre", "other":
 		return medium
 	case "":
 		return ""

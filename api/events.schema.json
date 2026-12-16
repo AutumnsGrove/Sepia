@@ -126,6 +126,7 @@
         "game",
         "album",
         "podcast",
+        "website",
         "theatre",
         "other"
       ]
@@ -201,7 +202,7 @@
         },
         "primary_id": {
           "type": "string",
-          "maxLength": 128
+          "maxLength": 2048
         }
       },
       "additionalProperties": false

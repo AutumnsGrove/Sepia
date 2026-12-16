@@ -105,6 +105,7 @@ button { cursor: pointer; }
 .cover.slate { background: oklch(0.38 0.03 250); }
 .cover.green { background: oklch(0.36 0.05 150); }
 .cover.lg { width: 84px; padding: 6px; font-size: .5625rem; border-radius: 4px; }
+.cover.wide { aspect-ratio: 16 / 10; }
 .cand .tt { font: 500 1.0625rem/1.25 "Fraunces", serif; font-variation-settings: "opsz" 24; margin: 0; }
 .cand .mm { font-size: .8125rem; color: var(--text-2); margin: .1rem 0 0; }
 
@@ -517,6 +518,8 @@ mark.m { background: var(--accent-soft); color: var(--text); border-radius: 3px;
 .hero.teal { background: oklch(0.25 0.026 195); }
 .hero.ink { background: oklch(0.24 0.016 260); }
 .hero .cover { width: 84px; }
+.hero.web { grid-template-columns: 1fr; align-items: start; }
+.hero.web .cover { width: 100%; aspect-ratio: 16 / 10; display: grid; align-items: center; place-items: center; font-size: .625rem; }
 .hero h3 { margin: 0; font: 500 1.75rem/1.1 "Fraunces", serif; font-variation-settings: "opsz" 72; letter-spacing: -0.01em; }
 .hero .meta { margin: .35rem 0 0; font-size: .8125rem; color: var(--text-2); }
 .hero .open { margin: .55rem 0 0; font-size: .8125rem; color: var(--accent); display: inline-flex; align-items: center; gap: .4rem; }

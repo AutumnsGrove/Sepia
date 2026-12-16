@@ -152,6 +152,15 @@ Answered by Autumn on 2026-12-16, before the slice started.
 3. **Cover from the page's OG image, with the Polaris fallback.** The page's own preview image is what a
    reader recognises, and it is already in Harbor's saved metadata; the web fallback covers the rest.
 
+**S23 is built (2026-12-16).** `internal/domain/website.go` holds `CanonicalPageURL`, `FindPageURL` and `PageHost`
+with their rule table and fuzz targets; migration 0012 rebuilds `works` to allow `website`; the contract's
+`Medium` enum and the server's medium sets include it; `config/questions/websites.yaml` ships as drafted for
+Autumn to cut; the media, decisions and prompt vocabularies were updated together; a website lookup goes through
+Polaris or logs a manual work carrying the canonical URL identity, with `url`/`domain` in `details_json`; and the
+card, entry page, Library chip and cover show it. The mockups gained frame 02/F and the real entry page and
+Library were looked at on a phone viewport. Its live check is Autumn's: log one real website page on the potato,
+accept its proposed fields, and see it under Websites.
+
 ## Done when
 
 - A real website page is logged end to end on the potato (metadata proposed and accepted, rating and words

@@ -54,6 +54,8 @@ func providerLabel(provider string) string {
 		return "Polaris"
 	case "manual":
 		return "your own details"
+	case "url":
+		return "the page"
 	default:
 		return provider
 	}

@@ -52,6 +52,9 @@ type Querier interface {
 	CreateWorkSource(ctx context.Context, arg CreateWorkSourceParams) error
 	DeleteCompactedEvents(ctx context.Context, arg DeleteCompactedEventsParams) error
 	FindWorkByCoverPath(ctx context.Context, coverPath string) (Work, error)
+	// A work's stable identity. A website page's primary id is its canonical URL, so this is how two saves of the same
+	// page find one work even when a web answer names it differently.
+	FindWorkByProvider(ctx context.Context, arg FindWorkByProviderParams) (Work, error)
 	FindWorksByTitle(ctx context.Context, arg FindWorksByTitleParams) ([]Work, error)
 	GetClientMessage(ctx context.Context, arg GetClientMessageParams) (ClientMessage, error)
 	GetEntry(ctx context.Context, id string) (Entry, error)

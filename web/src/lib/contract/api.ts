@@ -453,7 +453,7 @@ export interface components {
             detail?: string;
         };
         /** @enum {unknown} */
-        Medium: "film" | "tv" | "book" | "game" | "album" | "podcast" | "theatre" | "other";
+        Medium: "film" | "tv" | "book" | "game" | "album" | "podcast" | "website" | "theatre" | "other";
         /**
          * @description What she has to say about the work, kept apart from status, which is only the lifecycle of the card. want_to is a work on her list, finished a review, abandoned a work she stopped. A finished entry needs a rating and a body, an abandoned one a body, and a wanted one only the work.
          * @enum {unknown}

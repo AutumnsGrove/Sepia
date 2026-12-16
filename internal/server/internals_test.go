@@ -396,7 +396,7 @@ func TestHubHoldsOneTurnAndOneQueuedMessage(t *testing.T) {
 // The wire keeps a medium inside the contract's closed set and shortens text without splitting a character. Both are
 // the kind of small mapping a refactor drops silently, so they are asserted directly.
 func TestWireMediumStaysInTheClosedSet(t *testing.T) {
-	for _, medium := range []string{"film", "tv", "book", "game", "album", "podcast", "theatre", "other"} {
+	for _, medium := range []string{"film", "tv", "book", "game", "album", "podcast", "website", "theatre", "other"} {
 		if got := wireMedium(medium); got != medium {
 			t.Errorf("wireMedium(%q) = %q", medium, got)
 		}

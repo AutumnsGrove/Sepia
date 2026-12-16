@@ -57,6 +57,8 @@ export function mediumText(medium: string | undefined): string {
       return 'Album';
     case 'podcast':
       return 'Podcast';
+    case 'website':
+      return 'Website';
     case 'theatre':
       return 'Theatre';
     default:
@@ -105,6 +107,9 @@ export function providerText(provider: string | undefined): string {
     // A work she wrote in herself, kept as a provider so the record can say where its facts came from.
     case 'manual':
       return 'Your own details';
+    // A website page's identity is its own canonical URL.
+    case 'url':
+      return 'The page';
     // An id this build has no name for says nothing rather than printing itself on the page.
     default:
       return '';
@@ -133,4 +138,32 @@ export function verdictText(verdict: string | undefined, body: string | undefine
 /** The letters and digits of a text, folded to lower case, which is the only comparison the verdict needs. */
 function wordsOf(text: string): string[] {
   return text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+
+/**
+ * A website work's address as a link the card may show, or empty for anything that is not a plain http(s) URL. Her
+ * messages and the web can both supply a URL, so the card checks the scheme and refuses credentials rather than
+ * trusting the string to be safe.
+ */
+export function pageLink(url: string | undefined): string {
+  if (!url) return '';
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+    if (parsed.username !== '' || parsed.password !== '' || parsed.host === '') return '';
+    return url;
+  } catch {
+    return '';
+  }
+}
+
+/** The host a page address names, for the quiet line under a website work's title. */
+export function pageHost(url: string | undefined): string {
+  const link = pageLink(url);
+  if (!link) return '';
+  try {
+    return new URL(link).host;
+  } catch {
+    return '';
+  }
 }

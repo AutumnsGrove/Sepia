@@ -611,6 +611,39 @@ func (q *Queries) FindWorkByCoverPath(ctx context.Context, coverPath string) (Wo
 	return i, err
 }
 
+const findWorkByProvider = `-- name: FindWorkByProvider :one
+SELECT id, medium, title, original_title, year, creator_json, details_json, cover_path, cover_source, primary_provider, primary_id, verified, created_at, updated_at FROM works WHERE primary_provider = ? AND primary_id = ? ORDER BY created_at, id LIMIT 1
+`
+
+type FindWorkByProviderParams struct {
+	PrimaryProvider string `json:"primary_provider"`
+	PrimaryID       string `json:"primary_id"`
+}
+
+// A work's stable identity. A website page's primary id is its canonical URL, so this is how two saves of the same
+// page find one work even when a web answer names it differently.
+func (q *Queries) FindWorkByProvider(ctx context.Context, arg FindWorkByProviderParams) (Work, error) {
+	row := q.db.QueryRowContext(ctx, findWorkByProvider, arg.PrimaryProvider, arg.PrimaryID)
+	var i Work
+	err := row.Scan(
+		&i.ID,
+		&i.Medium,
+		&i.Title,
+		&i.OriginalTitle,
+		&i.Year,
+		&i.CreatorJson,
+		&i.DetailsJson,
+		&i.CoverPath,
+		&i.CoverSource,
+		&i.PrimaryProvider,
+		&i.PrimaryID,
+		&i.Verified,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const findWorksByTitle = `-- name: FindWorksByTitle :many
 SELECT id, medium, title, original_title, year, creator_json, details_json, cover_path, cover_source, primary_provider, primary_id, verified, created_at, updated_at FROM works WHERE medium = ? AND title = ? ORDER BY year DESC, id
 `

@@ -19,6 +19,13 @@ func TestLoadShippedBanks(t *testing.T) {
 	if !ok {
 		t.Fatal("no book bank")
 	}
+	website, ok := set.Bank("website")
+	if !ok {
+		t.Fatal("no website bank")
+	}
+	if got := categoryNames(website.Categories); strings.Join(got, ",") != "layout,writing,sources,feel,content_warnings" {
+		t.Errorf("website tab order = %v", got)
+	}
 	for _, medium := range []string{"film", "tv"} {
 		if _, found := set.Bank(medium); !found {
 			t.Errorf("no bank for %q", medium)

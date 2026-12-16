@@ -371,7 +371,7 @@ func (s *Server) listEntries(w http.ResponseWriter, r *http.Request) {
 	medium := query.Get("medium")
 	if medium != "" {
 		switch medium {
-		case "film", "tv", "book", "game", "album", "podcast", "theatre", "other":
+		case "film", "tv", "book", "game", "album", "podcast", "website", "theatre", "other":
 		default:
 			writeError(w, http.StatusBadRequest, "invalid_value", "That is not a medium Sepia knows.")
 			return

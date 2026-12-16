@@ -89,6 +89,21 @@ func (s *Store) WorkByCoverPath(ctx context.Context, coverPath string) (domain.W
 	return workFromRow(row), nil
 }
 
+// WorkByProvider finds the work a provider and its id identify. The lookups prefer this over a title match, because
+// a provider id is stable while a title can be reworded or answered differently.
+func (s *Store) WorkByProvider(ctx context.Context, provider, providerID string) (domain.Work, error) {
+	row, err := s.ReadQueries().FindWorkByProvider(ctx, db.FindWorkByProviderParams{
+		PrimaryProvider: provider, PrimaryID: providerID,
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.Work{}, ErrNotFound
+	}
+	if err != nil {
+		return domain.Work{}, fmt.Errorf("store: read work by provider: %w", err)
+	}
+	return workFromRow(row), nil
+}
+
 // SetWorkCover writes only the cover's two columns. A background cover refresh holds a work it read before two
 // provider round trips, so saving the whole row would re-assert every other field from that snapshot and could
 // revert metadata a newer fetch had already written.

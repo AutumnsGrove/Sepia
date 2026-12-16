@@ -25,6 +25,7 @@
     album: 'teal',
     theatre: 'rust',
     podcast: 'green',
+    website: 'default',
   };
   const tone = $derived(variant ?? byMedium[medium] ?? 'default');
 
@@ -40,11 +41,14 @@
   // Album art is square; a poster or a book cover is tall. The stand-in and a real cover share the shape, so a
   // row does not reflow when the image arrives.
   const square = $derived(medium === 'album');
+  // A page's OG image is landscape; the slot matches it so the picture is not cropped to a poster.
+  const wide = $derived(medium === 'website');
 </script>
 
 <span
   class="cover {tone}"
   class:square
+  class:wide
   class:lg={size === 'lg'}
   class:xl={size === 'xl'}
   aria-hidden="true"
@@ -89,6 +93,9 @@
   }
   .cover.square {
     aspect-ratio: 1 / 1;
+  }
+  .cover.wide {
+    aspect-ratio: 16 / 10;
   }
   .cover img {
     width: 100%;

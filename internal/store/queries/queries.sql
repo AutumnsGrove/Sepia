@@ -21,6 +21,11 @@ SELECT * FROM works WHERE medium = ? AND title = ? ORDER BY year DESC, id;
 -- name: FindWorkByCoverPath :one
 SELECT * FROM works WHERE cover_path = ?;
 
+-- name: FindWorkByProvider :one
+-- A work's stable identity. A website page's primary id is its canonical URL, so this is how two saves of the same
+-- page find one work even when a web answer names it differently.
+SELECT * FROM works WHERE primary_provider = ? AND primary_id = ? ORDER BY created_at, id LIMIT 1;
+
 -- name: UpdateWorkCover :exec
 UPDATE works SET cover_path = ?, cover_source = ?, updated_at = ? WHERE id = ?;
 

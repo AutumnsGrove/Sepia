@@ -5,7 +5,8 @@ building Sepia, written the way Ivy's chunk briefs are: the invariants that must
 already made, the traps earlier work found, and the points where you must stop and hand the work back.
 **Most of it is built.** S00 and S02 to S16, plus S21 and S22, are shipped, and S13 and S14 are live on the
 potato; S17a (albums, MusicBrainz), S17b (games, web fallback) and S17c (podcasts, Apple Podcasts) are built;
-S18 is dropped (imported by hand), S23 (websites) and S24 (the Harbor link) are planned, and S19 is next. This
+S18 is dropped (imported by hand), S23 (websites) is built 2026-12-16 with its live check still Autumn's,
+S24 (the Harbor link) is planned, and S19 is next. This
 file exists so that any agent, starting cold, can pick up a slice and
 finish it without asking what the project is.
 

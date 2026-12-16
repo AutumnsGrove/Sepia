@@ -1,0 +1,68 @@
+# Question bank: websites. For Autumn to cut, reword and add to.
+#
+# Same structure and rules as books.yaml: a "Describe it" step of multi-select chip tabs (these
+# `categories` plus the shared ones), then at most three single questions by `weight`. Chips are a
+# closed list: confident suggestions are circled and picked, weaker hints are dashed and not selected, and
+# values are stable keys.
+#
+# Written 2026-12-16 for S23. A website work is a single page, and there is no metadata provider: a page
+# goes through the Polaris web fallback or arrives identified by its URL.
+
+medium: [website]
+include: [feel, content_warnings]
+
+categories:
+
+  - name: layout
+    label: Layout and readability
+    topic: visuals
+    positive: [clean layout, beautifully typeset, easy to read, clear hierarchy, generous whitespace, great illustrations, works on a phone, fast to load, dark mode, thoughtful use of colour]
+    negative: [cluttered, tiny text, hard to read, cramped, noisy ads, pop-ups everywhere, slow to load, broken on a phone, low contrast, walls of text]
+    mixed: [busy but useful, dated design, minimal but plain, image-heavy]
+    neutral: [minimal, text-heavy, long-form, interactive, magazine-style]
+
+  - name: writing
+    label: Writing and usefulness
+    topic: writing
+    positive: [clear writing, well researched, useful, original, funny, sharp voice, thorough, easy to follow, thoughtful, great links, honest about limits]
+    negative: [thin, clickbait, padded, confusing, outdated, repetitive, unreliable, salesy, too vague, all style no substance]
+    mixed: [opinionated, dense, a mixed bag, ambitious but uneven]
+    neutral: [reference, essay, personal, practical, technical, news]
+
+  - name: sources
+    label: Sources and trust
+    topic: null
+    positive: [well sourced, links to primary sources, clearly credited, up to date, transparent about edits, independent]
+    negative: [no sources, uncredited, misleading, outdated, hidden sponsorship, broken links, anonymous]
+    mixed: [sponsored but disclosed, opinionated, community-edited]
+    neutral: [personal site, documentation, archive, official]
+
+questions:
+
+  - id: website_return
+    topic: null
+    weight: 70
+    prompt: "Would you come back to this page?"
+    type: choice
+    options:
+      - { value: bookmarked, label: "Saved it" }
+      - { value: will_return, label: "I would come back" }
+      - { value: once_was_enough, label: "Once was enough" }
+      - { value: never_again, label: "Never again" }
+
+  - id: website_recommend
+    topic: null
+    weight: 70
+    prompt: "Who would you send it to?"
+    type: choice
+    options:
+      - { value: everyone, label: "Anyone" }
+      - { value: the_right_person, label: "The right person" }
+      - { value: colleagues, label: "Colleagues" }
+      - { value: nobody, label: "Nobody" }
+
+  - id: website_standout
+    topic: null
+    weight: 60
+    prompt: "What stayed with you?"
+    type: short_text

@@ -19,6 +19,8 @@
     dateText,
     formatText,
     mediumText,
+    pageHost,
+    pageLink,
     providerText,
     verdictText,
   } from '../session/format';
@@ -95,6 +97,10 @@
   const missing = $derived((draft.missing ?? []) as string[]);
   const needsRating = $derived(missing.includes('rating'));
   const badge = $derived(completionBadge({ completion: draft.completion }));
+  const pageURL = $derived(
+    draft.work.primary_provider === 'url' ? pageLink(draft.work.primary_id) : '',
+  );
+  const pageSite = $derived(pageHost(pageURL));
   // A work she only means to read has nothing to rate, so the block is not shown at all rather than shown empty.
   const showRating = $derived(draft.completion !== 'want_to');
   const shelfOptions = [
@@ -130,7 +136,7 @@
 </script>
 
 <article class="card">
-  <section class="work hero">
+  <section class="work hero" class:web={draft.work.medium === 'website'}>
     <Cover
       title={draft.work.title}
       url={draft.work.cover_url ?? null}
@@ -148,6 +154,12 @@
         {/if}
         {mediumText(draft.work.medium)}
       </p>
+      {#if pageURL}
+        <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+        <a class="pagelink" href={pageURL} target="_blank" rel="noreferrer">
+          <Link2 size={14} aria-hidden="true" /><span>{pageSite}</span>
+        </a>
+      {/if}
       {#if draft.blocks.work === 'unverified'}
         <button
           type="button"
@@ -523,6 +535,21 @@
     margin: 0.4rem 0 0.5rem;
     font-size: 0.8125rem;
     color: var(--text-2);
+  }
+  .pagelink {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0 0 0.5rem;
+    font-size: 0.8125rem;
+    color: var(--text-2);
+    text-decoration: underline;
+    text-decoration-color: var(--line);
+    text-underline-offset: 3px;
+    overflow-wrap: anywhere;
+  }
+  .pagelink:hover {
+    text-decoration-color: var(--accent);
   }
   .lbl {
     font: 500 0.6875rem 'Lexend';

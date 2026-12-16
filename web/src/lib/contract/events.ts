@@ -327,7 +327,7 @@ export type Id = string;
  */
 export type Instant = string;
 export type Version = number;
-export type Medium = 'film' | 'tv' | 'book' | 'game' | 'album' | 'podcast' | 'theatre' | 'other';
+export type Medium = 'film' | 'tv' | 'book' | 'game' | 'album' | 'podcast' | 'website' | 'theatre' | 'other';
 export type BodyOrigin = 'extracted' | 'typed' | 'mixed' | 'imported';
 /**
  * What she has to say about the work, kept apart from status. want_to is a list, finished a review, abandoned a work she stopped. A finished entry needs a rating and a body, an abandoned one a body, and a wanted one only the work.

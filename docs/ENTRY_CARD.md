@@ -25,6 +25,9 @@ By shelf, as drawn in mockup 04 frames 1b to 1e: **Finished** shows Format and F
 The draft card and the saved entry are the same component. A saved entry is the card with editing
 turned off and an Edit button on.
 
+A website work shows its host as a link under the meta line and has a landscape cover slot for the page's OG
+image; its provider reads "The page".
+
 **A provider is named, never shown by its id.** The database stores a provider id (`openlibrary`, `tmdb`);
 the card, the page and the Details list show the name ("Open Library", "TMDB"), because an id on a card
 reads like a bug.

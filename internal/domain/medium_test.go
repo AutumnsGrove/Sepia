@@ -15,6 +15,9 @@ func TestMediumCue(t *testing.T) {
 		"the podcast was good":     "podcast",
 		"saw the play":             "theatre",
 		"the audiobook was great":  "book",
+		"this website is great":    "website",
+		"the site is lovely":       "website",
+		"i read this page":         "website",
 	}
 	for in, want := range cases {
 		got, ok := MediumCue(in)

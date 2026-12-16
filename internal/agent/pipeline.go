@@ -244,6 +244,8 @@ func mediumLabel(medium string) string {
 		return "An album"
 	case "podcast":
 		return "A podcast"
+	case "website":
+		return "A website"
 	case "theatre":
 		return "A play"
 	default:

@@ -4,13 +4,13 @@ import "strings"
 
 // mediums is every kind of work Sepia holds. A medium is data, not a column: the facts that differ between a film and
 // a book live in the work's details JSON, validated per medium (PLAN.md 6).
-var mediums = []string{"book", "film", "tv", "game", "album", "podcast", "theatre", "other"}
+var mediums = []string{"book", "film", "tv", "game", "album", "podcast", "website", "theatre", "other"}
 
 // Mediums returns the known mediums, in the order the Library's chips show them.
 func Mediums() []string { return append([]string(nil), mediums...) }
 
 // ParseMedium reads a medium a client or a tool sent. The value is returned lowercased, and ok is false for anything
-// that is not one of the eight, so a caller refuses rather than searching a medium that cannot exist.
+// that is not one of the nine, so a caller refuses rather than searching a medium that cannot exist.
 func ParseMedium(raw string) (string, bool) {
 	value := strings.ToLower(strings.TrimSpace(raw))
 	for _, known := range mediums {
@@ -34,6 +34,7 @@ var mediumCues = []struct {
 	{medium: "game", phrases: []string{"played it", "played through", "the game", "this game", "on my switch", "on steam"}},
 	{medium: "album", phrases: []string{"the album", "this album", "the record", "listened to the album"}},
 	{medium: "podcast", phrases: []string{"the podcast", "this podcast", "the episode"}},
+	{medium: "website", phrases: []string{"this website", "the website", "this web page", "the web page", "this site", "the site", "this page"}},
 	{medium: "theatre", phrases: []string{"the play", "this play", "the musical", "on stage", "at the theatre"}},
 }
 
