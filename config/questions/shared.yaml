@@ -30,7 +30,7 @@ categories:
     label: Content warnings
     kind: warnings
     topic: null
-    media: [book, film, tv, game, album]
+    media: [book, film, tv, game, album, podcast]
     neutral:
       - violence
       - graphic violence

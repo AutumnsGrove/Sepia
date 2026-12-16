@@ -6,6 +6,7 @@ a real slice.
 
 | Idea | Why it waits | Wakes up when |
 |---|---|---|
+| **Theatre and other media** | Autumn doubts she will use theatre; both already log through the Polaris web fallback with no bank | She asks for a provider or a bank |
 | **Photos on a review** (a ticket, a bookshelf) | Not needed for v1; the `media` table already exists, so adding them is not a migration | She asks (S18 is dropped) |
 | **Season-level TV reviews** | Series-level is enough; the schema already carries `season` | A show where a season matters, and the operator asks |
 | **Voice input** | Typing first; browser dictation may already work in the text box | The operator finds typing the bottleneck |

@@ -2433,3 +2433,41 @@ fallback and the card. `make check` is green.
 
 **Left for Autumn.** The live check on the potato: log one real game and let Polaris answer, then keep its fields
 with the Accept tap. And the S17b live checks for albums are still hers too.
+
+## 2026-12-15, S17c, podcasts on Apple's Podcasts Search API
+
+The sixth medium. Autumn picked Apple's Podcasts Search API over Polaris and Podcast Index: no key, no signup, a
+real candidate picker with artwork and verified metadata. The show is the work; an episode she wants to mention
+goes in her own words, and episode-level reviews would be a later parked idea like TV seasons. Theatre is parked
+in S20: she does not expect to use it.
+
+**The client.** `internal/providers/applepodcasts.go`: one plain JSON GET against `itunes.apple.com` for search
+(`media=podcast&entity=podcast`, five results) and lookup by numeric collection id. No key; one call every three
+seconds (Apple documents about twenty a minute). Apple throttles with a 403 rather than a 429, and this API has no
+login to fail, so a 403 from this client reads as `rate_limited`. The publisher (`artistName`) is the creator with
+role `publisher`; `details_json` keeps primary genre, genres (Apple's "Podcasts" wrapper dropped), country, feed
+URL, episode count and the latest-episode date. **Year stays unset**: a live probe showed `releaseDate` is the
+latest episode's date, not the show's start. `releaseDate` was also why the fixture is invented.
+
+**Artwork.** Apple's artwork URLs point at a CDN node whose name varies (`is1-ssl`, `is2-ssl`...), which no fixed
+base can name. The configured artwork base plus the `is<N>-ssl.mzstatic.com` host shape (https, default port) are
+allowed cover origins and redirect hosts; anything else is refused and pinned in `TestApplePodcastsArtworkOrigin`.
+The world's fake serves the artwork from its own listener, named by `ApplePodcastsArtworkBase` like Open Library's
+cover base.
+
+**The rest.** The podcast bank ships as drafted (Hosts and guests, Topics and research, Sound and production,
+Pacing and length, shared Feel and Content warnings; four questions, the length question tied to pacing so the
+short-text one is reachable). `applepodcasts` joins `ServiceStatus` and the Services screen, and both name tables.
+The world fake, `sepia-dev`, the agent rig, the lookup fault, one corpus case (36 total) and a pipeline test
+(verified work, publisher role, details, stored artwork, podcast bank) are in. `scripts/guard.sh` names
+`itunes.apple.com` and the `*.mzstatic.com` host shape beside the other live endpoints a test must not dial, and
+the origin-pin test assembles those hosts rather than writing them as URLs so the guard stays meaningful. A
+lookup that answers with another kind of media or another collection is `not_found`, not a mislabelled work.
+
+**Tests.** Happy, bad (empty title, wrong medium, hostile ids, non-web artwork, huge and malformed bodies, empty
+lookup) and sad (404, 429, 503, dropped connection, stalled read, cancelled caller, 403 as Apple's throttle) routes;
+a fuzz target; the metadata-only request assertion; the artwork origin and redirect pins. `make check` and
+`make coverage` are green.
+
+**Left for Autumn.** The live check on the potato after the next deploy: log one real podcast, pick the show, and
+see its publisher and artwork saved; and glance at Settings -> Services for Apple Podcasts.

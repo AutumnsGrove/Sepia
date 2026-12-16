@@ -298,9 +298,12 @@ func TestServicesReportConfiguration(t *testing.T) {
 	if got, ok := byName["polaris"]; !ok || got.State != "not_configured" {
 		t.Errorf("polaris = %+v", got)
 	}
-	// MusicBrainz needs no key, so it is ready in every build, like Open Library.
+	// MusicBrainz and Apple Podcasts need no key, so they are ready in every build, like Open Library.
 	if got, ok := byName["musicbrainz"]; !ok || got.State != "ok" || got.Detail != "Albums" {
 		t.Errorf("musicbrainz = %+v, want ok and Albums", got)
+	}
+	if got, ok := byName["applepodcasts"]; !ok || got.State != "ok" || got.Detail != "Podcasts" {
+		t.Errorf("applepodcasts = %+v, want ok and Podcasts", got)
 	}
 }
 

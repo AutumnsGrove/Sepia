@@ -1971,3 +1971,74 @@ func TestPipelineAlbumFlow(t *testing.T) {
 		t.Errorf("sources = %+v, %v", sources, err)
 	}
 }
+
+// --- the podcast flow ------------------------------------------------------------------------------------
+
+// A podcast is a show: the lookup reaches Apple's directory, the card names the publisher, the work is verified,
+// the show's details are kept, the artwork is stored and the bank is the podcast one.
+func TestPipelinePodcastFlow(t *testing.T) {
+	script := []world.ChatTurn{
+		{ToolCalls: []world.ChatToolCall{toolCall("c1", "media_lookup", `{"title":"Night Signal","medium":"podcast"}`)}},
+		{ToolCalls: []world.ChatToolCall{toolCall("c2", "merge_candidates", `{"candidate_id":"applepodcasts|900000001"}`)}},
+		{ToolCalls: []world.ChatToolCall{toolCall("c3", "save_entry", `{"body_quotes":["the host asks great questions but the episodes drag a bit"],"verdict_quote":"the host asks great questions"}`)}},
+		{Text: "Ready."},
+	}
+	r := newRig(t, rigOptions{script: script})
+	// The lookup carries the show's artwork on this rig's own listener, so the cover download is exercised too.
+	lookup := strings.ReplaceAll(applePodcastsLookup,
+		`"primaryGenreName": "Design"`,
+		fmt.Sprintf(`"artworkUrl600": %q, "primaryGenreName": "Design"`, r.ap.URL()+"/artwork/600x600bb.jpg"))
+	r.ap.SetBody("/lookup", []byte(lookup))
+	r.fake.Set("intent", map[string]float64{"log_review": 0.94, "chitchat": 0.02})
+	r.fake.Set("medium", map[string]float64{"podcast": 0.90, "film": 0.03, "unknown": 0.02})
+	r.fake.Set("format", map[string]float64{"not_stated": 0.85, "streaming": 0.08})
+	r.fake.Set("revisit", map[string]float64{"no": 0.92, "yes": 0.04})
+	r.fake.Set("mentions_pacing", map[string]float64{"yes": 0.86, "no": 0.14})
+	r.fake.Set("mentions_writing", map[string]float64{"yes": 0.82, "no": 0.18})
+	r.fake.Set("extract_fidelity", map[string]float64{"faithful": 0.92, "drops_opinion": 0.05})
+	r.responder.script("choose_candidate", "applepodcasts|900000001")
+
+	ctx := context.Background()
+	sess, _ := r.session.CreateEntry(ctx)
+	text := "finished the podcast night signal last night, 4.5/5, the host asks great questions but the episodes drag a bit"
+	out, err := r.agent.HandleMessage(ctx, TurnInput{SessionID: sess.ID, Text: text, ClientMsgID: "m1"})
+	if err != nil {
+		t.Fatalf("HandleMessage: %v", err)
+	}
+	if out.Draft == nil {
+		t.Fatal("no card")
+	}
+	entry := out.Draft.Entry
+	if entry.Rating != 18 || entry.FinishedOn != "2026-11-01" {
+		t.Errorf("card = %+v, want 4.5 stars and last night", entry)
+	}
+	work, err := r.store.Work(ctx, entry.WorkID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if work.Medium != "podcast" || work.Title != "Night Signal" || !work.Verified {
+		t.Errorf("work = %+v", work)
+	}
+	if len(work.Creators) != 1 || work.Creators[0].Role != "publisher" || work.Creators[0].Name != "Loam Radio" {
+		t.Errorf("creators = %+v", work.Creators)
+	}
+	if work.Details["primary_genre"] != "Design" || work.Details["episode_count"] != "12" {
+		t.Errorf("details = %+v", work.Details)
+	}
+	if work.CoverPath == "" {
+		t.Error("the show kept no artwork")
+	}
+	sources, err := r.store.Sources(ctx, entry.WorkID)
+	if err != nil || len(sources) != 1 || sources[0].Provider != providers.ProviderApplePodcasts {
+		t.Errorf("sources = %+v, %v", sources, err)
+	}
+	bank, ok := r.agent.banks.Bank("podcast")
+	if !ok {
+		t.Fatal("no bank for podcasts")
+	}
+	for _, name := range []string{"hosts", "topics", "sound", "pacing", "feel", "content_warnings"} {
+		if _, ok := bank.Category(name); !ok {
+			t.Errorf("the podcast bank has no %s category", name)
+		}
+	}
+}

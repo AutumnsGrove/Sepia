@@ -48,6 +48,8 @@ func providerLabel(provider string) string {
 		return "Open Library"
 	case "musicbrainz":
 		return "MusicBrainz"
+	case "applepodcasts":
+		return "Apple Podcasts"
 	case "polaris":
 		return "Polaris"
 	case "manual":

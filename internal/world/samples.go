@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"strings"
 )
 
 // The sample world `sepia-dev` runs against. The fixtures are invented and deliberately dull so that a frontend test
@@ -71,6 +72,27 @@ func SampleMusicBrainz() map[string][]byte {
 	}
 }
 
+// SampleApplePodcasts is the same invented library on the Apple Podcasts Search API's shape. The artwork URLs
+// are absolute in Apple's answers, so the artwork base is passed in: the fake does not know its own address when
+// the fixtures are built.
+func SampleApplePodcasts(artworkBase string) map[string][]byte {
+	base := strings.TrimRight(artworkBase, "/")
+	show := func(name, publisher, id, artwork string) string {
+		return `{"wrapperType": "track", "kind": "podcast", "collectionId": ` + id + `,
+		  "artistName": "` + publisher + `", "collectionName": "` + name + `", "trackName": "` + name + `",
+		  "artworkUrl100": "` + base + `/100x100bb.jpg", "artworkUrl600": "` + base + `/600x600bb.jpg",
+		  "primaryGenreName": "` + artwork + `", "genres": ["` + artwork + `", "Podcasts", "Arts"],
+		  "country": "USA", "feedUrl": "https://feeds.example.test/night-signal",
+		  "trackCount": 12, "releaseDate": "2026-12-01T08:00:00Z"}`
+	}
+	return map[string][]byte{
+		"/search": []byte(`{"resultCount": 2, "results": [` +
+			show("Night Signal", "Loam Radio", "900000001", "Design") + `, ` +
+			show("Night Signal Live", "Marrow Media", "900000002", "Comedy") + `]}`),
+		"/lookup": []byte(`{"resultCount": 1, "results": [` + show("Night Signal", "Loam Radio", "900000001", "Design") + `]}`),
+	}
+}
+
 // SamplePoster is a small, valid image for the invented posters the fixtures name. The fixtures say JPEG because
 // the real ones do; the bytes are PNG and the content type says so, because the cover rule trusts the header and
 // never the file name.
@@ -99,6 +121,7 @@ func (s *Server) LoadCovers() {
 		"/covers/b/id/123-L.jpg", "/covers/b/id/123-M.jpg",
 		"/covers/release-group/11111111-2222-3333-4444-555555555555/front-250",
 		"/covers/release-group/11111111-2222-3333-4444-555555555555/front-500",
+		"/artwork/100x100bb.jpg", "/artwork/600x600bb.jpg",
 	} {
 		s.SetBodyType(path, "image/png", poster)
 	}

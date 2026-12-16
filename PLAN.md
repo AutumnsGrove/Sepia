@@ -424,6 +424,10 @@ Field-level merge rules:
   There is no parent "series" work in v1.
 - **Film and TV.** TMDB's movie and TV ids are distinct, a miniseries is TV, and a remake or adaptation is
   its own work. TV is series-level in v1 (see [§2](#2-decisions-already-made)).
+- **Podcasts.** A work is the show, not an episode: episodes she wants to mention go in her own words
+  (decided 2026-12-15). Apple's Podcasts Search API is the provider; its `artistName` is the creator with role
+  `publisher`. Apple's `releaseDate` is the latest episode rather than the show's start, so a podcast's year
+  is left unset, and the serialised feed URL, genre, country and episode count live in `details_json`.
 - **Games.** A work is the game, not a platform or a port: the console or store she played it on is the
   entry's `format` or a detail, not a new work. A remake or a remaster is its own work, and a DLC or expansion
   is part of the base game unless it stands alone (decided 2026-12-15).

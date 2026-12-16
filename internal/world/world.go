@@ -130,6 +130,7 @@ type Service struct {
 	faults       map[string]Fault
 	bodies       map[string][]byte
 	contentTypes map[string]string
+	statuses     map[string]int
 	calls        []Request
 	// retryAfter is the value FaultRateLimit advertises. Zero sends no header, which is the harder case.
 	retryAfter time.Duration
@@ -143,6 +144,7 @@ func NewService(name string, clock Clock) *Service {
 	return &Service{
 		name: name, clock: clock,
 		faults: make(map[string]Fault), bodies: make(map[string][]byte), contentTypes: make(map[string]string),
+		statuses: make(map[string]int),
 	}
 }
 
@@ -183,6 +185,25 @@ func (s *Service) SetBodyType(path, contentType string, body []byte) {
 	defer s.mu.Unlock()
 	s.bodies[path] = append([]byte(nil), body...)
 	s.contentTypes[path] = contentType
+}
+
+// SetStatus makes a path answer one status with an empty JSON object. It is for a provider whose error shape is
+// not one of the shared faults, such as Apple's 403 throttle. Zero clears it.
+func (s *Service) SetStatus(path string, status int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if status == 0 {
+		delete(s.statuses, path)
+		return
+	}
+	s.statuses[path] = status
+}
+
+// status returns a path's forced status, if it has one.
+func (s *Service) status(path string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.statuses[path]
 }
 
 // SetRetryAfter sets the Retry-After a 429 advertises. Zero means a 429 with no header.
@@ -291,6 +312,13 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		<-r.Context().Done()
 		return
 	case FaultNone:
+	}
+
+	if status := s.status(r.URL.Path); status != 0 {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		_, _ = fmt.Fprintf(w, `{"status_code":%d,"status_message":"%s answered %d"}`, status, s.name, status)
+		return
 	}
 
 	w.Header().Set("Cache-Control", "no-store")

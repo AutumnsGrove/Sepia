@@ -88,6 +88,14 @@ func TestSampleFixturesCarryTheLanternKeeper(t *testing.T) {
 	if _, ok := musicbrainz["/ws/2/release-group/11111111-2222-3333-4444-555555555555"]; !ok {
 		t.Error("the MusicBrainz fixture has no release-group detail for the search result it returns")
 	}
+
+	podcasts := SampleApplePodcasts("https://artwork.example.test/artwork")
+	if !strings.Contains(string(podcasts["/search"]), "Night Signal") || !strings.Contains(string(podcasts["/search"]), "Loam Radio") {
+		t.Error("the Apple Podcasts search fixture does not carry the sample show and its publisher")
+	}
+	if !strings.Contains(string(podcasts["/lookup"]), "900000001") {
+		t.Error("the Apple Podcasts lookup fixture does not carry the sample collection id")
+	}
 }
 
 // LoadBodies is how a rig installs a whole fixture set at once, and the fake must then serve each path.

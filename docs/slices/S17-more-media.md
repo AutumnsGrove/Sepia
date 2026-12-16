@@ -12,8 +12,9 @@ S06 (the provider interface), S05 (banks), S15 (the web fallback covers the gaps
 
 ## Where we start
 
-Books and film and TV exist. Podcasts, theatre and other are logged today through the web fallback or as a manual
-work, with no provider and no tailored questions. (Albums and games were added by S17a and S17b.)
+Books and film and TV exist. Theatre and other are logged today through the web fallback or as a manual work,
+with no provider and no tailored questions. (Albums, games and podcasts were added by S17a, S17b and S17c;
+theatre is parked — Autumn doubts she will use it.)
 
 ## Settled
 
@@ -21,7 +22,8 @@ work, with no provider and no tailored questions. (Albums and games were added b
   medium in code.
 - Candidates and their constraints are known: MusicBrainz (albums; needs a user agent and one request per
   second), IGDB (games; needs Twitch OAuth, and was declined in favour of the web fallback on 2026-12-15),
-  podcasts and theatre (no obvious single source, so Polaris covers them until one is chosen).
+  Apple's Podcasts Search API (podcasts, no key, S17c) and theatre (no obvious single source, so Polaris covers
+  it while it stays parked).
 - A new medium may add a Describe vocabulary; content warnings already apply to games.
 
 ## The checklist for one medium
@@ -84,7 +86,7 @@ An open-question batch with the operator per medium, and **G4** for any new thre
 **Decided 2026-12-15 (Autumn).** Games do **not** get a metadata provider. A Twitch app (2FA, a client secret and
 a token to refresh) is more setup than the medium earns, so games stay on the web fallback:
 
-- `media_lookup` for a medium no provider serves (games, podcasts, theatre) now runs the web lookup on its own
+- `media_lookup` for a medium no provider serves (games and theatre) now runs the web lookup on its own
   when Polaris is configured, instead of opening a failure card for an API that was never asked. The answer's
   fields stay proposed, behind her Accept tap, exactly as a `lookup_web` call's do. If Polaris is off, the card
   says in plain words that no metadata service covers this kind of work.
@@ -102,6 +104,29 @@ on the potato.
 
 **S17b is built (2026-12-15): games go through the web fallback, with the games bank.** Its live check is one real
 game logged on the potato, with Polaris answering and her Accept tap keeping the fields.
+
+## S17c: Podcasts (Apple Podcasts Search API)
+
+**Decided 2026-12-15 (Autumn).** The show is the work (episodes live in her own words; episode-level reviews
+would be a later parked idea like TV seasons), and the provider is **Apple's Podcasts Search API** (the iTunes
+Search API) rather than Polaris or Podcast Index:
+
+- **No key at all**: a plain JSON GET at `itunes.apple.com`, so nothing to register or store on the potato. It
+  paces at one call every three seconds (Apple documents about twenty calls a minute per address and throttles
+  with a 403, which this client reads as `rate_limited`).
+- **Verified metadata with a picker**: candidate search returns 3–5 shows with their artwork, fetch returns the
+  show's publisher, primary genre, genre list, country, feed URL, episode count and latest-episode date, all in
+  `details_json`. A show Apple has never heard of falls through the existing lookup_failed card to Polaris.
+- **Year stays unset**: Apple's `releaseDate` on a podcast is the latest episode's date, not the show's start.
+- **Artwork** comes from Apple's CDN (`is<N>-ssl.mzstatic.com`), whose node varies. The configured artwork base
+  plus that host shape are allowed origins and redirect hosts; any other origin is still refused.
+- `config/questions/podcasts.yaml`: Hosts and guests, Topics and research, Sound and production, Pacing and
+  length, plus shared Feel and Content warnings (added to that category's media), with four questions. The
+  length question is tied to pacing so the short-text question has a slot.
+- `applepodcasts` joins `ServiceStatus` and the Services screen, approved before the change.
+- **Theatre stays parked** ([`S20-parked.md`](S20-parked.md)): she does not expect to use it.
+
+**S17c is built (2026-12-15).** Its live check is one real podcast logged on the potato with its artwork stored.
 
 ## S17a: Albums (MusicBrainz)
 

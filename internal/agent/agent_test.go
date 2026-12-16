@@ -64,6 +64,20 @@ const (
 	  "external_ids": {"imdb_id": "tt0000202", "tvdb_id": 500202}}`
 	tmdbConfig = `{"images": {"secure_base_url": "https://img.example/t/p/", "poster_sizes": ["w92", "w342", "original"]}}`
 
+	applePodcastsSearch = `{"resultCount": 1, "results": [
+	  {"wrapperType": "track", "kind": "podcast", "collectionId": 900000001,
+	   "artistName": "Loam Radio", "collectionName": "Night Signal", "trackName": "Night Signal",
+	   "primaryGenreName": "Design", "genres": ["Design", "Podcasts", "Arts"],
+	   "country": "USA", "trackCount": 12, "releaseDate": "2026-12-01T08:00:00Z"}
+	]}`
+	applePodcastsLookup = `{"resultCount": 1, "results": [
+	  {"wrapperType": "track", "kind": "podcast", "collectionId": 900000001,
+	   "artistName": "Loam Radio", "collectionName": "Night Signal", "trackName": "Night Signal",
+	   "primaryGenreName": "Design", "genres": ["Design", "Podcasts", "Arts"],
+	   "country": "USA", "feedUrl": "https://feeds.example.test/night-signal",
+	   "trackCount": 12, "releaseDate": "2026-12-01T08:00:00Z"}
+	]}`
+
 	mbSearch = `{"count": 1, "offset": 0, "release-groups": [
 	  {"id": "11111111-2222-3333-4444-555555555555", "title": "Night Signal", "primary-type": "Album",
 	   "first-release-date": "2025-03-14", "score": 100,
@@ -83,6 +97,7 @@ type rig struct {
 	tmdb      *world.Server
 	ol        *world.Server
 	mb        *world.Server
+	ap        *world.Server
 	web       *world.Polaris
 	webSrv    *httptest.Server
 	fake      *world.Decisions
@@ -161,6 +176,12 @@ func newRig(t *testing.T, opts rigOptions) *rig {
 	mb.SetBody("/ws/2/release-group/11111111-2222-3333-4444-555555555555", []byte(mbGroup))
 	mb.LoadCovers()
 
+	ap := world.Start("applepodcasts", clock)
+	t.Cleanup(ap.Close)
+	ap.SetBody("/search", []byte(applePodcastsSearch))
+	ap.SetBody("/lookup", []byte(applePodcastsLookup))
+	ap.LoadCovers()
+
 	// Polaris is a fake in this process, on its own listener, with one invented record. A test that wants the "not
 	// set up" state asks for it.
 	web := world.NewPolaris(clock)
@@ -181,7 +202,8 @@ func newRig(t *testing.T, opts rigOptions) *rig {
 		TMDBKey: "test-key", TMDBBaseURL: tmdb.URL(), TMDBCoverBase: tmdb.URL() + "/t/p/w92",
 		OpenLibraryBaseURL: ol.URL(), OpenLibraryCoverBase: ol.URL() + "/covers",
 		MusicBrainzBaseURL: mb.URL(), MusicBrainzCoverBase: mb.URL() + "/covers",
-		TMDBCallInterval: -1, OpenLibraryCallInterval: -1, MusicBrainzCallInterval: -1,
+		ApplePodcastsBaseURL: ap.URL(), ApplePodcastsArtworkBase: ap.URL() + "/artwork",
+		TMDBCallInterval: -1, OpenLibraryCallInterval: -1, MusicBrainzCallInterval: -1, ApplePodcastsCallInterval: -1,
 		DataDir: dataDir, Clock: clock,
 		PolarisURL:           webConfig.PolarisURL,
 		WebCoverAllowPrivate: webConfig.WebCoverAllowPrivate,
@@ -225,7 +247,7 @@ func newRig(t *testing.T, opts rigOptions) *rig {
 		t.Fatalf("agent.New: %v", err)
 	}
 	return &rig{
-		agent: a, store: db, session: engine, chat: chat, tmdb: tmdb, ol: ol, mb: mb,
+		agent: a, store: db, session: engine, chat: chat, tmdb: tmdb, ol: ol, mb: mb, ap: ap,
 		web: web, webSrv: webSrv,
 		fake: fake, decisions: pre, finder: finder, responder: responder, clock: clock, dataDir: dataDir,
 	}
