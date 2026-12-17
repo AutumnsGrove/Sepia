@@ -1,9 +1,21 @@
+<div align="center">
+
+<img width="200" height="200" src="web/static/icon-512.png" alt="Sepia's icon: three ruled lines, the middle one set in, closed by a full stop">
+
 # Sepia
 
-<img align="right" width="96" height="96" src="web/static/icon-512.png" alt="Sepia's icon: three ruled lines, the middle one set in, closed by a full stop">
+[![ci](https://github.com/AutumnsGrove/Sepia/actions/workflows/ci.yml/badge.svg)](https://github.com/AutumnsGrove/Sepia/actions/workflows/ci.yml)
+[![Go 1.27](https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white)](https://go.dev)
+[![MIT licence](https://img.shields.io/badge/licence-MIT-6b4f3a)](LICENSE)
+[![live on the potato](https://img.shields.io/badge/live-on%20the%20potato-c9a27e)](https://lepotato.taild95077.ts.net:8893)
 
-A private review journal for every medium: films, TV, books, games, albums, podcasts, websites, theatre,
-whatever comes next. Not a catalogue of what exists — a record of what *I* thought.
+</div>
+
+Sepia is the ink a cuttlefish keeps, and the warm tone a print was once given so it would outlast the paper.
+This is that, for everything I finish: one private place to review any medium.
+
+Films, TV, books, games, albums, podcasts, websites, theatre, whatever comes next. Not a catalogue of what
+exists — a record of what *I* thought.
 
 I type what I thought, the way I'd say it out loud. An agent does the data entry: finds the work, pulls the
 title, year, creators and cover from the right library, merges them into one card, and asks a few short
