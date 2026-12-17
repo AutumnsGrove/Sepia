@@ -93,22 +93,47 @@ func TestValidExternalRef(t *testing.T) {
 	}
 }
 
+// refMatchesRules is an independent oracle for the ref shape, written out from the rules rather than sharing the
+// validator's regular expression: a namespace of 1 to 32 lowercase letters, digits, underscore or dash starting with
+// a letter, a colon, then 1 to 127 of A-Z, a-z, 0-9, dot, underscore, colon or dash, and 160 bytes in all.
+func refMatchesRules(ref string) bool {
+	if len(ref) < 3 || len(ref) > MaxExternalRefLength {
+		return false
+	}
+	ns, id, ok := strings.Cut(ref, ":")
+	if !ok || len(ns) < 1 || len(ns) > 32 || len(id) < 1 || len(id) > 127 {
+		return false
+	}
+	if ns[0] < 'a' || ns[0] > 'z' {
+		return false
+	}
+	for i := 1; i < len(ns); i++ {
+		switch c := ns[i]; {
+		case c >= 'a' && c <= 'z', c >= '0' && c <= '9', c == '_', c == '-':
+		default:
+			return false
+		}
+	}
+	for i := 0; i < len(id); i++ {
+		switch c := id[i]; {
+		case c >= 'A' && c <= 'Z', c >= 'a' && c <= 'z', c >= '0' && c <= '9',
+			c == '.', c == '_', c == ':', c == '-':
+		default:
+			return false
+		}
+	}
+	return true
+}
+
 func FuzzValidExternalRef(f *testing.F) {
-	for _, seed := range []string{"harbor:item-1", "a:b", "", "harbor:", ":x", "harbor:/x"} {
+	for _, seed := range []string{"harbor:item-1", "a:b", "", "harbor:", ":x", "harbor:/x", "A:b", "a:b\n"} {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, ref string) {
 		got := ValidExternalRef(ref)
-		want := false
-		if len(ref) >= 3 && len(ref) <= MaxExternalRefLength && ref[0] >= 'a' && ref[0] <= 'z' {
-			if ns, id, ok := strings.Cut(ref, ":"); ok && ns != "" && id != "" {
-				want = ValidExternalRef(ns + ":" + id)
-			}
-		}
-		_ = want
-		// A valid ref must always round-trip through the same validator unchanged.
-		if got && !ValidExternalRef(strings.Clone(ref)) {
-			t.Fatalf("ValidExternalRef is not deterministic for %q", ref)
+		want := refMatchesRules(ref)
+		if got != want {
+			t.Fatalf("ValidExternalRef(%q) = %v, want %v from the rules", ref, got, want)
 		}
 	})
 }

@@ -389,10 +389,16 @@ func validateReadOrigin(raw string) (string, error) {
 	if splitErr != nil || host == "" || port == "" {
 		return "", fmt.Errorf("config: SEPIA_READ_ORIGINS entry %q must be scheme://host:port", raw)
 	}
-	if n, convErr := strconv.Atoi(port); convErr != nil || n < 1 || n > 65535 {
+	n, convErr := strconv.Atoi(port)
+	if convErr != nil || n < 1 || n > 65535 {
 		return "", fmt.Errorf("config: SEPIA_READ_ORIGINS entry %q has an invalid port", raw)
 	}
-	return scheme + "://" + net.JoinHostPort(strings.ToLower(host), port), nil
+	// A non-canonical spelling such as 08897 is refused rather than kept: a browser canonicalises the Origin it
+	// sends, so the configured value would never match and the read-back would be silently off.
+	if port != strconv.Itoa(n) {
+		return "", fmt.Errorf("config: SEPIA_READ_ORIGINS entry %q has a non-canonical port; write %d", raw, n)
+	}
+	return scheme + "://" + net.JoinHostPort(strings.ToLower(host), strconv.Itoa(n)), nil
 }
 
 func parseHosts(raw string) ([]string, error) {

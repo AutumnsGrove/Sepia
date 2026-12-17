@@ -171,12 +171,13 @@ func TestSourceKeepsItsProposedFields(t *testing.T) {
 	if err := s.SaveWork(ctx, sampleWork("w1")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.AddSource(ctx, "w1", domain.Source{
+	id, err := s.AddSource(ctx, "w1", domain.Source{
 		Provider: "url", ProviderID: "https://example.com/a", Trust: domain.TrustUnverified,
 		Title: "The Lantern Keeper", Year: 2026, Creators: []domain.Creator{{Role: "creator", Name: "A. Person"}},
 		CoverPath: "covers/a.png", CoverSource: "https://example.com/a.png",
 		Citations: []domain.Citation{{URL: "https://example.com/a"}},
-	}); err != nil {
+	})
+	if err != nil {
 		t.Fatalf("AddSource: %v", err)
 	}
 	sources, err := s.Sources(ctx, "w1")
@@ -192,6 +193,30 @@ func TestSourceKeepsItsProposedFields(t *testing.T) {
 	}
 	if len(src.Citations) != 1 || src.Citations[0].URL != "https://example.com/a" {
 		t.Errorf("citations = %+v", src.Citations)
+	}
+	// Accepting the source changes its trust on the row; the proposed fields must still be restored afterwards.
+	if acceptErr := s.AcceptSource(ctx, id); acceptErr != nil {
+		t.Fatalf("AcceptSource: %v", acceptErr)
+	}
+	accepted, err := s.Sources(ctx, "w1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(accepted) != 1 {
+		t.Fatalf("sources after accept = %+v", accepted)
+	}
+	got := accepted[0]
+	if got.Trust != domain.TrustAccepted {
+		t.Errorf("trust after accept = %q, want accepted", got.Trust)
+	}
+	if got.Title != "The Lantern Keeper" || got.Year != 2026 || len(got.Creators) != 1 || got.CoverPath == "" {
+		t.Errorf("source after accept = %+v, want the proposed fields still restored", got)
+	}
+	if len(got.Citations) != 1 || got.Citations[0].URL != "https://example.com/a" {
+		t.Errorf("citations after accept = %+v", got.Citations)
+	}
+	if len(got.Raw) != 0 {
+		t.Errorf("raw after accept = %s, want no internal snapshot leaked", got.Raw)
 	}
 }
 

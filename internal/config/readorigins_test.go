@@ -34,19 +34,20 @@ func TestLoadReadOrigins(t *testing.T) {
 // Bad: an origin that is not exactly scheme://host:port stops the service at startup.
 func TestLoadRejectsUnusableReadOrigins(t *testing.T) {
 	cases := map[string]string{
-		"wildcard":         "*",
-		"wildcard host":    "https://*.example.com:8897",
-		"a path":           "https://harbor.example:8897/app",
-		"a trailing slash": "https://harbor.example:8897/",
-		"a query":          "https://harbor.example:8897?x=1",
-		"a fragment":       "https://harbor.example:8897#x",
-		"credentials":      "https://user:pass@harbor.example:8897",
-		"no port":          "https://harbor.example",
-		"no scheme":        "harbor.example:8897",
-		"wrong scheme":     "ftp://harbor.example:8897",
-		"unparseable":      "https://[::1",
-		"blank entry":      "https://harbor.example:8897, ,https://other.example:8897",
-		"a space inside":   "https://harbor example:8897",
+		"wildcard":           "*",
+		"wildcard host":      "https://*.example.com:8897",
+		"a path":             "https://harbor.example:8897/app",
+		"a trailing slash":   "https://harbor.example:8897/",
+		"a query":            "https://harbor.example:8897?x=1",
+		"a fragment":         "https://harbor.example:8897#x",
+		"credentials":        "https://user:pass@harbor.example:8897",
+		"no port":            "https://harbor.example",
+		"non-canonical port": "https://harbor.example:08897",
+		"no scheme":          "harbor.example:8897",
+		"wrong scheme":       "ftp://harbor.example:8897",
+		"unparseable":        "https://[::1",
+		"blank entry":        "https://harbor.example:8897, ,https://other.example:8897",
+		"a space inside":     "https://harbor example:8897",
 	}
 	for name, value := range cases {
 		t.Run(name, func(t *testing.T) {

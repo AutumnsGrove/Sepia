@@ -139,7 +139,7 @@ func (s *Store) AddSource(ctx context.Context, workID string, src domain.Source)
 		// (title, year, creators, cover) in the snapshot so a later read can show what it proposed.
 		if src.Title != "" || src.Year != 0 || len(src.Creators) > 0 || len(src.Details) > 0 ||
 			src.CoverPath != "" || src.CoverSource != "" {
-			encoded, err := json.Marshal(src)
+			encoded, err := json.Marshal(sourceSnapshot{SepiaSnapshot: true, Source: src})
 			if err != nil {
 				return "", fmt.Errorf("store: encode source snapshot: %w", err)
 			}
@@ -166,6 +166,14 @@ func (s *Store) AddSource(ctx context.Context, workID string, src domain.Source)
 	return id, nil
 }
 
+// sourceSnapshot is the JSON AddSource writes into raw_json when a source has no provider document of its own: the
+// web, or a doorway's seed. The marker is what tells Sources it is a stored snapshot rather than a provider's raw
+// document, so restoring the proposed fields never depends on the mutable trust column Accept changes.
+type sourceSnapshot struct {
+	SepiaSnapshot bool `json:"sepia_snapshot"`
+	domain.Source
+}
+
 // Sources lists every source that contributed to a work, oldest first.
 func (s *Store) Sources(ctx context.Context, workID string) ([]domain.Source, error) {
 	rows, err := s.ReadQueries().ListWorkSources(ctx, workID)
@@ -178,13 +186,15 @@ func (s *Store) Sources(ctx context.Context, workID string) ([]domain.Source, er
 			Provider: row.Provider, ProviderID: row.ProviderID, Trust: domain.Trust(row.Trust),
 			PolarisThreadID: row.PolarisThreadID, Raw: json.RawMessage(row.RawJson),
 		}
-		// A web or seed source keeps its proposed fields inside the snapshot. A provider source's snapshot is the
-		// provider's own document, so only a snapshot carrying the source's own provider and trust is one of ours.
-		var stored domain.Source
-		if json.Unmarshal([]byte(row.RawJson), &stored) == nil && stored.Provider == row.Provider &&
-			stored.Trust == domain.Trust(row.Trust) && (stored.Title != "" || stored.Year != 0 ||
-			len(stored.Creators) > 0) {
-			stored.ProviderID, stored.PolarisThreadID, stored.Raw = row.ProviderID, row.PolarisThreadID, nil
+		// A web or seed source keeps its proposed fields inside a marked snapshot. The marker, not the row's trust
+		// (which Accept changes), says the snapshot is ours; a provider's raw document has no marker.
+		var snapshot sourceSnapshot
+		if json.Unmarshal([]byte(row.RawJson), &snapshot) == nil && snapshot.SepiaSnapshot {
+			stored := snapshot.Source
+			stored.Provider, stored.ProviderID = row.Provider, row.ProviderID
+			stored.Trust = domain.Trust(row.Trust)
+			stored.PolarisThreadID = row.PolarisThreadID
+			stored.Raw = nil
 			stored.Citations = nil
 			src = stored
 		}
