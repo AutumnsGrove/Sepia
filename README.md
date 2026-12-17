@@ -21,10 +21,6 @@ title, year, creators and cover from the right library, merges them into one car
 questions to fill the rest. I fix anything by tapping it and confirm. Star ratings and reviews are mine;
 providers only ever look things up.
 
-It replaces a mix of apps with one thing on my own hardware — a Le Potato on my tailnet, port **8893**,
-reached through `tailscale serve` — with its own nightly backups to R2 and plain JSON export, still readable
-in ten years.
-
 ## How it works
 
 ```
