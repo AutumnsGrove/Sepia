@@ -7,7 +7,6 @@
 [![ci](https://github.com/AutumnsGrove/Sepia/actions/workflows/ci.yml/badge.svg)](https://github.com/AutumnsGrove/Sepia/actions/workflows/ci.yml)
 [![Go 1.27](https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white)](https://go.dev)
 [![MIT licence](https://img.shields.io/badge/licence-MIT-6b4f3a)](LICENSE)
-[![live on the potato](https://img.shields.io/badge/live-on%20the%20potato-c9a27e)](https://lepotato.taild95077.ts.net:8893)
 
 </div>
 
