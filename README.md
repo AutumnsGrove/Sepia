@@ -36,23 +36,6 @@ phone (PWA over Tailscale) → Go service on the potato
   4. SQLite → nightly rclone mirror to R2
 ```
 
-## Read this first
-
-- [`PLAN.md`](PLAN.md) — what gets built, in what order, and every decision made so far
-- [`mockups/index.html`](mockups/index.html) — every screen and state, clickable, in a browser
-- [`PRODUCT.md`](PRODUCT.md) and [`DESIGN.md`](DESIGN.md) — who it is for and how it looks
-- [`docs/`](docs/) — the entry card, the session protocol, updating, testing and CI, the question banks
-- [`docs/BUILD.md`](docs/BUILD.md) and [`docs/slices/`](docs/slices/README.md) — how it gets built, in slices another agent can pick up
-- [`docs/INSTALL.md`](docs/INSTALL.md) — the potato: compose, `.env`, the update units, `tailscale serve` and the doctor
-
-## Non-negotiables
-
-- Private by default: tailnet-only, no accounts, no passwords.
-- No review is lost to a failed save — local-first writes, mirrored after.
-- Nothing saves without my confirm tap, and nothing is ever hard-deleted.
-- Only deterministic code and I decide what is true; a classifier or search can suggest.
-- Everything exports as JSON. No vendor gets a monopoly on the data.
-
 ## Licence
 
 MIT — same as Polaris, Meridian and Warbler.
