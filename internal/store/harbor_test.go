@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
@@ -118,5 +120,113 @@ func TestTheRefLookupFindsSavedEntriesOnly(t *testing.T) {
 	}
 	if len(other) != 0 {
 		t.Errorf("another ref found %+v", other)
+	}
+}
+
+func TestClaimSeedRunsOnce(t *testing.T) {
+	s := openTest(t)
+	ctx := context.Background()
+	seed := domain.Seed{
+		Medium: "website", Title: "The Lantern Keeper", URL: "https://example.com/a", Ref: "harbor:once-1",
+	}
+	sess := domain.Session{
+		ID: "s-seeded", Kind: domain.SessionEntry, State: domain.SessionActive,
+		Messages: json.RawMessage("[]"), Seed: domain.SessionSeed{Seed: seed},
+	}
+	if err := s.CreateSession(ctx, sess); err != nil {
+		t.Fatalf("CreateSession: %v", err)
+	}
+	got, ok, err := s.ClaimSeed(ctx, "s-seeded")
+	if err != nil || !ok {
+		t.Fatalf("ClaimSeed = %v, %v, %v; want the seed claimed", got, ok, err)
+	}
+	if got != seed {
+		t.Errorf("seed = %+v, want %+v", got, seed)
+	}
+	if again, ok, againErr := s.ClaimSeed(ctx, "s-seeded"); againErr != nil || ok || again.Medium != "" {
+		t.Errorf("second ClaimSeed = %+v, %v, %v; want ok=false", again, ok, againErr)
+	}
+	stored, err := s.Session(ctx, "s-seeded")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !stored.Seed.Applied || stored.Seed.Ref != seed.Ref {
+		t.Errorf("stored seed = %+v, want applied and still carrying the ref", stored.Seed)
+	}
+	plain := domain.Session{ID: "s-plain", Kind: domain.SessionEntry, State: domain.SessionActive}
+	if err := s.CreateSession(ctx, plain); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := s.ClaimSeed(ctx, "s-plain"); err != nil || ok {
+		t.Errorf("a plain session claimed a seed: %v, %v", ok, err)
+	}
+	if _, _, err := s.ClaimSeed(ctx, "s-nope"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("ClaimSeed missing = %v, want ErrNotFound", err)
+	}
+}
+
+func TestSourceKeepsItsProposedFields(t *testing.T) {
+	s := openTest(t)
+	ctx := context.Background()
+	if err := s.SaveWork(ctx, sampleWork("w1")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AddSource(ctx, "w1", domain.Source{
+		Provider: "url", ProviderID: "https://example.com/a", Trust: domain.TrustUnverified,
+		Title: "The Lantern Keeper", Year: 2026, Creators: []domain.Creator{{Role: "creator", Name: "A. Person"}},
+		CoverPath: "covers/a.png", CoverSource: "https://example.com/a.png",
+		Citations: []domain.Citation{{URL: "https://example.com/a"}},
+	}); err != nil {
+		t.Fatalf("AddSource: %v", err)
+	}
+	sources, err := s.Sources(ctx, "w1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sources) != 1 {
+		t.Fatalf("sources = %+v", sources)
+	}
+	src := sources[0]
+	if src.Title != "The Lantern Keeper" || src.Year != 2026 || len(src.Creators) != 1 || src.CoverPath == "" {
+		t.Errorf("source = %+v, want the proposed fields restored", src)
+	}
+	if len(src.Citations) != 1 || src.Citations[0].URL != "https://example.com/a" {
+		t.Errorf("citations = %+v", src.Citations)
+	}
+}
+
+func TestRefLookupWithOtherOrders(t *testing.T) {
+	s := openTest(t)
+	ctx := context.Background()
+	if err := s.SaveWork(ctx, sampleWork("w1")); err != nil {
+		t.Fatal(err)
+	}
+	wanted := sampleEntry("e-want", "w1", 0)
+	wanted.Status = domain.StatusSaved
+	wanted.Completion = domain.CompletionWantTo
+	wanted.ExternalRef = "harbor:w-1"
+	rated := sampleEntry("e-rate", "w1", 18)
+	rated.Status = domain.StatusSaved
+	rated.ExternalRef = "harbor:r-1"
+	for _, e := range []domain.Entry{wanted, rated} {
+		if err := s.CreateDraft(ctx, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	queries := []domain.LibraryQuery{
+		{ExternalRef: "harbor:w-1", Shelf: domain.CompletionWantTo},
+		{ExternalRef: "harbor:r-1", Sort: domain.SortRating},
+	}
+	for _, q := range queries {
+		entries, _, err := s.LibraryPage(ctx, q, domain.Cursor{}, 10)
+		if err != nil {
+			t.Fatalf("LibraryPage(%+v): %v", q, err)
+		}
+		if len(entries) != 1 || entries[0].ExternalRef != q.ExternalRef {
+			t.Errorf("LibraryPage(%+v) = %+v", q, entries)
+		}
+		if total, err := s.LibraryCount(ctx, q); err != nil || total != 1 {
+			t.Errorf("LibraryCount(%+v) = %d, %v", q, total, err)
+		}
 	}
 }

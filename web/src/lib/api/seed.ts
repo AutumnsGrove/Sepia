@@ -1,5 +1,5 @@
-import type { components } from '$lib/contract/api';
-import { copyFor } from '$lib/contract/codes';
+import type { components } from '../contract/api';
+import { copyFor } from '../contract/codes';
 
 export type Seed = components['schemas']['Seed'];
 
