@@ -36,12 +36,6 @@ phone (PWA over Tailscale) → Go service on the potato
   4. SQLite → nightly rclone mirror to R2
 ```
 
-## Status
-
-**Built and live on the potato.** S00 and S02 to S16, S17a to S17c, S21 to S24 are shipped; S19 (export,
-import, verify) is next, theatre is parked, and S18 (screenshot import) is dropped. The status table lives in
-[`docs/slices/README.md`](docs/slices/README.md); [`PLAN.md`](PLAN.md) is the source of truth.
-
 ## Read this first
 
 - [`PLAN.md`](PLAN.md) — what gets built, in what order, and every decision made so far
