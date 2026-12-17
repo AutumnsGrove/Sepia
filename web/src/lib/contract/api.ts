@@ -486,6 +486,19 @@ export interface components {
         CreateSession: {
             kind: components["schemas"]["SessionKind"];
             title?: string;
+            seed?: components["schemas"]["Seed"];
+        };
+        /** @description A namespaced doorway reference: a lowercase namespace of 1 to 32 characters, a colon, then 1 to 127 characters of the doorway's own id. Harbor sends harbor:<item-uuid>. */
+        ExternalRef: string;
+        /** @description Work metadata a doorway hands to a new entry session, never review text. Every field is optional except medium; a website seed needs a valid url, and cover_url is https only. Nothing is saved by the seed itself. */
+        Seed: {
+            medium: components["schemas"]["Medium"];
+            title?: string;
+            creator?: string;
+            year?: number;
+            url?: string;
+            cover_url?: string;
+            ref?: components["schemas"]["ExternalRef"];
         };
         Session: {
             id: string;
@@ -563,6 +576,7 @@ export interface components {
             body: string;
             /** @enum {unknown} */
             body_origin: "extracted" | "typed" | "mixed" | "imported";
+            external_ref?: components["schemas"]["ExternalRef"];
             completion: components["schemas"]["Completion"];
             /** @description How far she got, in her own words. Only meaningful on an abandoned entry. */
             progress?: string;
@@ -936,6 +950,8 @@ export interface operations {
                 medium?: components["schemas"]["Medium"];
                 favourite?: boolean;
                 work?: string;
+                /** @description An exact namespaced ref a doorway stored on the entry, such as harbor:<item-id>. Drafts and deleted entries are still outside the list, so a ref finds a review only after her confirm and stops finding it after a delete. A value that is not a ref is a 400, not an empty list. */
+                external_ref?: components["schemas"]["ExternalRef"];
                 /** @description The shelf. Omitted is the library proper, which is everything she has reviewed: finished and abandoned, but not a work she only means to read, because a wish is not a review and has no finish date to group by. The Library screen always names a shelf, because its three tabs are three lists; the omitted default stays as it is so nothing else has to change. Each named shelf lists exactly its own rows: finished, or abandoned, or want_to. A wanted row has no finish date and no rating, so the wanted shelf is ordered by when it was added, and its cursor is that order's two keys rather than the library's (finished_on, id). */
                 completion?: components["schemas"]["Completion"];
                 /** @description The lowest quarter-star rating the list includes, 1 to 20. */

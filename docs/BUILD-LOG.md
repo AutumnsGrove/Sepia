@@ -2515,3 +2515,58 @@ schema and event envelope; frontend format tests. `make check` is green.
 **Left for Autumn.** The live check on the potato after the next deploy: log one real website page end to end,
 accept its proposed fields, and see it in the Library under Websites. The website bank is the draft to cut, as
 the other new-medium banks were.
+
+## 2026-12-16: S24, the Harbor link
+
+A Harbor item hands its work metadata to a new Sepia entry session through a browser URL seed on `/new`, and
+Harbor reads the saved review back from its own page through a narrow read-only CORS allow-list. Nothing she wrote
+ever travels in the seed, and Harbor stores no copy of the review (docs/slices/S24-the-harbor-link.md).
+
+**The contract and the data.** `POST /api/sessions` accepts an optional `seed` object with exactly `medium`,
+`title`, `creator`, `year`, `url`, `cover_url` and `ref` (unknown fields refused by the strict decoder; title and
+creator 300 characters, year 0 to 9,999, URLs 2,048, ref 160 shaped `namespace:id`; a website seed needs a valid
+page URL, and `cover_url` is https only). `Entry` gained an optional `external_ref` and `GET /api/entries` an exact
+`external_ref` filter that is a 400 when malformed. Migration 0013 adds `sessions.seed_json` and
+`entries.external_ref` as empty defaults plus a partial index `(external_ref, finished_on DESC, id DESC) WHERE
+external_ref <> '' AND status = 'saved' AND deleted_at IS NULL`; the ref lookup uses `INDEXED BY` so SQLite walks
+that index rather than the library's own, proven by an `EXPLAIN QUERY PLAN` test and an upgrade test from a
+populated version-12 database.
+
+**The seed step.** The validated seed is stored on the session at creation with an `applied` bit. When the session
+first opens, the socket claims the seed in one transaction and runs a server-started `HandleSeed` turn in the hub:
+no user message is appended, her messages stay empty, and the seed never reaches the pre-read or span extraction. A
+website seed creates (or reuses) the unverified work identified by its canonical URL, with the seed's title, creator
+(role `creator`), year and cover as proposed fields and the page as the citation; its cover is downloaded through
+`WebCover`, with a quiet Polaris web lookup as the fallback when the URL is absent or refused and the placeholder
+when neither answers. Every other medium runs the ordinary `media_lookup` and asks the normal `choose_candidate`
+question (or `lookup_failed` on an outage), then merges deterministically when she picks a candidate. The draft born
+from the seed carries `external_ref`, the confirm and every revision keep it, and a reconnect or a restart finds
+`applied` true and never applies it twice.
+
+**The read-only CORS allow-list.** `SEPIA_READ_ORIGINS` is a comma-separated list of exact `scheme://host:port`
+origins (http or https only, no path, query, fragment, credentials or wildcard; empty disables CORS; a bad entry
+stops the service at startup). On `GET`/`HEAD` `/api/` replies whose `Origin` matches exactly, the server adds
+`Access-Control-Allow-Origin: <that origin>` and `Vary: Origin`; never on a write, `/ws/`, or with credentials, and
+the existing Origin guard still refuses a write or upgrade from Harbor. `docker-compose.yml` and
+`deploy/sepia.env.example` pass it through.
+
+**The frontend.** `/new` reads only the seven seed keys from the query string (dropping `reopen`, `mode`, `revision`
+and anything else) and posts them with `createSession`; a year that is not an integer is refused with the
+`invalid_value` copy before any session is created. `web/src/lib/api/seed.ts` holds the pure reader and its tests.
+
+**A source's proposed fields now survive a read.** `Store.AddSource` kept only citations and the provider's raw
+document, so a web or seed source's own title, year, creators and cover came back empty on `Sources()` and the
+card's unverified value was blank. Sources with no provider document now keep their proposed fields in the snapshot,
+and `Sources()` restores them only when the snapshot names the same provider and trust; provider snapshots and
+existing rows are unchanged.
+
+**Tests and docs.** Domain seed and ref validation with fuzz targets (seed fields, seed JSON, ref parsing) and
+read-origin fuzz; migration and index tests; server happy routes for a seeded website (Accept, confirm, ref lookup
+with the CORS header, delete hides it) and a seeded book (candidate pick, confirm, edit keeps the ref and revision),
+bad seeds and bad ref filters, discard, provider outage and the reconnect property; CORS allow/deny tests. `PLAN.md`,
+`PROTOCOL.md`, `ENTRY_CARD.md`, `STANDARDS.md` limits and access rules, `INSTALL.md`, `slices/README.md` and this
+log are updated. The `/new` seed reader has Vitest tests; `make check` is green.
+
+**Left for Autumn.** The live checks: with `SEPIA_READ_ORIGINS=https://lepotato.taild95077.ts.net:8897` on the
+potato, hand a real Harbor item to Sepia, confirm the review and read it back on the Harbor page, then stop Sepia
+and confirm the Harbor page stays calm. Harbor#116 carries the Harbor-side button and strip.

@@ -70,6 +70,9 @@ type Config struct {
 	// off, which is the normal state and never an error: a lookup answers a typed off and the card still logs the
 	// review without details (docs/BUILD.md invariant 13). It is always loopback, because Polaris has no auth.
 	PolarisURL string
+	// ReadOrigins is the exact list of browser origins allowed to read GET/HEAD /api/ replies cross-origin
+	// (SEPIA_READ_ORIGINS, S24). Empty disables CORS, which is the safe default.
+	ReadOrigins []string
 }
 
 // Deployment names the shape this process is installed in, for GET /api/version. A shared signal directory is
@@ -86,7 +89,7 @@ func (c Config) Deployment() string {
 var knownKeys = []string{
 	"SEPIA_ADDR", "SEPIA_ALLOWED_HOSTS", "SEPIA_DEV", "SEPIA_DATA_DIR", "SEPIA_CONFIG_DIR",
 	"SEPIA_TMDB_API_KEY", "SEPIA_OPENROUTER_API_KEY", "SEPIA_MODEL", "SEPIA_UPDATE_DIR",
-	"SEPIA_POLARIS_URL",
+	"SEPIA_POLARIS_URL", "SEPIA_READ_ORIGINS",
 }
 
 // Load reads settings from environ, in os.Environ() form. Passing the environment in rather than calling
@@ -189,6 +192,14 @@ func Load(environ []string) (Config, error) {
 			return Config{}, err
 		}
 		cfg.PolarisURL = polaris
+	}
+
+	if v, ok := values["SEPIA_READ_ORIGINS"]; ok {
+		origins, err := ParseReadOrigins(v)
+		if err != nil {
+			return Config{}, err
+		}
+		cfg.ReadOrigins = origins
 	}
 
 	if v, ok := values["SEPIA_DEV"]; ok {
@@ -325,6 +336,69 @@ func validatePolarisURL(raw string) (string, error) {
 		return "", fmt.Errorf("config: SEPIA_POLARIS_URL=%q is not loopback; Polaris has no auth of its own", raw)
 	}
 	return parsed.Scheme + "://" + parsed.Host, nil
+}
+
+// ParseReadOrigins reads SEPIA_READ_ORIGINS: a comma-separated list of exact scheme://host:port origins, http or
+// https only, with no path, query, fragment, credentials or wildcard. Empty disables CORS. Any bad entry is an
+// error so a typo is caught at startup rather than silently leaving Harbor unable to read a review.
+func ParseReadOrigins(raw string) ([]string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return nil, nil
+	}
+	out := make([]string, 0, 1)
+	seen := make(map[string]bool)
+	for _, part := range strings.Split(trimmed, ",") {
+		entry := strings.TrimSpace(part)
+		if entry == "" {
+			return nil, fmt.Errorf("config: SEPIA_READ_ORIGINS has a blank entry in %q", raw)
+		}
+		origin, err := validateReadOrigin(entry)
+		if err != nil {
+			return nil, err
+		}
+		if !seen[origin] {
+			seen[origin] = true
+			out = append(out, origin)
+		}
+	}
+	return out, nil
+}
+
+// validateReadOrigin checks one exact origin and returns it normalised with a lowercase scheme and host.
+func validateReadOrigin(raw string) (string, error) {
+	if strings.Contains(raw, "*") {
+		return "", fmt.Errorf("config: SEPIA_READ_ORIGINS entry %q is a wildcard; list exact origins", raw)
+	}
+	if strings.ContainsAny(raw, " \t\r\n\x00") || strings.TrimSpace(raw) != raw {
+		return "", fmt.Errorf("config: SEPIA_READ_ORIGINS entry %q carries whitespace or a control character", raw)
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return "", fmt.Errorf("config: SEPIA_READ_ORIGINS entry %q is not an origin: %w", raw, err)
+	}
+	scheme := strings.ToLower(parsed.Scheme)
+	if scheme != "http" && scheme != "https" {
+		return "", fmt.Errorf("config: SEPIA_READ_ORIGINS entry %q is not an http or https origin", raw)
+	}
+	if parsed.Opaque != "" || parsed.User != nil || parsed.Path != "" || parsed.RawQuery != "" ||
+		parsed.Fragment != "" || parsed.ForceQuery {
+		return "", fmt.Errorf("config: SEPIA_READ_ORIGINS entry %q must be scheme://host:port only", raw)
+	}
+	host, port, splitErr := net.SplitHostPort(parsed.Host)
+	if splitErr != nil || host == "" || port == "" {
+		return "", fmt.Errorf("config: SEPIA_READ_ORIGINS entry %q must be scheme://host:port", raw)
+	}
+	n, convErr := strconv.Atoi(port)
+	if convErr != nil || n < 1 || n > 65535 {
+		return "", fmt.Errorf("config: SEPIA_READ_ORIGINS entry %q has an invalid port", raw)
+	}
+	// A non-canonical spelling such as 08897 is refused rather than kept: a browser canonicalises the Origin it
+	// sends, so the configured value would never match and the read-back would be silently off.
+	if port != strconv.Itoa(n) {
+		return "", fmt.Errorf("config: SEPIA_READ_ORIGINS entry %q has a non-canonical port; write %d", raw, n)
+	}
+	return scheme + "://" + net.JoinHostPort(strings.ToLower(host), strconv.Itoa(n)), nil
 }
 
 func parseHosts(raw string) ([]string, error) {

@@ -84,8 +84,10 @@ type Session struct {
 	// edit that names an older version is rejected without changing anything (docs/PROTOCOL.md 6).
 	DraftVersion int             `json:"draft_version"`
 	Messages     json.RawMessage `json:"messages,omitempty"`
-	CreatedAt    time.Time       `json:"created_at"`
-	UpdatedAt    time.Time       `json:"updated_at"`
+	// Seed is the validated work metadata a doorway opened this session with, and whether it has been applied.
+	Seed      SessionSeed `json:"seed,omitempty"`
+	CreatedAt time.Time   `json:"created_at"`
+	UpdatedAt time.Time   `json:"updated_at"`
 }
 
 // ResolvedBy says who answered an interaction.
@@ -257,6 +259,9 @@ type LibraryQuery struct {
 	Favourite *bool
 	// Work is the timeline of one work, empty for every work.
 	Work string
+	// ExternalRef is the doorway reference an entry was born with, empty when not filtered. It is an exact match
+	// and the list's own rules still keep drafts and deleted entries out.
+	ExternalRef string
 	// Shelf is the completion the list is filtered to. Empty is the library proper: everything she has reviewed,
 	// which is finished and abandoned but not a wish, because a wish is not a review and has no finish date to
 	// group by. A named shelf shows exactly that one.

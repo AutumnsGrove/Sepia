@@ -72,6 +72,7 @@ type Entry struct {
 	UpdatedAt     string  `json:"updated_at"`
 	Completion    string  `json:"completion"`
 	Progress      string  `json:"progress"`
+	ExternalRef   string  `json:"external_ref"`
 }
 
 type EntryRevision struct {
@@ -130,6 +131,7 @@ type Session struct {
 	UpdatedAt      string         `json:"updated_at"`
 	DraftVersion   int64          `json:"draft_version"`
 	RevisesEntryID sql.NullString `json:"revises_entry_id"`
+	SeedJson       string         `json:"seed_json"`
 }
 
 type SessionEvent struct {

@@ -65,24 +65,38 @@ func New(cfg Config) *Engine {
 
 // CreateEntry starts an entry session: the empty conversation a review is built in.
 func (e *Engine) CreateEntry(ctx context.Context) (domain.Session, error) {
-	return e.create(ctx, domain.SessionEntry, "")
+	return e.create(ctx, domain.SessionEntry, "", domain.SessionSeed{})
+}
+
+// CreateEntrySeeded starts an entry session that carries a doorway's work metadata. The seed is stored on the session,
+// never as one of her messages; the seed step applies it once when the session opens (S24).
+func (e *Engine) CreateEntrySeeded(ctx context.Context, seed domain.Seed) (domain.Session, error) {
+	return e.create(ctx, domain.SessionEntry, "", domain.SessionSeed{Seed: seed})
 }
 
 // CreateGeneral starts a general chat, with its first question as the title so past chats can be listed.
 func (e *Engine) CreateGeneral(ctx context.Context, title string) (domain.Session, error) {
-	return e.create(ctx, domain.SessionGeneral, cleanTitleString(title))
+	return e.create(ctx, domain.SessionGeneral, cleanTitleString(title), domain.SessionSeed{})
 }
 
 // create writes one active session.
-func (e *Engine) create(ctx context.Context, kind domain.SessionKind, title string) (domain.Session, error) {
+func (e *Engine) create(ctx context.Context, kind domain.SessionKind, title string,
+	seed domain.SessionSeed,
+) (domain.Session, error) {
 	sess := domain.Session{
 		ID: e.newID(), Kind: kind, Title: title, State: domain.SessionActive,
-		Messages: json.RawMessage("[]"),
+		Messages: json.RawMessage("[]"), Seed: seed,
 	}
 	if err := e.store.CreateSession(ctx, sess); err != nil {
 		return domain.Session{}, err
 	}
 	return e.store.Session(ctx, sess.ID)
+}
+
+// ClaimSeed marks a session's seed as applied and returns it once. A second call, after a reconnect or a restart,
+// returns ok=false: the seed step never runs twice.
+func (e *Engine) ClaimSeed(ctx context.Context, sessionID string) (domain.Seed, bool, error) {
+	return e.store.ClaimSeed(ctx, sessionID)
 }
 
 // Session reads one session.
@@ -964,6 +978,10 @@ func (e *Engine) StartDraft(ctx context.Context, sessionID string, entry domain.
 	if entry.ID == "" {
 		entry.ID = e.newID()
 	}
+	// A card born from a seeded session carries the doorway's ref, so the doorway can look its review up.
+	if entry.ExternalRef == "" && sess.Seed.Medium != "" {
+		entry.ExternalRef = sess.Seed.Ref
+	}
 	entry.Status = domain.StatusDraft
 	entry.Deleted = false
 	if entry.RatingScale == "" {
@@ -1116,6 +1134,9 @@ func (e *Engine) StartRevision(ctx context.Context, sessionID string, saved doma
 	copy.ID = e.newID()
 	copy.Status = domain.StatusDraft
 	copy.Deleted = false
+	if copy.ExternalRef == "" && sess.Seed.Medium != "" {
+		copy.ExternalRef = sess.Seed.Ref
+	}
 	if err := e.store.CreateDraft(ctx, copy); err != nil {
 		return Draft{}, err
 	}

@@ -174,8 +174,9 @@ func (s *Server) sessions(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) createSession(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Kind  string `json:"kind"`
-		Title string `json:"title"`
+		Kind  string       `json:"kind"`
+		Title string       `json:"title"`
+		Seed  *domain.Seed `json:"seed"`
 	}
 	if !s.decodeJSON(w, r, &body) {
 		return
@@ -184,6 +185,21 @@ func (s *Server) createSession(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_value", "That title is too long.")
 		return
 	}
+	// The seed is work metadata a doorway hands over: validated at the edge, then stored on the session. Nothing is
+	// saved by the seed itself, and no unknown seed field could have survived the strict decoder.
+	var seed *domain.Seed
+	if body.Seed != nil {
+		normalized, seedErr := body.Seed.Normalize()
+		if seedErr != nil {
+			writeError(w, http.StatusBadRequest, "invalid_value", domain.SeedMessage(seedErr))
+			return
+		}
+		if domain.SessionKind(body.Kind) != domain.SessionEntry {
+			writeError(w, http.StatusBadRequest, "invalid_value", "Only an entry session takes a seed.")
+			return
+		}
+		seed = &normalized
+	}
 	ctx := r.Context()
 	var (
 		sess domain.Session
@@ -191,7 +207,11 @@ func (s *Server) createSession(w http.ResponseWriter, r *http.Request) {
 	)
 	switch domain.SessionKind(body.Kind) {
 	case domain.SessionEntry:
-		sess, err = s.engine.CreateEntry(ctx)
+		if seed != nil {
+			sess, err = s.engine.CreateEntrySeeded(ctx, *seed)
+		} else {
+			sess, err = s.engine.CreateEntry(ctx)
+		}
 	case domain.SessionGeneral:
 		sess, err = s.engine.CreateGeneral(ctx, body.Title)
 	default:
@@ -405,6 +425,15 @@ func (s *Server) listEntries(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_value", "That is not a work Sepia knows.")
 		return
 	}
+	externalRef := query.Get("external_ref")
+	if externalRef != "" && !domain.ValidExternalRef(externalRef) {
+		writeError(w, http.StatusBadRequest, "invalid_value", "That is not a reference Sepia can look up.")
+		return
+	}
+	if externalRef != "" && deleted {
+		writeError(w, http.StatusBadRequest, "invalid_value", "A reference lookup is not the Deleted list.")
+		return
+	}
 	// An unnamed shelf is the library proper: everything she has reviewed, not the list of things she means to read.
 	var shelf domain.Completion
 	if raw := query.Get("completion"); raw != "" {
@@ -445,7 +474,7 @@ func (s *Server) listEntries(w http.ResponseWriter, r *http.Request) {
 	if sort == domain.SortRating && !deleted {
 		keys = 4
 	}
-	signature := cursorSignature("entries", medium, boolText(favourite), work, string(shelf), string(sort),
+	signature := cursorSignature("entries", medium, boolText(favourite), work, externalRef, string(shelf), string(sort),
 		strconv.FormatBool(deleted), strconv.Itoa(ratingMin), strconv.Itoa(ratingMax), finishedFrom, finishedTo)
 	parts, ok := boundCursor(query.Get("cursor"), signature, keys)
 	if !ok {
@@ -478,8 +507,8 @@ func (s *Server) listEntries(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	filters := domain.LibraryQuery{
-		Medium: medium, Favourite: favourite, Work: work, Shelf: shelf, Sort: sort, Deleted: deleted,
-		RatingMin: ratingMin, RatingMax: ratingMax, From: finishedFrom, To: finishedTo,
+		Medium: medium, Favourite: favourite, Work: work, ExternalRef: externalRef, Shelf: shelf, Sort: sort,
+		Deleted: deleted, RatingMin: ratingMin, RatingMax: ratingMax, From: finishedFrom, To: finishedTo,
 	}
 	entries, next, err := s.engine.Library(ctx, filters, cursor, limit)
 	if err != nil {

@@ -242,7 +242,10 @@ func TestUpgradingFromBeforeTheShelvesKeepsEveryRowFinished(t *testing.T) {
 		DROP TABLE entries_fts;
 		-- 0011's column belongs to a later release too, so the old database does not have it.
 		DROP INDEX IF EXISTS answers_current;
-		ALTER TABLE answers DROP COLUMN superseded_at;`
+		ALTER TABLE answers DROP COLUMN superseded_at;
+		-- 0013's ref and seed belong to later releases too. The rebuilt entries table has no ref column, and the
+		-- old index went with it.
+		ALTER TABLE sessions DROP COLUMN seed_json;`
 	if applyErr := s.apply(ctx, migration{version: 8, name: "step_back", sql: stepBack, foreignKeysOff: true}); applyErr != nil {
 		t.Fatalf("step back: %v", applyErr)
 	}

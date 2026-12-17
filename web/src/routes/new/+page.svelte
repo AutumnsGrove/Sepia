@@ -3,23 +3,32 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { createClient, ApiError } from '../../lib/api/client';
+  import { seedFromQuery } from '../../lib/api/seed';
 
   /**
    * Start an entry session and go straight to it. The saved-entry actions come through here, so the new session opens
    * what she asked for as soon as the socket says hello: `?reopen=<entry>` for Edit, the same with `&mode=new` for Log
-   * again, and `&revision=<n>` for Restore as draft.
+   * again, and `&revision=<n>` for Restore as draft. A doorway (Harbor) opens `/new` with its work metadata seed, and
+   * only the seed's own seven keys travel; nothing she wrote ever comes in the query (S24.4).
    */
   const client = createClient();
   const reopen = page.url.searchParams.get('reopen') ?? '';
   const mode = page.url.searchParams.get('mode') ?? '';
   const revision = page.url.searchParams.get('revision') ?? '';
+  const parsedSeed = seedFromQuery(page.url.search);
   let problem = $state('');
 
   $effect(() => {
     let cancelled = false;
     void (async () => {
+      if (parsedSeed.problem) {
+        problem = parsedSeed.problem;
+        return;
+      }
       try {
-        const session = await client.createSession({ kind: 'entry' });
+        const session = await client.createSession(
+          parsedSeed.seed ? { kind: 'entry', seed: parsedSeed.seed } : { kind: 'entry' },
+        );
         if (cancelled) return;
         const parts: string[] = [];
         if (reopen) parts.push(`reopen=${encodeURIComponent(reopen)}`);

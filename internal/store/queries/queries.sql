@@ -43,9 +43,9 @@ UPDATE work_sources SET trust = 'accepted', accepted_at = ? WHERE id = ? AND tru
 
 -- name: CreateEntry :exec
 INSERT INTO entries (id, work_id, rating_q, rating_scale, favourite, season, verdict, body, body_origin,
-                     imported_from, body_spans_json, format, completion, progress, finished_on, status, created_at,
-                     updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                     imported_from, external_ref, body_spans_json, format, completion, progress, finished_on, status,
+                     created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: GetEntry :one
 SELECT * FROM entries WHERE id = ?;
@@ -57,7 +57,8 @@ SELECT * FROM entries WHERE id = ?;
 -- the row existed, so a confirm can never report success for a write that changed nothing.
 UPDATE entries
 SET work_id = ?, rating_q = ?, rating_scale = ?, favourite = ?, season = ?, verdict = ?, body = ?, body_origin = ?,
-    body_spans_json = ?, format = ?, completion = ?, progress = ?, finished_on = ?, status = 'saved', updated_at = ?
+    external_ref = ?, body_spans_json = ?, format = ?, completion = ?, progress = ?, finished_on = ?,
+    status = 'saved', updated_at = ?
 WHERE id = ? AND status IN ('draft', 'saved');
 
 -- name: SoftDeleteEntry :exec
@@ -110,8 +111,13 @@ SELECT * FROM entry_revisions WHERE entry_id = ? ORDER BY revision DESC;
 SELECT COALESCE(MAX(revision), 0) FROM entry_revisions WHERE entry_id = ?;
 
 -- name: CreateSession :exec
-INSERT INTO sessions (id, kind, title, entry_id, messages_json, state, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO sessions (id, kind, title, entry_id, messages_json, seed_json, state, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+-- name: UpdateSessionSeed :exec
+-- The seed is written once at creation and marked applied once when the session first opens. It is never cleared:
+-- the session keeps the metadata a doorway handed it.
+UPDATE sessions SET seed_json = ? WHERE id = ?;
 
 -- name: GetSession :one
 SELECT * FROM sessions WHERE id = ?;
@@ -318,6 +324,7 @@ WHERE entries.status = 'saved' AND entries.deleted_at IS NULL
   AND (sqlc.narg(medium) IS NULL OR works.medium = sqlc.narg(medium))
   AND (sqlc.narg(favourite) IS NULL OR entries.favourite = sqlc.narg(favourite))
   AND (sqlc.narg(work_id) IS NULL OR entries.work_id = sqlc.narg(work_id))
+  AND (sqlc.narg(external_ref) IS NULL OR entries.external_ref = sqlc.narg(external_ref))
   AND CASE sqlc.narg(shelf)
         WHEN 'want_to' THEN entries.completion = 'want_to'
         WHEN 'finished' THEN entries.completion = 'finished'
@@ -346,6 +353,7 @@ WHERE entries.status = 'saved' AND entries.deleted_at IS NULL
   AND (sqlc.narg(medium) IS NULL OR works.medium = sqlc.narg(medium))
   AND (sqlc.narg(favourite) IS NULL OR entries.favourite = sqlc.narg(favourite))
   AND (sqlc.narg(work_id) IS NULL OR entries.work_id = sqlc.narg(work_id))
+  AND (sqlc.narg(external_ref) IS NULL OR entries.external_ref = sqlc.narg(external_ref))
   AND (sqlc.narg(rating_min) IS NULL OR entries.rating_q >= sqlc.narg(rating_min))
   AND (sqlc.narg(rating_max) IS NULL OR entries.rating_q <= sqlc.narg(rating_max))
   AND (sqlc.narg(finished_from) IS NULL OR entries.finished_on >= sqlc.narg(finished_from))
@@ -364,6 +372,56 @@ LIMIT sqlc.arg(row_limit);
 -- rules, and one count cannot describe both.
 SELECT count(*) FROM entries JOIN works ON works.id = entries.work_id
 WHERE entries.status = 'saved' AND entries.deleted_at IS NULL
+  AND (sqlc.narg(medium) IS NULL OR works.medium = sqlc.narg(medium))
+  AND (sqlc.narg(favourite) IS NULL OR entries.favourite = sqlc.narg(favourite))
+  AND (sqlc.narg(work_id) IS NULL OR entries.work_id = sqlc.narg(work_id))
+  AND (sqlc.narg(external_ref) IS NULL OR entries.external_ref = sqlc.narg(external_ref))
+  AND CASE sqlc.narg(shelf)
+        WHEN 'want_to' THEN entries.completion = 'want_to'
+        WHEN 'finished' THEN entries.completion = 'finished'
+        WHEN 'abandoned' THEN entries.completion = 'abandoned'
+        ELSE entries.completion <> 'want_to'
+      END
+  AND (sqlc.narg(rating_min) IS NULL OR entries.rating_q >= sqlc.narg(rating_min))
+  AND (sqlc.narg(rating_max) IS NULL OR entries.rating_q <= sqlc.narg(rating_max))
+  AND (sqlc.narg(finished_from) IS NULL OR entries.finished_on >= sqlc.narg(finished_from))
+  AND (sqlc.narg(finished_to) IS NULL OR entries.finished_on <= sqlc.narg(finished_to));
+
+-- name: ListLibraryByRef :many
+-- The doorway's lookup: saved, not deleted entries carrying one exact external_ref, newest finished first. The ref is
+-- compared with plain equality and the non-empty guard repeats the partial index's condition so SQLite can walk
+-- entries_external_ref rather than the whole table. It applies the library's own filters, so a ref and a medium can
+-- be asked together.
+SELECT entries.* FROM entries INDEXED BY entries_external_ref JOIN works ON works.id = entries.work_id
+WHERE entries.status = 'saved' AND entries.deleted_at IS NULL
+  AND entries.external_ref = sqlc.arg(external_ref) AND entries.external_ref <> ''
+  AND (sqlc.narg(medium) IS NULL OR works.medium = sqlc.narg(medium))
+  AND (sqlc.narg(favourite) IS NULL OR entries.favourite = sqlc.narg(favourite))
+  AND (sqlc.narg(work_id) IS NULL OR entries.work_id = sqlc.narg(work_id))
+  AND CASE sqlc.narg(shelf)
+        WHEN 'want_to' THEN entries.completion = 'want_to'
+        WHEN 'finished' THEN entries.completion = 'finished'
+        WHEN 'abandoned' THEN entries.completion = 'abandoned'
+        ELSE entries.completion <> 'want_to'
+      END
+  AND (sqlc.narg(rating_min) IS NULL OR entries.rating_q >= sqlc.narg(rating_min))
+  AND (sqlc.narg(rating_max) IS NULL OR entries.rating_q <= sqlc.narg(rating_max))
+  AND (sqlc.narg(finished_from) IS NULL OR entries.finished_on >= sqlc.narg(finished_from))
+  AND (sqlc.narg(finished_to) IS NULL OR entries.finished_on <= sqlc.narg(finished_to))
+  AND (sqlc.narg(before_id) IS NULL
+       OR (sqlc.narg(before_finished_on) IS NOT NULL
+           AND (entries.finished_on IS NULL
+                OR (entries.finished_on, entries.id) < (sqlc.narg(before_finished_on), sqlc.narg(before_id))))
+       OR (sqlc.narg(before_finished_on) IS NULL
+           AND entries.finished_on IS NULL AND entries.id < sqlc.narg(before_id)))
+ORDER BY entries.finished_on DESC, entries.id DESC
+LIMIT sqlc.arg(row_limit);
+
+-- name: CountLibraryByRef :one
+-- How many entries the doorway's ref lookup holds in all, with the same filters as ListLibraryByRef.
+SELECT count(*) FROM entries INDEXED BY entries_external_ref JOIN works ON works.id = entries.work_id
+WHERE entries.status = 'saved' AND entries.deleted_at IS NULL
+  AND entries.external_ref = sqlc.arg(external_ref) AND entries.external_ref <> ''
   AND (sqlc.narg(medium) IS NULL OR works.medium = sqlc.narg(medium))
   AND (sqlc.narg(favourite) IS NULL OR entries.favourite = sqlc.narg(favourite))
   AND (sqlc.narg(work_id) IS NULL OR entries.work_id = sqlc.narg(work_id))

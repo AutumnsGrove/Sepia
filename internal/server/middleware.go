@@ -125,6 +125,33 @@ func (s *Server) originAllowed(origin string) bool {
 	return false
 }
 
+// readCORS grants a configured read-only origin permission to read a GET or HEAD /api/ reply from its own page
+// (S24). The list is exact, empty by default, and never applies to a state-changing route or the socket; there is no
+// wildcard and no credentials allowance. The Origin guard on writes is untouched and still refuses this origin.
+func (s *Server) readCORS(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if (r.Method == http.MethodGet || r.Method == http.MethodHead) && !isUpgrade(r) &&
+			strings.HasPrefix(r.URL.Path, "/api/") {
+			origin := r.Header.Get("Origin")
+			if origin != "" && s.readOriginAllowed(origin) {
+				w.Header().Set("Access-Control-Allow-Origin", origin)
+				w.Header().Add("Vary", "Origin")
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// readOriginAllowed compares the request's Origin with the configured read origins exactly, never by prefix.
+func (s *Server) readOriginAllowed(origin string) bool {
+	for _, allowed := range s.cfg.ReadOrigins {
+		if origin == allowed {
+			return true
+		}
+	}
+	return false
+}
+
 // securityHeaders sets the reply headers every route carries. The CSP differs by route: an API reply may
 // load nothing at all, while the app shell is allowed its own bundled assets and no inline script.
 func (s *Server) securityHeaders(next http.Handler) http.Handler {

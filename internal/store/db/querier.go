@@ -32,6 +32,8 @@ type Querier interface {
 	// It is the library proper and not the Deleted list, which has its own count: the two lists apply different shelf
 	// rules, and one count cannot describe both.
 	CountLibrary(ctx context.Context, arg CountLibraryParams) (int64, error)
+	// How many entries the doorway's ref lookup holds in all, with the same filters as ListLibraryByRef.
+	CountLibraryByRef(ctx context.Context, arg CountLibraryByRefParams) (int64, error)
 	// The three shelf totals at once, which is what the Library's tabs carry. It takes no filters on purpose: a number
 	// that changed as she picked a medium would not be the number of finished things, and the three together answer "how
 	// many of each" at a glance. It counts what the library holds, so a draft (not a row of the library) and a deleted
@@ -104,6 +106,11 @@ type Querier interface {
 	// finished_on breaks the tie inside a rating because a saved entry may have no finish date, and a cursor comparison
 	// against null skips a row.
 	ListLibraryByRating(ctx context.Context, arg ListLibraryByRatingParams) ([]Entry, error)
+	// The doorway's lookup: saved, not deleted entries carrying one exact external_ref, newest finished first. The ref is
+	// compared with plain equality and the non-empty guard repeats the partial index's condition so SQLite can walk
+	// entries_external_ref rather than the whole table. It applies the library's own filters, so a ref and a medium can
+	// be asked together.
+	ListLibraryByRef(ctx context.Context, arg ListLibraryByRefParams) ([]Entry, error)
 	// The library, newest finished first, with its filters: medium (on the work), favourite, work, and shelf. Cursor
 	// pagination on (finished_on, id), the same order as the index. An entry saved without a finish date sorts last,
 	// which is where SQLite puts a null in a descending order, and the cursor carries whether the row it names had one.
@@ -151,6 +158,9 @@ type Querier interface {
 	// A draft's fields. The status guard is the WHERE clause, so a saved entry can never be rewritten this way.
 	UpdateDraft(ctx context.Context, arg UpdateDraftParams) (sql.Result, error)
 	UpdateSessionMessages(ctx context.Context, arg UpdateSessionMessagesParams) error
+	// The seed is written once at creation and marked applied once when the session first opens. It is never cleared:
+	// the session keeps the metadata a doorway handed it.
+	UpdateSessionSeed(ctx context.Context, arg UpdateSessionSeedParams) error
 	UpdateWork(ctx context.Context, arg UpdateWorkParams) error
 	UpdateWorkCover(ctx context.Context, arg UpdateWorkCoverParams) error
 	// Settings are a small map of switches, not history: the previous value is not kept, because it is a preference,

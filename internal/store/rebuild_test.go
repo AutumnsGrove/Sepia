@@ -64,6 +64,9 @@ func TestTheRebuildKeepsRowsAndRules(t *testing.T) {
 		t.Fatalf("read migration: %v", err)
 	}
 	rebuildSQL += "\n" + string(later)
+	// 0013's column belongs to the latest schema too, so the rebuild has to add it back the way the real migrations do.
+	rebuildSQL += "\nALTER TABLE entries ADD COLUMN external_ref TEXT NOT NULL DEFAULT '';"
+	rebuildSQL += "\nCREATE INDEX entries_external_ref ON entries (external_ref, finished_on DESC, id DESC) WHERE external_ref <> '' AND status = 'saved' AND deleted_at IS NULL;"
 	version, err := s.Version(ctx)
 	if err != nil {
 		t.Fatalf("Version: %v", err)

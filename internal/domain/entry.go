@@ -69,7 +69,10 @@ type Entry struct {
 	BodyOrigin   BodyOrigin `json:"body_origin"`
 	BodySpans    []Span     `json:"body_spans,omitempty"`
 	ImportedFrom string     `json:"imported_from,omitempty"`
-	Format       string     `json:"format,omitempty"`
+	// ExternalRef is a namespaced doorway reference, e.g. harbor:<item-id>; empty for a review started in Sepia.
+	// It is not ImportedFrom: the review was written here, not brought in from another library.
+	ExternalRef string `json:"external_ref,omitempty"`
+	Format      string `json:"format,omitempty"`
 	// Completion is what she has to say about the work: a wish, a finished review, or a work she put down. It is a
 	// second dimension beside Status, which is only the lifecycle of the card.
 	Completion Completion `json:"completion"`

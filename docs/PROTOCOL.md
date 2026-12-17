@@ -219,7 +219,7 @@ Plain requests, all behind the same origin check. Detailed shapes belong with th
 
 - `POST /api/sessions`, `GET /api/sessions/{id}`, `GET /api/sessions?state=active` (the Drafts list),
   `GET /api/sessions?kind=general` (past library chats, newest first)
-- `GET /api/entries` (`medium`, `favourite`, `work`, `sort`, `deleted`, `cursor`, `limit`),
+- `GET /api/entries` (`medium`, `favourite`, `work`, `external_ref`, `sort`, `deleted`, `cursor`, `limit`),
   `GET /api/entries/{id}`, `GET /api/entries/{id}/revisions`, `POST /api/entries/{id}/delete` (soft; plain entry
   view only), `POST /api/entries/{id}/restore` (back in the library, from the Deleted list)
 - `GET /api/works/{id}`, `GET /api/search?q=`

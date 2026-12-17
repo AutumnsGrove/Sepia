@@ -1254,7 +1254,7 @@ func (s *RunState) startDraft(ctx context.Context, workID string) error {
 		completion = s.Parsed.Completion
 	}
 	draft, err := s.Agent.session.StartDraft(ctx, s.SessionID, domain.Entry{
-		ID: s.Agent.newID(), WorkID: workID, Status: domain.StatusDraft,
+		ID: s.Agent.newID(), WorkID: workID, Status: domain.StatusDraft, ExternalRef: s.SeedRef,
 		Rating: s.Parsed.RatingQuarters(), RatingScale: domain.RatingScale,
 		BodyOrigin: domain.BodyTyped, Format: s.MediumFormat(), FinishedOn: s.Parsed.DateString(),
 		Completion: completion,

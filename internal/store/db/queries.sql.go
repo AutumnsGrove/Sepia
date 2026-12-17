@@ -151,22 +151,24 @@ WHERE entries.status = 'saved' AND entries.deleted_at IS NULL
   AND (?1 IS NULL OR works.medium = ?1)
   AND (?2 IS NULL OR entries.favourite = ?2)
   AND (?3 IS NULL OR entries.work_id = ?3)
-  AND CASE ?4
+  AND (?4 IS NULL OR entries.external_ref = ?4)
+  AND CASE ?5
         WHEN 'want_to' THEN entries.completion = 'want_to'
         WHEN 'finished' THEN entries.completion = 'finished'
         WHEN 'abandoned' THEN entries.completion = 'abandoned'
         ELSE entries.completion <> 'want_to'
       END
-  AND (?5 IS NULL OR entries.rating_q >= ?5)
-  AND (?6 IS NULL OR entries.rating_q <= ?6)
-  AND (?7 IS NULL OR entries.finished_on >= ?7)
-  AND (?8 IS NULL OR entries.finished_on <= ?8)
+  AND (?6 IS NULL OR entries.rating_q >= ?6)
+  AND (?7 IS NULL OR entries.rating_q <= ?7)
+  AND (?8 IS NULL OR entries.finished_on >= ?8)
+  AND (?9 IS NULL OR entries.finished_on <= ?9)
 `
 
 type CountLibraryParams struct {
 	Medium       interface{} `json:"medium"`
 	Favourite    interface{} `json:"favourite"`
 	WorkID       interface{} `json:"work_id"`
+	ExternalRef  interface{} `json:"external_ref"`
 	Shelf        interface{} `json:"shelf"`
 	RatingMin    interface{} `json:"rating_min"`
 	RatingMax    interface{} `json:"rating_max"`
@@ -182,6 +184,56 @@ type CountLibraryParams struct {
 // rules, and one count cannot describe both.
 func (q *Queries) CountLibrary(ctx context.Context, arg CountLibraryParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countLibrary,
+		arg.Medium,
+		arg.Favourite,
+		arg.WorkID,
+		arg.ExternalRef,
+		arg.Shelf,
+		arg.RatingMin,
+		arg.RatingMax,
+		arg.FinishedFrom,
+		arg.FinishedTo,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countLibraryByRef = `-- name: CountLibraryByRef :one
+SELECT count(*) FROM entries INDEXED BY entries_external_ref JOIN works ON works.id = entries.work_id
+WHERE entries.status = 'saved' AND entries.deleted_at IS NULL
+  AND entries.external_ref = ?1 AND entries.external_ref <> ''
+  AND (?2 IS NULL OR works.medium = ?2)
+  AND (?3 IS NULL OR entries.favourite = ?3)
+  AND (?4 IS NULL OR entries.work_id = ?4)
+  AND CASE ?5
+        WHEN 'want_to' THEN entries.completion = 'want_to'
+        WHEN 'finished' THEN entries.completion = 'finished'
+        WHEN 'abandoned' THEN entries.completion = 'abandoned'
+        ELSE entries.completion <> 'want_to'
+      END
+  AND (?6 IS NULL OR entries.rating_q >= ?6)
+  AND (?7 IS NULL OR entries.rating_q <= ?7)
+  AND (?8 IS NULL OR entries.finished_on >= ?8)
+  AND (?9 IS NULL OR entries.finished_on <= ?9)
+`
+
+type CountLibraryByRefParams struct {
+	ExternalRef  string      `json:"external_ref"`
+	Medium       interface{} `json:"medium"`
+	Favourite    interface{} `json:"favourite"`
+	WorkID       interface{} `json:"work_id"`
+	Shelf        interface{} `json:"shelf"`
+	RatingMin    interface{} `json:"rating_min"`
+	RatingMax    interface{} `json:"rating_max"`
+	FinishedFrom interface{} `json:"finished_from"`
+	FinishedTo   interface{} `json:"finished_to"`
+}
+
+// How many entries the doorway's ref lookup holds in all, with the same filters as ListLibraryByRef.
+func (q *Queries) CountLibraryByRef(ctx context.Context, arg CountLibraryByRefParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countLibraryByRef,
+		arg.ExternalRef,
 		arg.Medium,
 		arg.Favourite,
 		arg.WorkID,
@@ -295,9 +347,9 @@ func (q *Queries) CreateDecisionCall(ctx context.Context, arg CreateDecisionCall
 
 const createEntry = `-- name: CreateEntry :exec
 INSERT INTO entries (id, work_id, rating_q, rating_scale, favourite, season, verdict, body, body_origin,
-                     imported_from, body_spans_json, format, completion, progress, finished_on, status, created_at,
-                     updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     imported_from, external_ref, body_spans_json, format, completion, progress, finished_on, status,
+                     created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type CreateEntryParams struct {
@@ -311,6 +363,7 @@ type CreateEntryParams struct {
 	Body          string  `json:"body"`
 	BodyOrigin    string  `json:"body_origin"`
 	ImportedFrom  string  `json:"imported_from"`
+	ExternalRef   string  `json:"external_ref"`
 	BodySpansJson string  `json:"body_spans_json"`
 	Format        string  `json:"format"`
 	Completion    string  `json:"completion"`
@@ -333,6 +386,7 @@ func (q *Queries) CreateEntry(ctx context.Context, arg CreateEntryParams) error 
 		arg.Body,
 		arg.BodyOrigin,
 		arg.ImportedFrom,
+		arg.ExternalRef,
 		arg.BodySpansJson,
 		arg.Format,
 		arg.Completion,
@@ -424,8 +478,8 @@ func (q *Queries) CreateRevision(ctx context.Context, arg CreateRevisionParams) 
 }
 
 const createSession = `-- name: CreateSession :exec
-INSERT INTO sessions (id, kind, title, entry_id, messages_json, state, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO sessions (id, kind, title, entry_id, messages_json, seed_json, state, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type CreateSessionParams struct {
@@ -434,6 +488,7 @@ type CreateSessionParams struct {
 	Title        string  `json:"title"`
 	EntryID      *string `json:"entry_id"`
 	MessagesJson string  `json:"messages_json"`
+	SeedJson     string  `json:"seed_json"`
 	State        string  `json:"state"`
 	CreatedAt    string  `json:"created_at"`
 	UpdatedAt    string  `json:"updated_at"`
@@ -446,6 +501,7 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) er
 		arg.Title,
 		arg.EntryID,
 		arg.MessagesJson,
+		arg.SeedJson,
 		arg.State,
 		arg.CreatedAt,
 		arg.UpdatedAt,
@@ -715,7 +771,7 @@ func (q *Queries) GetClientMessage(ctx context.Context, arg GetClientMessagePara
 }
 
 const getEntry = `-- name: GetEntry :one
-SELECT id, work_id, rating_q, rating_scale, favourite, season, verdict, body, body_origin, imported_from, body_spans_json, format, finished_on, status, deleted_at, created_at, updated_at, completion, progress FROM entries WHERE id = ?
+SELECT id, work_id, rating_q, rating_scale, favourite, season, verdict, body, body_origin, imported_from, body_spans_json, format, finished_on, status, deleted_at, created_at, updated_at, completion, progress, external_ref FROM entries WHERE id = ?
 `
 
 func (q *Queries) GetEntry(ctx context.Context, id string) (Entry, error) {
@@ -741,6 +797,7 @@ func (q *Queries) GetEntry(ctx context.Context, id string) (Entry, error) {
 		&i.UpdatedAt,
 		&i.Completion,
 		&i.Progress,
+		&i.ExternalRef,
 	)
 	return i, err
 }
@@ -791,7 +848,7 @@ func (q *Queries) GetRevision(ctx context.Context, arg GetRevisionParams) (Entry
 }
 
 const getSession = `-- name: GetSession :one
-SELECT id, kind, title, entry_id, messages_json, state, created_at, updated_at, draft_version, revises_entry_id FROM sessions WHERE id = ?
+SELECT id, kind, title, entry_id, messages_json, state, created_at, updated_at, draft_version, revises_entry_id, seed_json FROM sessions WHERE id = ?
 `
 
 func (q *Queries) GetSession(ctx context.Context, id string) (Session, error) {
@@ -808,6 +865,7 @@ func (q *Queries) GetSession(ctx context.Context, id string) (Session, error) {
 		&i.UpdatedAt,
 		&i.DraftVersion,
 		&i.RevisesEntryID,
+		&i.SeedJson,
 	)
 	return i, err
 }
@@ -930,7 +988,7 @@ func (q *Queries) LinkSessionEntry(ctx context.Context, arg LinkSessionEntryPara
 }
 
 const listActiveSessions = `-- name: ListActiveSessions :many
-SELECT id, kind, title, entry_id, messages_json, state, created_at, updated_at, draft_version, revises_entry_id FROM sessions WHERE state = 'active' ORDER BY updated_at DESC, id DESC LIMIT ?
+SELECT id, kind, title, entry_id, messages_json, state, created_at, updated_at, draft_version, revises_entry_id, seed_json FROM sessions WHERE state = 'active' ORDER BY updated_at DESC, id DESC LIMIT ?
 `
 
 func (q *Queries) ListActiveSessions(ctx context.Context, limit int64) ([]Session, error) {
@@ -953,6 +1011,7 @@ func (q *Queries) ListActiveSessions(ctx context.Context, limit int64) ([]Sessio
 			&i.UpdatedAt,
 			&i.DraftVersion,
 			&i.RevisesEntryID,
+			&i.SeedJson,
 		); err != nil {
 			return nil, err
 		}
@@ -1098,7 +1157,7 @@ func (q *Queries) ListDecisionCalls(ctx context.Context, arg ListDecisionCallsPa
 }
 
 const listDeletedPage = `-- name: ListDeletedPage :many
-SELECT entries.id, entries.work_id, entries.rating_q, entries.rating_scale, entries.favourite, entries.season, entries.verdict, entries.body, entries.body_origin, entries.imported_from, entries.body_spans_json, entries.format, entries.finished_on, entries.status, entries.deleted_at, entries.created_at, entries.updated_at, entries.completion, entries.progress FROM entries JOIN works ON works.id = entries.work_id
+SELECT entries.id, entries.work_id, entries.rating_q, entries.rating_scale, entries.favourite, entries.season, entries.verdict, entries.body, entries.body_origin, entries.imported_from, entries.body_spans_json, entries.format, entries.finished_on, entries.status, entries.deleted_at, entries.created_at, entries.updated_at, entries.completion, entries.progress, entries.external_ref FROM entries JOIN works ON works.id = entries.work_id
 WHERE entries.status = 'saved' AND entries.deleted_at IS NOT NULL
   AND (?1 IS NULL OR works.medium = ?1)
   AND (?2 IS NULL OR entries.favourite = ?2)
@@ -1178,6 +1237,7 @@ func (q *Queries) ListDeletedPage(ctx context.Context, arg ListDeletedPageParams
 			&i.UpdatedAt,
 			&i.Completion,
 			&i.Progress,
+			&i.ExternalRef,
 		); err != nil {
 			return nil, err
 		}
@@ -1193,7 +1253,7 @@ func (q *Queries) ListDeletedPage(ctx context.Context, arg ListDeletedPageParams
 }
 
 const listDrafts = `-- name: ListDrafts :many
-SELECT id, work_id, rating_q, rating_scale, favourite, season, verdict, body, body_origin, imported_from, body_spans_json, format, finished_on, status, deleted_at, created_at, updated_at, completion, progress FROM entries WHERE status = 'draft' AND deleted_at IS NULL ORDER BY updated_at DESC, id DESC LIMIT ?
+SELECT id, work_id, rating_q, rating_scale, favourite, season, verdict, body, body_origin, imported_from, body_spans_json, format, finished_on, status, deleted_at, created_at, updated_at, completion, progress, external_ref FROM entries WHERE status = 'draft' AND deleted_at IS NULL ORDER BY updated_at DESC, id DESC LIMIT ?
 `
 
 func (q *Queries) ListDrafts(ctx context.Context, limit int64) ([]Entry, error) {
@@ -1225,6 +1285,7 @@ func (q *Queries) ListDrafts(ctx context.Context, limit int64) ([]Entry, error) 
 			&i.UpdatedAt,
 			&i.Completion,
 			&i.Progress,
+			&i.ExternalRef,
 		); err != nil {
 			return nil, err
 		}
@@ -1240,7 +1301,7 @@ func (q *Queries) ListDrafts(ctx context.Context, limit int64) ([]Entry, error) 
 }
 
 const listEntriesOnWork = `-- name: ListEntriesOnWork :many
-SELECT id, work_id, rating_q, rating_scale, favourite, season, verdict, body, body_origin, imported_from, body_spans_json, format, finished_on, status, deleted_at, created_at, updated_at, completion, progress FROM entries WHERE work_id = ? AND deleted_at IS NULL ORDER BY finished_on DESC, id DESC
+SELECT id, work_id, rating_q, rating_scale, favourite, season, verdict, body, body_origin, imported_from, body_spans_json, format, finished_on, status, deleted_at, created_at, updated_at, completion, progress, external_ref FROM entries WHERE work_id = ? AND deleted_at IS NULL ORDER BY finished_on DESC, id DESC
 `
 
 func (q *Queries) ListEntriesOnWork(ctx context.Context, workID string) ([]Entry, error) {
@@ -1272,6 +1333,7 @@ func (q *Queries) ListEntriesOnWork(ctx context.Context, workID string) ([]Entry
 			&i.UpdatedAt,
 			&i.Completion,
 			&i.Progress,
+			&i.ExternalRef,
 		); err != nil {
 			return nil, err
 		}
@@ -1321,7 +1383,7 @@ func (q *Queries) ListEntryTags(ctx context.Context, entryID string) ([]ListEntr
 }
 
 const listGeneralSessions = `-- name: ListGeneralSessions :many
-SELECT id, kind, title, entry_id, messages_json, state, created_at, updated_at, draft_version, revises_entry_id FROM sessions WHERE kind = 'general' ORDER BY updated_at DESC, id DESC LIMIT ?
+SELECT id, kind, title, entry_id, messages_json, state, created_at, updated_at, draft_version, revises_entry_id, seed_json FROM sessions WHERE kind = 'general' ORDER BY updated_at DESC, id DESC LIMIT ?
 `
 
 func (q *Queries) ListGeneralSessions(ctx context.Context, limit int64) ([]Session, error) {
@@ -1344,6 +1406,7 @@ func (q *Queries) ListGeneralSessions(ctx context.Context, limit int64) ([]Sessi
 			&i.UpdatedAt,
 			&i.DraftVersion,
 			&i.RevisesEntryID,
+			&i.SeedJson,
 		); err != nil {
 			return nil, err
 		}
@@ -1396,7 +1459,7 @@ func (q *Queries) ListInteractions(ctx context.Context, sessionID string) ([]Int
 }
 
 const listLibrary = `-- name: ListLibrary :many
-SELECT id, work_id, rating_q, rating_scale, favourite, season, verdict, body, body_origin, imported_from, body_spans_json, format, finished_on, status, deleted_at, created_at, updated_at, completion, progress FROM entries
+SELECT id, work_id, rating_q, rating_scale, favourite, season, verdict, body, body_origin, imported_from, body_spans_json, format, finished_on, status, deleted_at, created_at, updated_at, completion, progress, external_ref FROM entries
 WHERE status = 'saved' AND deleted_at IS NULL
   AND (? IS NULL OR (finished_on, id) < (?, ?))
 ORDER BY finished_on DESC, id DESC
@@ -1448,6 +1511,7 @@ func (q *Queries) ListLibrary(ctx context.Context, arg ListLibraryParams) ([]Ent
 			&i.UpdatedAt,
 			&i.Completion,
 			&i.Progress,
+			&i.ExternalRef,
 		); err != nil {
 			return nil, err
 		}
@@ -1463,34 +1527,36 @@ func (q *Queries) ListLibrary(ctx context.Context, arg ListLibraryParams) ([]Ent
 }
 
 const listLibraryByRating = `-- name: ListLibraryByRating :many
-SELECT entries.id, entries.work_id, entries.rating_q, entries.rating_scale, entries.favourite, entries.season, entries.verdict, entries.body, entries.body_origin, entries.imported_from, entries.body_spans_json, entries.format, entries.finished_on, entries.status, entries.deleted_at, entries.created_at, entries.updated_at, entries.completion, entries.progress FROM entries JOIN works ON works.id = entries.work_id
+SELECT entries.id, entries.work_id, entries.rating_q, entries.rating_scale, entries.favourite, entries.season, entries.verdict, entries.body, entries.body_origin, entries.imported_from, entries.body_spans_json, entries.format, entries.finished_on, entries.status, entries.deleted_at, entries.created_at, entries.updated_at, entries.completion, entries.progress, entries.external_ref FROM entries JOIN works ON works.id = entries.work_id
 WHERE entries.status = 'saved' AND entries.deleted_at IS NULL
   AND (?1 IS NULL OR works.medium = ?1)
   AND (?2 IS NULL OR entries.favourite = ?2)
   AND (?3 IS NULL OR entries.work_id = ?3)
-  AND CASE ?4
+  AND (?4 IS NULL OR entries.external_ref = ?4)
+  AND CASE ?5
         WHEN 'want_to' THEN entries.completion = 'want_to'
         WHEN 'finished' THEN entries.completion = 'finished'
         WHEN 'abandoned' THEN entries.completion = 'abandoned'
         ELSE entries.completion <> 'want_to'
       END
-  AND (?5 IS NULL OR entries.rating_q >= ?5)
-  AND (?6 IS NULL OR entries.rating_q <= ?6)
-  AND (?7 IS NULL OR entries.finished_on >= ?7)
-  AND (?8 IS NULL OR entries.finished_on <= ?8)
-  AND (?9 IS NULL
+  AND (?6 IS NULL OR entries.rating_q >= ?6)
+  AND (?7 IS NULL OR entries.rating_q <= ?7)
+  AND (?8 IS NULL OR entries.finished_on >= ?8)
+  AND (?9 IS NULL OR entries.finished_on <= ?9)
+  AND (?10 IS NULL
        OR ((CASE WHEN entries.completion = 'finished' THEN 1 ELSE 0 END),
            entries.rating_q, entries.created_at, entries.id)
-          < (CAST(?10 AS INTEGER), CAST(?11 AS INTEGER),
-             CAST(?12 AS TEXT), ?9))
+          < (CAST(?11 AS INTEGER), CAST(?12 AS INTEGER),
+             CAST(?13 AS TEXT), ?10))
 ORDER BY (entries.completion = 'finished') DESC, entries.rating_q DESC, entries.created_at DESC, entries.id DESC
-LIMIT ?13
+LIMIT ?14
 `
 
 type ListLibraryByRatingParams struct {
 	Medium          interface{}    `json:"medium"`
 	Favourite       interface{}    `json:"favourite"`
 	WorkID          interface{}    `json:"work_id"`
+	ExternalRef     interface{}    `json:"external_ref"`
 	Shelf           interface{}    `json:"shelf"`
 	RatingMin       interface{}    `json:"rating_min"`
 	RatingMax       interface{}    `json:"rating_max"`
@@ -1514,6 +1580,7 @@ func (q *Queries) ListLibraryByRating(ctx context.Context, arg ListLibraryByRati
 		arg.Medium,
 		arg.Favourite,
 		arg.WorkID,
+		arg.ExternalRef,
 		arg.Shelf,
 		arg.RatingMin,
 		arg.RatingMax,
@@ -1552,6 +1619,110 @@ func (q *Queries) ListLibraryByRating(ctx context.Context, arg ListLibraryByRati
 			&i.UpdatedAt,
 			&i.Completion,
 			&i.Progress,
+			&i.ExternalRef,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLibraryByRef = `-- name: ListLibraryByRef :many
+SELECT entries.id, entries.work_id, entries.rating_q, entries.rating_scale, entries.favourite, entries.season, entries.verdict, entries.body, entries.body_origin, entries.imported_from, entries.body_spans_json, entries.format, entries.finished_on, entries.status, entries.deleted_at, entries.created_at, entries.updated_at, entries.completion, entries.progress, entries.external_ref FROM entries INDEXED BY entries_external_ref JOIN works ON works.id = entries.work_id
+WHERE entries.status = 'saved' AND entries.deleted_at IS NULL
+  AND entries.external_ref = ?1 AND entries.external_ref <> ''
+  AND (?2 IS NULL OR works.medium = ?2)
+  AND (?3 IS NULL OR entries.favourite = ?3)
+  AND (?4 IS NULL OR entries.work_id = ?4)
+  AND CASE ?5
+        WHEN 'want_to' THEN entries.completion = 'want_to'
+        WHEN 'finished' THEN entries.completion = 'finished'
+        WHEN 'abandoned' THEN entries.completion = 'abandoned'
+        ELSE entries.completion <> 'want_to'
+      END
+  AND (?6 IS NULL OR entries.rating_q >= ?6)
+  AND (?7 IS NULL OR entries.rating_q <= ?7)
+  AND (?8 IS NULL OR entries.finished_on >= ?8)
+  AND (?9 IS NULL OR entries.finished_on <= ?9)
+  AND (?10 IS NULL
+       OR (?11 IS NOT NULL
+           AND (entries.finished_on IS NULL
+                OR (entries.finished_on, entries.id) < (?11, ?10)))
+       OR (?11 IS NULL
+           AND entries.finished_on IS NULL AND entries.id < ?10))
+ORDER BY entries.finished_on DESC, entries.id DESC
+LIMIT ?12
+`
+
+type ListLibraryByRefParams struct {
+	ExternalRef      string      `json:"external_ref"`
+	Medium           interface{} `json:"medium"`
+	Favourite        interface{} `json:"favourite"`
+	WorkID           interface{} `json:"work_id"`
+	Shelf            interface{} `json:"shelf"`
+	RatingMin        interface{} `json:"rating_min"`
+	RatingMax        interface{} `json:"rating_max"`
+	FinishedFrom     interface{} `json:"finished_from"`
+	FinishedTo       interface{} `json:"finished_to"`
+	BeforeID         interface{} `json:"before_id"`
+	BeforeFinishedOn interface{} `json:"before_finished_on"`
+	RowLimit         int64       `json:"row_limit"`
+}
+
+// The doorway's lookup: saved, not deleted entries carrying one exact external_ref, newest finished first. The ref is
+// compared with plain equality and the non-empty guard repeats the partial index's condition so SQLite can walk
+// entries_external_ref rather than the whole table. It applies the library's own filters, so a ref and a medium can
+// be asked together.
+func (q *Queries) ListLibraryByRef(ctx context.Context, arg ListLibraryByRefParams) ([]Entry, error) {
+	rows, err := q.db.QueryContext(ctx, listLibraryByRef,
+		arg.ExternalRef,
+		arg.Medium,
+		arg.Favourite,
+		arg.WorkID,
+		arg.Shelf,
+		arg.RatingMin,
+		arg.RatingMax,
+		arg.FinishedFrom,
+		arg.FinishedTo,
+		arg.BeforeID,
+		arg.BeforeFinishedOn,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Entry{}
+	for rows.Next() {
+		var i Entry
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkID,
+			&i.RatingQ,
+			&i.RatingScale,
+			&i.Favourite,
+			&i.Season,
+			&i.Verdict,
+			&i.Body,
+			&i.BodyOrigin,
+			&i.ImportedFrom,
+			&i.BodySpansJson,
+			&i.Format,
+			&i.FinishedOn,
+			&i.Status,
+			&i.DeletedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Completion,
+			&i.Progress,
+			&i.ExternalRef,
 		); err != nil {
 			return nil, err
 		}
@@ -1567,7 +1738,7 @@ func (q *Queries) ListLibraryByRating(ctx context.Context, arg ListLibraryByRati
 }
 
 const listLibraryPage = `-- name: ListLibraryPage :many
-SELECT entries.id, entries.work_id, entries.rating_q, entries.rating_scale, entries.favourite, entries.season, entries.verdict, entries.body, entries.body_origin, entries.imported_from, entries.body_spans_json, entries.format, entries.finished_on, entries.status, entries.deleted_at, entries.created_at, entries.updated_at, entries.completion, entries.progress FROM entries JOIN works ON works.id = entries.work_id
+SELECT entries.id, entries.work_id, entries.rating_q, entries.rating_scale, entries.favourite, entries.season, entries.verdict, entries.body, entries.body_origin, entries.imported_from, entries.body_spans_json, entries.format, entries.finished_on, entries.status, entries.deleted_at, entries.created_at, entries.updated_at, entries.completion, entries.progress, entries.external_ref FROM entries JOIN works ON works.id = entries.work_id
 WHERE entries.status = 'saved' AND entries.deleted_at IS NULL
   AND (?1 IS NULL OR works.medium = ?1)
   AND (?2 IS NULL OR entries.favourite = ?2)
@@ -1654,6 +1825,7 @@ func (q *Queries) ListLibraryPage(ctx context.Context, arg ListLibraryPageParams
 			&i.UpdatedAt,
 			&i.Completion,
 			&i.Progress,
+			&i.ExternalRef,
 		); err != nil {
 			return nil, err
 		}
@@ -1891,7 +2063,7 @@ func (q *Queries) ListSessionEventsSince(ctx context.Context, arg ListSessionEve
 }
 
 const listSessions = `-- name: ListSessions :many
-SELECT id, kind, title, entry_id, messages_json, state, created_at, updated_at, draft_version, revises_entry_id FROM sessions
+SELECT id, kind, title, entry_id, messages_json, state, created_at, updated_at, draft_version, revises_entry_id, seed_json FROM sessions
 WHERE (?1 IS NULL OR state = ?1)
   AND (?2 IS NULL OR kind = ?2)
   AND (?3 IS NULL OR (updated_at || '|' || id) < ?3)
@@ -1933,6 +2105,7 @@ func (q *Queries) ListSessions(ctx context.Context, arg ListSessionsParams) ([]S
 			&i.UpdatedAt,
 			&i.DraftVersion,
 			&i.RevisesEntryID,
+			&i.SeedJson,
 		); err != nil {
 			return nil, err
 		}
@@ -1988,26 +2161,28 @@ func (q *Queries) ListTurnCalls(ctx context.Context, sessionID *string) ([]TurnC
 }
 
 const listWantedPage = `-- name: ListWantedPage :many
-SELECT entries.id, entries.work_id, entries.rating_q, entries.rating_scale, entries.favourite, entries.season, entries.verdict, entries.body, entries.body_origin, entries.imported_from, entries.body_spans_json, entries.format, entries.finished_on, entries.status, entries.deleted_at, entries.created_at, entries.updated_at, entries.completion, entries.progress FROM entries JOIN works ON works.id = entries.work_id
+SELECT entries.id, entries.work_id, entries.rating_q, entries.rating_scale, entries.favourite, entries.season, entries.verdict, entries.body, entries.body_origin, entries.imported_from, entries.body_spans_json, entries.format, entries.finished_on, entries.status, entries.deleted_at, entries.created_at, entries.updated_at, entries.completion, entries.progress, entries.external_ref FROM entries JOIN works ON works.id = entries.work_id
 WHERE entries.status = 'saved' AND entries.deleted_at IS NULL
   AND entries.completion = 'want_to'
   AND (?1 IS NULL OR works.medium = ?1)
   AND (?2 IS NULL OR entries.favourite = ?2)
   AND (?3 IS NULL OR entries.work_id = ?3)
-  AND (?4 IS NULL OR entries.rating_q >= ?4)
-  AND (?5 IS NULL OR entries.rating_q <= ?5)
-  AND (?6 IS NULL OR entries.finished_on >= ?6)
-  AND (?7 IS NULL OR entries.finished_on <= ?7)
-  AND (?8 IS NULL
-       OR (entries.created_at, entries.id) < (?9, ?8))
+  AND (?4 IS NULL OR entries.external_ref = ?4)
+  AND (?5 IS NULL OR entries.rating_q >= ?5)
+  AND (?6 IS NULL OR entries.rating_q <= ?6)
+  AND (?7 IS NULL OR entries.finished_on >= ?7)
+  AND (?8 IS NULL OR entries.finished_on <= ?8)
+  AND (?9 IS NULL
+       OR (entries.created_at, entries.id) < (?10, ?9))
 ORDER BY entries.created_at DESC, entries.id DESC
-LIMIT ?10
+LIMIT ?11
 `
 
 type ListWantedPageParams struct {
 	Medium          interface{}    `json:"medium"`
 	Favourite       interface{}    `json:"favourite"`
 	WorkID          interface{}    `json:"work_id"`
+	ExternalRef     interface{}    `json:"external_ref"`
 	RatingMin       interface{}    `json:"rating_min"`
 	RatingMax       interface{}    `json:"rating_max"`
 	FinishedFrom    interface{}    `json:"finished_from"`
@@ -2025,6 +2200,7 @@ func (q *Queries) ListWantedPage(ctx context.Context, arg ListWantedPageParams) 
 		arg.Medium,
 		arg.Favourite,
 		arg.WorkID,
+		arg.ExternalRef,
 		arg.RatingMin,
 		arg.RatingMax,
 		arg.FinishedFrom,
@@ -2060,6 +2236,7 @@ func (q *Queries) ListWantedPage(ctx context.Context, arg ListWantedPageParams) 
 			&i.UpdatedAt,
 			&i.Completion,
 			&i.Progress,
+			&i.ExternalRef,
 		); err != nil {
 			return nil, err
 		}
@@ -2218,7 +2395,8 @@ func (q *Queries) RevisionTarget(ctx context.Context, id string) (string, error)
 const saveEntry = `-- name: SaveEntry :execresult
 UPDATE entries
 SET work_id = ?, rating_q = ?, rating_scale = ?, favourite = ?, season = ?, verdict = ?, body = ?, body_origin = ?,
-    body_spans_json = ?, format = ?, completion = ?, progress = ?, finished_on = ?, status = 'saved', updated_at = ?
+    external_ref = ?, body_spans_json = ?, format = ?, completion = ?, progress = ?, finished_on = ?,
+    status = 'saved', updated_at = ?
 WHERE id = ? AND status IN ('draft', 'saved')
 `
 
@@ -2231,6 +2409,7 @@ type SaveEntryParams struct {
 	Verdict       string  `json:"verdict"`
 	Body          string  `json:"body"`
 	BodyOrigin    string  `json:"body_origin"`
+	ExternalRef   string  `json:"external_ref"`
 	BodySpansJson string  `json:"body_spans_json"`
 	Format        string  `json:"format"`
 	Completion    string  `json:"completion"`
@@ -2254,6 +2433,7 @@ func (q *Queries) SaveEntry(ctx context.Context, arg SaveEntryParams) (sql.Resul
 		arg.Verdict,
 		arg.Body,
 		arg.BodyOrigin,
+		arg.ExternalRef,
 		arg.BodySpansJson,
 		arg.Format,
 		arg.Completion,
@@ -2399,6 +2579,22 @@ type UpdateSessionMessagesParams struct {
 
 func (q *Queries) UpdateSessionMessages(ctx context.Context, arg UpdateSessionMessagesParams) error {
 	_, err := q.db.ExecContext(ctx, updateSessionMessages, arg.MessagesJson, arg.UpdatedAt, arg.ID)
+	return err
+}
+
+const updateSessionSeed = `-- name: UpdateSessionSeed :exec
+UPDATE sessions SET seed_json = ? WHERE id = ?
+`
+
+type UpdateSessionSeedParams struct {
+	SeedJson string `json:"seed_json"`
+	ID       string `json:"id"`
+}
+
+// The seed is written once at creation and marked applied once when the session first opens. It is never cleared:
+// the session keeps the metadata a doorway handed it.
+func (q *Queries) UpdateSessionSeed(ctx context.Context, arg UpdateSessionSeedParams) error {
+	_, err := q.db.ExecContext(ctx, updateSessionSeed, arg.SeedJson, arg.ID)
 	return err
 }
 

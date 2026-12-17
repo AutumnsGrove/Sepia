@@ -38,6 +38,8 @@ services:
       # default on the potato, where Polaris is installed; unset it on a machine without one and the app answers
       # "web lookups are off" instead of failing a turn (docs/spikes/01.3-polaris.md).
       SEPIA_POLARIS_URL: ${SEPIA_POLARIS_URL:-http://127.0.0.1:8899}
+      # Exact browser origins allowed to read GET/HEAD /api/ replies cross-origin (Harbor). Empty disables CORS.
+      SEPIA_READ_ORIGINS: ${SEPIA_READ_ORIGINS:-}
     volumes:
       # SQLite, covers and exports. The only writable tree inside the container.
       - ./data:/data

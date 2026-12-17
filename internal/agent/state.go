@@ -40,6 +40,9 @@ type RunState struct {
 	Parsed     Parsed
 	PreRead    decisions.Outcome
 	Medium     string
+	// SeedRef is the doorway's namespaced ref when this turn was started from a seeded session, so a draft born
+	// here carries it as external_ref. Empty for every ordinary turn.
+	SeedRef string
 	// Reading is whether the quick pre-read is on for this turn. It is read once, from her setting, so a turn cannot
 	// half-read: the pre-read and the fidelity check both consult it (docs/slices/S12-reading-ui.md, Decisions 3).
 	Reading bool
