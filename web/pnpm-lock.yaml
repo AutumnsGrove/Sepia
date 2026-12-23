@@ -13,8 +13,8 @@ importers:
         version: 1.89.0(svelte@5.60.2(@typescript-eslint/types@8.75.0))
     devDependencies:
       '@autumnsgrove/shell':
-        specifier: github:AutumnsGrove/shared-shell#77e19519f74b7459225b3d783c48d8a8be281c8a
-        version: https://codeload.github.com/AutumnsGrove/shared-shell/tar.gz/77e19519f74b7459225b3d783c48d8a8be281c8a
+        specifier: github:AutumnsGrove/shared-shell#259026c6202020289af3dd6e18c6a0297acb268f
+        version: https://codeload.github.com/AutumnsGrove/shared-shell/tar.gz/259026c6202020289af3dd6e18c6a0297acb268f
       '@axe-core/playwright':
         specifier: ^4.14.1
         version: 4.14.1(playwright-core@1.66.0)
@@ -88,9 +88,9 @@ packages:
     resolution: {integrity: sha512-60vepv88RwcJtSHrD6MjIL6Ta3SOYbgfnkHb+ppAVK+o9mXprRtulx7VlRl3lN3bbvysAfCS7WMVfhUYemB0IQ==}
     engines: {node: '>= 16'}
 
-  '@autumnsgrove/shell@https://codeload.github.com/AutumnsGrove/shared-shell/tar.gz/77e19519f74b7459225b3d783c48d8a8be281c8a':
-    resolution: {tarball: https://codeload.github.com/AutumnsGrove/shared-shell/tar.gz/77e19519f74b7459225b3d783c48d8a8be281c8a}
-    version: 0.1.0
+  '@autumnsgrove/shell@https://codeload.github.com/AutumnsGrove/shared-shell/tar.gz/259026c6202020289af3dd6e18c6a0297acb268f':
+    resolution: {tarball: https://codeload.github.com/AutumnsGrove/shared-shell/tar.gz/259026c6202020289af3dd6e18c6a0297acb268f}
+    version: 0.2.0
 
   '@axe-core/playwright@4.14.1':
     resolution: {integrity: sha512-cSN1ijrWLnlOof22sPN4RtWGSoPpt7GzOVyOKomyhnPsy1fPNoRdBiJAUziuCRs8KoK50kKufiMUFt7itAuwOg==}
@@ -1302,7 +1302,7 @@ snapshots:
       '@types/json-schema': 7.0.15
       js-yaml: 4.3.2
 
-  '@autumnsgrove/shell@https://codeload.github.com/AutumnsGrove/shared-shell/tar.gz/77e19519f74b7459225b3d783c48d8a8be281c8a': {}
+  '@autumnsgrove/shell@https://codeload.github.com/AutumnsGrove/shared-shell/tar.gz/259026c6202020289af3dd6e18c6a0297acb268f': {}
 
   '@axe-core/playwright@4.14.1(playwright-core@1.66.0)':
     dependencies:
