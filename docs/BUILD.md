@@ -118,8 +118,10 @@ All of `PLAN.md` section 2 is settled. The ones builders most often want to reop
   second `tsc` call. Its cache lookup needs `{ ignoreVary: true }`: the server sets `Vary: Accept-Encoding` on
   every static reply, and a string-keyed `cache.match('/')` has no headers to compare, so the match would miss.
 - **A cache-first shell only shows a release after the worker changes.** The new worker installs, claims the
-  page and deletes the old cache, and the page reloads once on `controllerchange` (never on the first install),
-  because the reload from `hello` is served the previous build's shell by the worker already in charge.
+  page and deletes the caches older than the previous build, and the page reloads once on `controllerchange`
+  (never on the first install), because the reload from `hello` is served the previous build's shell by the
+  worker already in charge. The previous build's cache survives one activation so a page still open on it can
+  keep importing its own hashed chunks.
 
 ## 4. Repository layout and the dependency rule
 

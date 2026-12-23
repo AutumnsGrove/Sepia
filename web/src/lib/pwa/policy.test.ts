@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   CACHE_PREFIX,
   cacheName,
+  fallbackCaches,
   isDataPath,
   planRequest,
   precacheURLs,
+  staleCaches,
   type RequestFacts,
 } from './policy';
 
@@ -44,6 +46,25 @@ describe('the cache name', () => {
 
   it('is recognisable by its prefix alone, so activate can find the old ones', () => {
     expect(cacheName('x').startsWith(CACHE_PREFIX)).toBe(true);
+  });
+
+  it('keeps the previous shell for pages still open on the old build, and drops older ones', () => {
+    // caches.keys() is in creation order, so the last other shell cache is the previous build's.
+    const current = cacheName('new');
+    const previous = cacheName('previous');
+    const oldest = cacheName('oldest');
+    expect(staleCaches([oldest, previous, current, 'another-app-cache'], current)).toEqual([
+      oldest,
+    ]);
+  });
+
+  it('answers a miss from the previous shell, never from a foreign cache', () => {
+    expect(
+      fallbackCaches(
+        ['other-app-cache', cacheName('previous'), cacheName('new')],
+        cacheName('new'),
+      ),
+    ).toEqual([cacheName('previous')]);
   });
 });
 
@@ -122,6 +143,15 @@ describe('a request the worker plans for', () => {
     expect(plan({ pathname: '/_app/immutable/entry/start.abc.js' })).toBe('precache');
     expect(plan({ pathname: '/manifest.webmanifest' })).toBe('precache');
     expect(plan({ pathname: '/fonts/lexend.woff2' })).toBe('precache');
+  });
+
+  it('sends a hashed chunk this build does not list to the previous cache', () => {
+    // A page still open on the previous build asks for its own chunk, which the new build no longer lists —
+    // answering it with 'network' is what made the kept previous cache unreachable.
+    expect(plan({ pathname: '/_app/immutable/chunks/old-build.js' })).toBe('previous');
+    expect(plan({ pathname: '/_app/immutable/chunks/old-build.js', method: 'POST' })).toBe(
+      'network',
+    );
   });
 
   it('never touches her data, not even a navigation to an API path', () => {

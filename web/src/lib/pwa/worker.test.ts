@@ -31,8 +31,13 @@ describe('the service worker source', () => {
     expect(worker.match(/addAll\(/g)).toHaveLength(1);
   });
 
-  it('deletes the caches of builds it has replaced', () => {
+  it('deletes only the caches older than the previous build', () => {
     expect(worker).toContain('caches.delete(');
+    expect(worker).toContain('staleCaches(');
+  });
+
+  it('answers a miss from the previous build before the network', () => {
+    expect(worker).toContain('fallbackCaches(');
   });
 
   it('asks the policy what to do with a request rather than deciding inline', () => {
