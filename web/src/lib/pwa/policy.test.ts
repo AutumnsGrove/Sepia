@@ -53,12 +53,17 @@ describe('the cache name', () => {
     const current = cacheName('new');
     const previous = cacheName('previous');
     const oldest = cacheName('oldest');
-    expect(staleCaches([oldest, previous, current, 'another-app-cache'], current)).toEqual([oldest]);
+    expect(staleCaches([oldest, previous, current, 'another-app-cache'], current)).toEqual([
+      oldest,
+    ]);
   });
 
   it('answers a miss from the previous shell, never from a foreign cache', () => {
     expect(
-      fallbackCaches(['other-app-cache', cacheName('previous'), cacheName('new')], cacheName('new')),
+      fallbackCaches(
+        ['other-app-cache', cacheName('previous'), cacheName('new')],
+        cacheName('new'),
+      ),
     ).toEqual([cacheName('previous')]);
   });
 });
@@ -144,7 +149,9 @@ describe('a request the worker plans for', () => {
     // A page still open on the previous build asks for its own chunk, which the new build no longer lists —
     // answering it with 'network' is what made the kept previous cache unreachable.
     expect(plan({ pathname: '/_app/immutable/chunks/old-build.js' })).toBe('previous');
-    expect(plan({ pathname: '/_app/immutable/chunks/old-build.js', method: 'POST' })).toBe('network');
+    expect(plan({ pathname: '/_app/immutable/chunks/old-build.js', method: 'POST' })).toBe(
+      'network',
+    );
   });
 
   it('never touches her data, not even a navigation to an API path', () => {
