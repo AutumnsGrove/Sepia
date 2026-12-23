@@ -10,9 +10,28 @@
 /** The prefix every shell cache carries, so a release can find and delete the caches it no longer owns. */
 export const CACHE_PREFIX = 'sepia-shell-';
 
-/** One cache per build: a new version name means a new cache and the old one is deleted on activate. */
+/** One cache per build: a new version name means a new cache, and older ones are dropped on activate. */
 export function cacheName(version: string): string {
   return `${CACHE_PREFIX}${version}`;
+}
+
+/**
+ * Cache names this build's activation should delete.
+ *
+ * The newest previous build's cache is kept, not deleted: a page still open from the build before this one
+ * lazily imports its own hashed chunks, and those files are not in this build's cache — deleting the old cache
+ * out from under it turns that import into a 404 until the page reloads. `keys` is in creation order
+ * (CacheStorage guarantees it), so the last other shell cache is the previous build's and anything older than
+ * that is dropped. `fallbackCaches` is what serves those old chunks.
+ */
+export function staleCaches(keys: readonly string[], current: string): string[] {
+  const ours = keys.filter((key) => key !== current && key.startsWith(CACHE_PREFIX));
+  return ours.slice(0, Math.max(0, ours.length - 1));
+}
+
+/** The other shell caches a miss may be answered from: the previous build's, newest first. */
+export function fallbackCaches(keys: readonly string[], current: string): string[] {
+  return keys.filter((key) => key !== current && key.startsWith(CACHE_PREFIX)).reverse();
 }
 
 /**
@@ -56,9 +75,14 @@ export interface RequestFacts {
 
 /**
  * `shell`: answer with the cached shell document, cache first. `precache`: a file the build wrote, cache first.
- * `network`: leave the request alone; the browser sends it and nothing stores the reply.
+ * `previous`: a content-hashed chunk this build does not list — a page still open on the previous build asking
+ * for its own file — so the worker looks in the kept previous cache and sends it to the network only if it is
+ * not there. `network`: leave the request alone; the browser sends it and nothing stores the reply.
  */
-export type Plan = 'shell' | 'precache' | 'network';
+export type Plan = 'shell' | 'precache' | 'previous' | 'network';
+
+/** Where the build's content-hashed files live, so a path here that is not in this build's list is an old chunk. */
+export const IMMUTABLE_PREFIX = '/_app/immutable/';
 
 export function planRequest(
   facts: RequestFacts,
@@ -75,5 +99,8 @@ export function planRequest(
   if (facts.mode === 'navigate') return 'shell';
 
   if (context.precached.has(facts.pathname)) return 'precache';
+  // Not in this build, but under the hashed-asset prefix: a chunk the previous build wrote, which a page that
+  // is still open on that build will ask for.
+  if (facts.pathname.startsWith(IMMUTABLE_PREFIX)) return 'previous';
   return 'network';
 }
