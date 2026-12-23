@@ -17,6 +17,7 @@
     "gen:contract": "node scripts/gen-contract.mjs"
   },
   "devDependencies": {
+    "@autumnsgrove/shell": "github:AutumnsGrove/shared-shell#77e19519f74b7459225b3d783c48d8a8be281c8a",
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.66.0",
     "@sveltejs/adapter-static": "^4.0.1",
