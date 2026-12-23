@@ -1,6 +1,10 @@
 import { sveltekit } from '@sveltejs/kit/vite';
 import adapter from '@sveltejs/adapter-static';
 import { defineConfig } from 'vitest/config';
+import { buildRevision } from '@autumnsgrove/shell/node';
+import { fileURLToPath } from 'node:url';
+
+const webRoot = fileURLToPath(new URL('.', import.meta.url));
 
 // SvelteKit 3 configures the app from here rather than from svelte.config.js.
 export default defineConfig(async () => ({
@@ -17,6 +21,10 @@ export default defineConfig(async () => ({
         // spends CPU compressing a file that has not changed (docs/STANDARDS.md 7).
         precompress: true,
       }),
+      // Pinned to the house digest of the build's sources (src/, static/, config and lockfile), so two builds
+      // from the same source are byte-identical, the cache turns over exactly when the build changes, and
+      // SvelteKit's _app/version.json moves on a source-only release too. Kit's default is a timestamp.
+      version: { name: buildRevision(webRoot) },
       csp: {
         // Hash mode: SvelteKit adds a hash for every inline script it emits, so the app runs no inline
         // script and loads nothing from a third-party origin.
