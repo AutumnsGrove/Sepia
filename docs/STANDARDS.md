@@ -135,6 +135,8 @@ in the commit that introduces it, with its outcome above the limit.
 | Rollback's kept database | one copy of the live database and its WAL, replaced by each rollback | If it cannot be written the snapshot is not restored; the live database stays, and the result says the database could not be restored |
 | Restore snapshot size | 10 GiB | Refused as unusable before anything is written |
 | Restore target | must be empty or absent | Refused; a restore never overwrites a database that is there |
+| Container memory (`mem_limit`) | 128 MiB, sized from the measured 17.1 MiB idle baseline | The kernel OOM-kills the container; the image's health check fails and a bad update rolls back, while `restart: unless-stopped` brings it back |
+| Container memory+swap (`memswap_limit`) | 192 MiB combined: 128 MiB RAM plus 64 MiB swap headroom | A leaked container cannot swap the board to death; once the combined ceiling is hit it is OOM-killed and restarted |
 
 ## 4. API standards
 
