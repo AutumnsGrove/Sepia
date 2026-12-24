@@ -58,7 +58,7 @@ services:
     restart: unless-stopped
     # House standard 2.17 (issue #109): a 2 GB board cannot absorb a runaway container, so the service is
     # capped instead of taking the potato down with it. The measured idle baseline is 17.1 MiB
-    # (homelab/docs/sepia.md); 128 MiB leaves headroom for a review turn and the separate 192 MiB swap
-    # cap bounds a leak. Re-measure after a new kind of work before tuning.
+    # (homelab/docs/sepia.md); 128 MiB leaves headroom for a review turn and the 192 MiB memory+swap
+    # ceiling leaves 64 MiB of swap headroom. Re-measure after a new kind of work before tuning.
     mem_limit: 128m
     memswap_limit: 192m

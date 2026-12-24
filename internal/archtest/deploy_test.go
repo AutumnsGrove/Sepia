@@ -1,9 +1,11 @@
 package archtest
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -78,13 +80,13 @@ func TestComposeIsHardened(t *testing.T) {
 	if !slices.Contains(opts, any("no-new-privileges:true")) {
 		t.Errorf("security_opt = %v, want no-new-privileges:true", svc["security_opt"])
 	}
-	// House standard 2.17 (issue #109): a 2 GB board cannot absorb a runaway container. Both the RAM
-	// cap and the separate swap cap are required, so a leak dies instead of thrashing the board.
-	if got, _ := svc["mem_limit"].(string); got == "" {
-		t.Error("mem_limit is not set; a runaway container can take the potato down (trap 25)")
-	}
-	if got, _ := svc["memswap_limit"].(string); got == "" {
-		t.Error("memswap_limit is not set; the memory cap is not a bound on swap")
+	// House standard 2.17 (issue #109): a 2 GB board cannot absorb a runaway container. Parse the sizes
+	// rather than trusting a non-empty string: an invalid size would fail only at update time, and a
+	// memswap_limit no larger than mem_limit leaves no swap headroom at all.
+	memLimit := composeBytes(t, "mem_limit", svc["mem_limit"])
+	memswapLimit := composeBytes(t, "memswap_limit", svc["memswap_limit"])
+	if memLimit > 0 && memswapLimit > 0 && memswapLimit <= memLimit {
+		t.Errorf("memswap_limit (%d bytes) must exceed mem_limit (%d bytes) so there is swap headroom", memswapLimit, memLimit)
 	}
 	// The container never touches Docker (docs/UPDATE.md). A socket mount here would undo the whole design.
 	for _, vol := range mounts(t, svc) {
@@ -100,6 +102,75 @@ func TestComposeIsHardened(t *testing.T) {
 	user, _ := svc["user"].(string)
 	if !strings.Contains(user, "SEPIA_UID") || !strings.Contains(user, "SEPIA_GID") {
 		t.Errorf("user = %q, want the uid and gid .env carries", user)
+	}
+}
+
+// parseComposeBytes parses a Compose byte size (a number with an optional b, k, m or g suffix,
+// optionally followed by b; powers of 1024 as Compose uses).
+func parseComposeBytes(raw string) (int64, error) {
+	raw = strings.ToLower(strings.TrimSpace(raw))
+	i := 0
+	for i < len(raw) && ((raw[i] >= '0' && raw[i] <= '9') || raw[i] == '.') {
+		i++
+	}
+	if i == 0 {
+		return 0, fmt.Errorf("not a byte size")
+	}
+	n, err := strconv.ParseFloat(raw[:i], 64)
+	if err != nil || n <= 0 {
+		return 0, fmt.Errorf("not a positive byte size")
+	}
+	multipliers := map[string]float64{
+		"": 1, "b": 1,
+		"k": 1024, "kb": 1024,
+		"m": 1024 * 1024, "mb": 1024 * 1024,
+		"g": 1024 * 1024 * 1024, "gb": 1024 * 1024 * 1024,
+	}
+	mult, ok := multipliers[raw[i:]]
+	if !ok {
+		return 0, fmt.Errorf("unknown byte suffix %q", raw[i:])
+	}
+	return int64(n * mult), nil
+}
+
+// composeBytes parses a Compose byte size and reports a missing or invalid value as a test failure.
+func composeBytes(t *testing.T, field string, value any) int64 {
+	t.Helper()
+	raw, ok := value.(string)
+	if !ok || strings.TrimSpace(raw) == "" {
+		t.Errorf("%s = %v, want a byte size such as 128m", field, value)
+		return 0
+	}
+	n, err := parseComposeBytes(raw)
+	if err != nil {
+		t.Errorf("%s = %q: %v", field, raw, err)
+		return 0
+	}
+	return n
+}
+
+func TestParseComposeBytes(t *testing.T) {
+	for _, tc := range []struct {
+		raw  string
+		want int64
+		ok   bool
+	}{
+		{"128m", 128 * 1024 * 1024, true},
+		{"192M", 192 * 1024 * 1024, true},
+		{"4096k", 4096 * 1024, true},
+		{"1.5g", int64(1.5 * 1024 * 1024 * 1024), true},
+		{"banana", 0, false},
+		{"", 0, false},
+		{"-1m", 0, false},
+		{"128x", 0, false},
+	} {
+		got, err := parseComposeBytes(tc.raw)
+		if tc.ok && (err != nil || got != tc.want) {
+			t.Errorf("parseComposeBytes(%q) = (%d, %v), want (%d, nil)", tc.raw, got, err, tc.want)
+		}
+		if !tc.ok && err == nil {
+			t.Errorf("parseComposeBytes(%q) = (%d, nil), want an error", tc.raw, got)
+		}
 	}
 }
 
