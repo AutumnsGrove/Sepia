@@ -78,6 +78,14 @@ func TestComposeIsHardened(t *testing.T) {
 	if !slices.Contains(opts, any("no-new-privileges:true")) {
 		t.Errorf("security_opt = %v, want no-new-privileges:true", svc["security_opt"])
 	}
+	// House standard 2.17 (issue #109): a 2 GB board cannot absorb a runaway container. Both the RAM
+	// cap and the separate swap cap are required, so a leak dies instead of thrashing the board.
+	if got, _ := svc["mem_limit"].(string); got == "" {
+		t.Error("mem_limit is not set; a runaway container can take the potato down (trap 25)")
+	}
+	if got, _ := svc["memswap_limit"].(string); got == "" {
+		t.Error("memswap_limit is not set; the memory cap is not a bound on swap")
+	}
 	// The container never touches Docker (docs/UPDATE.md). A socket mount here would undo the whole design.
 	for _, vol := range mounts(t, svc) {
 		if strings.Contains(vol, "docker.sock") {
