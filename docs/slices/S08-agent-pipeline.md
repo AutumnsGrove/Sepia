@@ -21,7 +21,7 @@ pre-read, OpenLibrary and TMDB. `medium` moved from 0.70 to 0.65 and the rest st
 ## Where we start
 
 The flow is specified in [`../../PLAN.md`](../../PLAN.md) section 5. The model is
-`deepseek/deepseek-v4.1-flash-1017`. Nova's harness layers are the only imports allowed.
+`deepseek/deepseek-v4.1-flash-1214`. Nova's harness layers are the only imports allowed.
 
 ## Settled
 
@@ -140,7 +140,7 @@ None. The two below were answered by Autumn on 2026-11-02 and are recorded as de
    the draft through the session engine, then says the card is waiting for her confirm. Only the confirm tap
    commits (docs/BUILD.md invariant 2). The tool keeps its plan name so the model's vocabulary is unchanged.
 4. **Provider config is explicit.** `SEPIA_OPENROUTER_API_KEY` enables the model; `SEPIA_MODEL` defaults to the
-   pinned `deepseek/deepseek-v4.1-flash-1017`. A `-latest` or `~` alias is refused at startup, because a model
+   pinned `deepseek/deepseek-v4.1-flash-1214`. A `-latest` or `~` alias is refused at startup, because a model
    that moves silently makes every recorded cost and eval meaningless.
 5. **The user is an interface, not a socket.** `agent.Responder` opens an interaction through the session engine
    and blocks on its answer. S09 supplies the WebSocket-backed implementation; S08 proves the blocking and the
