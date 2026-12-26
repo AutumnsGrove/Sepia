@@ -31,8 +31,8 @@ import (
 )
 
 // PinnedModel is the chat model from docs/BUILD.md 2. It is pinned: an alias moves, and then every recorded cost
-// and eval measures a different model.
-const PinnedModel = "deepseek/deepseek-v4.1-flash-1017"
+// and eval measures a different model. The 1214 snapshot replaced 1017 on 2026-12-15.
+const PinnedModel = "deepseek/deepseek-v4.1-flash-1214"
 
 // Limits from docs/STANDARDS.md 4a. They are the defaults; a test may lower them to prove the boundary.
 const (

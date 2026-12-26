@@ -360,7 +360,7 @@ func (r *scriptedResponder) Wait(ctx context.Context, sessionID, interactionID s
 func TestNewValidatesThePinnedModel(t *testing.T) {
 	cases := map[string]string{
 		"alias":     "deepseek/deepseek-v4.1-flash-latest",
-		"tilde":     "~deepseek/deepseek-v4.1-flash-1017",
+		"tilde":     "~deepseek/deepseek-v4.1-flash-1214",
 		"role":      "sepia_preread",
 		"empty-ish": " ",
 	}
