@@ -64,7 +64,7 @@ All of `PLAN.md` section 2 is settled. The ones builders most often want to reop
   because consumers must not import nova's `session`, `mode`, `config`, `tui` or `bundled`.
 - **"Decisions" is the vendor-neutral name** for the fast typed models. Use nova's `decide` package and
   `Roles`. **Jev appears only in config.**
-- **The main model is `deepseek/deepseek-v4.1-flash-1017`**, pinned. Aliases (`-latest`, `~`) are refused.
+- **The main model is `deepseek/deepseek-v4.1-flash-1214`**, pinned. Aliases (`-latest`, `~`) are refused.
 - **Ratings are integer quarter-stars, 1 to 20.** One overall rating; categories have no stars.
 - **The body is extracted spans, never composed.** The span locator is the heart of invariant 1.
 - **The Describe step is a closed vocabulary of chips.** The model may point at a chip; it cannot invent one.

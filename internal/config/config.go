@@ -27,8 +27,9 @@ const DefaultAddr = "127.0.0.1:8893"
 const DefaultConfigDir = "config"
 
 // DefaultModel is the pinned chat model (docs/BUILD.md 2). The pin is the point: an alias such as -latest or ~
-// moves under us, and then every recorded cost and eval measures a different model.
-const DefaultModel = "deepseek/deepseek-v4.1-flash-1017"
+// moves under us, and then every recorded cost and eval measures a different model. The 1214 snapshot replaced
+// 1017 on 2026-12-15; earlier sittings and evals ran on 1017.
+const DefaultModel = "deepseek/deepseek-v4.1-flash-1214"
 
 // defaultHosts are the Host values a request may carry. The tailnet name is here because `tailscale serve`
 // forwards the browser's Host header unchanged, so a request that reached the service through the tailnet
