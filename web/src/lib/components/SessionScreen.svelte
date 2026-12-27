@@ -147,7 +147,7 @@
       Home
     </button>
     <!-- The screen's one h1. Once the card shows the work's title large, this is read but not drawn a second time. -->
-    <h1 class="t" class:sr={Boolean(session.draft)}>{sessionTitle(session)}</h1>
+    <h1 class={['t', Boolean(session.draft) && 'sr']}>{sessionTitle(session)}</h1>
     {#if session.status === 'active'}
       <OverflowMenu
         items={[
@@ -197,14 +197,14 @@
             <p>{row.block.text}</p>
           </div>
         {:else}
-          <p class="agent" class:streaming={row.block.streaming}>
+          <p class={['agent', row.block.streaming && 'streaming']}>
             {row.block.text}{#if row.block.streaming}<span class="cursor" aria-hidden="true">
                 ▍
               </span>{/if}
           </p>
         {/if}
       {:else if row.kind === 'activity'}
-        <div class="act" class:live={row.row.live}>
+        <div class={['act', row.row.live && 'live']}>
           {#if row.row.live}
             <span class="dot" aria-hidden="true"></span>
           {:else if row.row.ok === false}
@@ -218,7 +218,7 @@
           {/if}
         </div>
       {:else if row.kind === 'notice'}
-        <div class="notice" class:warn={row.row.level === 'warn'}>
+        <div class={['notice', row.row.level === 'warn' && 'warn']}>
           <Info size={16} aria-hidden="true" />
           <span>{row.row.text || copyFor(row.row.code)}</span>
           {#if retryableNotice(row.row.code)}

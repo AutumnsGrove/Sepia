@@ -24,7 +24,7 @@
 <nav class="bar" aria-label="Main">
   <div class="inner">
     {#each places as place (place.id)}
-      {@const Icon = icons[place.id]}
+      {const Icon = $derived(icons[place.id])}
       <a
         class="place"
         href={resolve(place.path)}

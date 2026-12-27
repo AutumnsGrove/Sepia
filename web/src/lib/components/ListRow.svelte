@@ -60,7 +60,7 @@
 </script>
 
 <li class="row">
-  <button type="button" class="ent" class:nocover={bare} {onclick}>
+  <button type="button" class={['ent', bare && 'nocover']} {onclick}>
     {#if !bare}<Cover {title} url={coverUrl} variant={coverVariant} {medium} />{/if}
     <span class="body">
       <span class="tt">{title}</span>

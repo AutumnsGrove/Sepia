@@ -46,11 +46,14 @@
 </script>
 
 <span
-  class="cover {tone}"
-  class:square
-  class:wide
-  class:lg={size === 'lg'}
-  class:xl={size === 'xl'}
+  class={[
+    'cover',
+    tone,
+    square && 'square',
+    wide && 'wide',
+    size === 'lg' && 'lg',
+    size === 'xl' && 'xl',
+  ]}
   aria-hidden="true"
 >
   {#if showImage}

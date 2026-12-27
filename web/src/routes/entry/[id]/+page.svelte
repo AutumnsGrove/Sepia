@@ -200,7 +200,7 @@
         </div>
       {/if}
 
-      <section class="work hero" class:web={entry.work.medium === 'website'}>
+      <section class={['work hero', entry.work.medium === 'website' && 'web']}>
         <Cover
           title={entry.work.title}
           url={entry.work.cover_url}

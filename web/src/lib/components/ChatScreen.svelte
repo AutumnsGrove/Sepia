@@ -100,7 +100,7 @@
           <p class="said">{row.block.text}</p>
         </div>
       {:else}
-        <p class="agent" class:streaming={row.block.streaming}>
+        <p class={['agent', row.block.streaming && 'streaming']}>
           {row.block.text}
           {#if row.block.streaming}<span class="cursor" aria-hidden="true">▍</span>{/if}
         </p>
@@ -138,7 +138,7 @@
       </ul>
     {:else if row.kind === 'interaction'}
       {#if row.interaction.kind === 'edit_entry'}
-        {@const changes = changeRows(row.interaction)}
+        {const changes = $derived(changeRows(row.interaction))}
         <div class="confirmbox">
           <!-- The sentence that says nothing is saved is the answer's own text, above the card (mockup 04, frame 4).
                The card holds the change, the two buttons and the promise about the version, and says nothing twice. -->

@@ -47,7 +47,7 @@
   );
 </script>
 
-<div class="app" class:withnav={shown}>
+<div class={['app', shown && 'withnav']}>
   {@render children()}
 </div>
 {#if shown}

@@ -294,9 +294,8 @@
               {#each question.options ?? [] as option (option)}
                 <button
                   type="button"
-                  class="pill"
+                  class={['pill', question.hint === option && !answers[question.id] && 'hint']}
                   aria-pressed={answers[question.id] === option}
-                  class:hint={question.hint === option && !answers[question.id]}
                   {disabled}
                   onclick={() => (answers = { ...answers, [question.id]: option })}
                 >
