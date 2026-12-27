@@ -82,9 +82,11 @@
       <ul class="svcs">
         {#each rows as row (row.name)}
           <li
-            class="svc"
-            class:bad={row.state === 'down' || row.state === 'degraded'}
-            class:unset={row.state === 'not_configured'}
+            class={[
+              'svc',
+              (row.state === 'down' || row.state === 'degraded') && 'bad',
+              row.state === 'not_configured' && 'unset',
+            ]}
           >
             {#if row.state === 'ok'}
               <Check size={18} aria-hidden="true" />

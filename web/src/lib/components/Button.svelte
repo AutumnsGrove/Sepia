@@ -29,12 +29,14 @@
 
 <button
   {type}
-  class="btn"
-  class:primary={variant === 'primary'}
-  class:ghost={variant === 'ghost'}
-  class:danger={variant === 'danger'}
-  class:grow
-  class:sm={size === 'sm'}
+  class={[
+    'btn',
+    variant === 'primary' && 'primary',
+    variant === 'ghost' && 'ghost',
+    variant === 'danger' && 'danger',
+    grow && 'grow',
+    size === 'sm' && 'sm',
+  ]}
   {disabled}
   {onclick}
 >

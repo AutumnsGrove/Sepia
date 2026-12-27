@@ -94,7 +94,7 @@
         <dd>{view.snapshotSize || 'None yet'}</dd>
         <dt>On R2</dt>
         <dd>
-          <span class="tag" class:ok={view.mirror === 'ok'} class:warn={view.mirror === 'failed'}>
+          <span class={['tag', view.mirror === 'ok' && 'ok', view.mirror === 'failed' && 'warn']}>
             {#if view.mirror === 'ok'}
               <Check size={16} aria-hidden="true" />
             {:else if view.mirror === 'failed'}
@@ -153,7 +153,7 @@
       {:else}
         <ul class="runs">
           {#each view.runs as run (run.id)}
-            <li class:failed={run.failed}>
+            <li class={{ failed: run.failed }}>
               <span>{run.when}</span>
               <span class="right">
                 {#if run.failed}

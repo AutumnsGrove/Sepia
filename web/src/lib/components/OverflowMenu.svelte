@@ -63,8 +63,13 @@
   {#if open}
     <div class="menu" role="menu">
       {#each items as item (item.label)}
-        {@const Icon = item.icon}
-        <button type="button" role="menuitem" class:danger={item.danger} onclick={choose(item)}>
+        {const Icon = $derived(item.icon)}
+        <button
+          type="button"
+          role="menuitem"
+          class={{ danger: item.danger }}
+          onclick={choose(item)}
+        >
           {#if Icon}<Icon size={18} aria-hidden="true" />{/if}
           {item.label}
         </button>

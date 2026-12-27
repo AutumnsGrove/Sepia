@@ -136,7 +136,7 @@
 </script>
 
 <article class="card">
-  <section class="work hero" class:web={draft.work.medium === 'website'}>
+  <section class={['work hero', draft.work.medium === 'website' && 'web']}>
     <Cover
       title={draft.work.title}
       url={draft.work.cover_url ?? null}
@@ -349,7 +349,7 @@
             onclick={() => (editingFormat = true)}
           >
             <span class="k">Format</span>
-            <span class="val" class:empty={!draft.format}>
+            <span class={['val', !draft.format && 'empty']}>
               {formatText(draft.format) || 'Add format'}
             </span>
           </button>
@@ -376,7 +376,9 @@
             onclick={() => (editingDate = true)}
           >
             <span class="k">{dateLabel(draft)}</span>
-            <span class="val" class:empty={!draft.finished_on}>{dateText(draft.finished_on)}</span>
+            <span class={['val', !draft.finished_on && 'empty']}>
+              {dateText(draft.finished_on)}
+            </span>
           </button>
         {/if}
         {#if draft.completion === 'abandoned'}
@@ -423,7 +425,9 @@
           {#each plainAnswers as answer (answer.question_id)}
             <li>
               <span class="qq">{answer.prompt}</span>
-              <span class="aa" class:skipped={answer.skipped || (answer.values ?? []).length === 0}>
+              <span
+                class={['aa', (answer.skipped || (answer.values ?? []).length === 0) && 'skipped']}
+              >
                 {answer.skipped || (answer.values ?? []).length === 0
                   ? 'Skipped'
                   : (answer.values ?? []).join(', ')}
@@ -440,7 +444,7 @@
       <p class="lbl">Tags</p>
       <div class="chips">
         {#each draft.tags as tag (tag.name)}
-          <span class="chip" class:sug={tag.source === 'genre'}>{tag.name}</span>
+          <span class={['chip', tag.source === 'genre' && 'sug']}>{tag.name}</span>
         {/each}
       </div>
     </section>

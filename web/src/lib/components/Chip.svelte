@@ -19,10 +19,7 @@
 
 <button
   type="button"
-  class="chip"
-  class:on={pressed}
-  class:pick={look === 'pick'}
-  class:sug={look === 'hint'}
+  class={['chip', pressed && 'on', look === 'pick' && 'pick', look === 'hint' && 'sug']}
   aria-pressed={pressed}
   {disabled}
   {onclick}

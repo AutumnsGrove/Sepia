@@ -112,7 +112,8 @@
             <div class="o">
               <span>{row.name}: {row.option}</span>
               <span class="bar">
-                <i class:hit={row.fired} style="width: {Math.round(row.probability * 100)}%"></i>
+                <i class={{ hit: row.fired }} style="width: {Math.round(row.probability * 100)}%"
+                ></i>
               </span>
               <span class="p">{percent(row.probability)}</span>
             </div>
@@ -124,7 +125,7 @@
           <p class="lbl">Tools</p>
           <ol>
             {#each tools as tool, index (index)}
-              <li class:bad={tool.ok === false}>
+              <li class={{ bad: tool.ok === false }}>
                 <span class="name">{tool.tool}</span>
                 <span class="sum">{tool.summary}</span>
                 {#if tool.sources && tool.sources.length > 0}
